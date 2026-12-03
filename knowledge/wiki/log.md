@@ -5,3 +5,4 @@
 - Oluşturulan sayfalar: overview, glossary, roles, tenancy, i18n, open-questions.
 - GitHub'da 7 milestone (M0–M6) ve 37 issue açıldı; issue #1 monorepo iskeleti. Açık sorular issue #10 (KVKK), #27 (landing tasarımı) ve #35 (Aroma Yemek konfigürasyonu) ile takipte.
 - Ingest: `raw/2026-12-03-kararlar.md`. Açık sorular #2, #3, #5, #7 karara bağlandı; ADR 0002 yazıldı; glossary, roles ve mimari dokümanı güncellendi. Açık kalan: alan adı (#1), tatiller (#4).
+- Ingest: `raw/2026-12-03-kararlar-2.md`. Açık soru #4 karara bağlandı (servis günleri bayrakla açılıp kapanır); mimari ve sözlük güncellendi.

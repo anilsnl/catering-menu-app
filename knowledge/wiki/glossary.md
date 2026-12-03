@@ -8,6 +8,7 @@
 | **Kategori** | Çorba, Ana yemek, Yardımcı, Tatlı/meyve. Çalışan her kategoriden 1 seçim yapar. |
 | **Yemek kütüphanesi** | Fotoğraf, etiket ve alerjen bilgisiyle kayıtlı tüm yemekler; menüler buradan kurulur. |
 | **Haftalık menü** | Bir paket için Pazartesi–Cuma günlerine atanmış yemekler. Taslak ya da yayında olur. |
+| **Servis günü** | Menü sunulan ve seçim yapılan gün. Varsayılan iş günlerinden gelir; admin takvimden herhangi bir günü açıp kapatabilir (hafta sonu dahil). |
 | **Kapanış saati** | Günlük seçimin kilitlendiği saat. Firma bazında ayarlanabilir; boşsa tenant varsayılanı (10:30). Sunucuda uygulanır. |
 | **Giriş anahtarı** | Soyad + telefonun son 4 hanesi. Firma içinde benzersiz olmalı. |
 | **Kontenjan** | Bir firmanın sisteme ekleyebileceği en fazla çalışan sayısı. Catering belirler. |

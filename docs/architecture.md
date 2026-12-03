@@ -48,7 +48,8 @@ Soyad + 4 hane tahmin edilebilir bir anahtar. Bu yüzden firma, soyad ve IP baş
 ## Veri modeli (taslak)
 
 ```
-tenant_settings   (cutoff_time, workdays, holidays, branding overrides)
+tenant_settings   (cutoff_time, default_workdays, branding overrides)
+service_days      (date, is_open, note)                  -- varsayılan iş günlerini gün bazında ezer: hafta sonu açılabilir, iş günü kapatılabilir
 categories        (id, name_i18n, sort)                       -- Çorba, Ana yemek, Yardımcı, Tatlı/meyve
 dishes            (id, name_i18n, category_id, description_i18n, allergens[], tags[], image_path, is_active)
 packages          (id, name_i18n, description_i18n, cover_path)
