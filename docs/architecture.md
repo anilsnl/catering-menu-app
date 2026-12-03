@@ -31,7 +31,7 @@ Alt alan adı önekleri `tenant.json` içinden değiştirilebilir; varsayılanla
 | Rol | Nerede | Yetki |
 |---|---|---|
 | `catering_admin` | admin | Her şey: menü, yemekler, paketler, firmalar, çalışanlar, raporlar, landing içeriği |
-| `firm_admin` | admin (kısıtlı görünüm) | Yalnızca kendi firmasının çalışanları (kontenjan kadar) ve günlük mutabakat raporu |
+| `firm_admin` | admin (kısıtlı görünüm, kendi e-posta + şifre kullanıcısı) | Yalnızca kendi firmasının çalışanları (kontenjan kadar) ve günlük mutabakat raporu |
 | `employee` | menu | Kendi firmasının paketindeki o günün menüsünden seçim yapar |
 
 Yetkiler ön yüzde menü gizleyerek değil, **RLS politikaları ve Postgres fonksiyonlarıyla** veritabanında uygulanır.
@@ -53,10 +53,10 @@ categories        (id, name_i18n, sort)                       -- Çorba, Ana yem
 dishes            (id, name_i18n, category_id, description_i18n, allergens[], tags[], image_path, is_active)
 packages          (id, name_i18n, description_i18n, cover_path)
 package_rules     (package_id, category_id, option_count, pick_count=1)
-firms             (id, name, slug, package_id, quota, logo_path, qr_token, is_active)
+firms             (id, name, slug, package_id, quota, cutoff_time?, logo_path, qr_token, is_active)  -- cutoff_time boşsa tenant varsayılanı
 firm_admins       (user_id, firm_id)
 profiles          (user_id, role)                         -- catering_admin | firm_admin
-employees         (id, firm_id, first_name, last_name, last_name_key, phone_last4, phone_e164?, is_active)
+employees         (id, firm_id, first_name, last_name, last_name_key, phone_last4, is_active)  -- tam telefon tutulmaz (ADR 0002)
 weekly_menus      (id, package_id, week_start, status)    -- draft | published
 menu_items        (weekly_menu_id, day, category_id, dish_id, sort)
 selections        (employee_id, date, category_id, dish_id, created_at, updated_at)
@@ -65,7 +65,7 @@ landing_featured  (id, dish_id?, image_path?, title_i18n, sort) -- kütüphanede
 landing_contacts  (id, name, title, phone, email, whatsapp, sort)
 ```
 
-Raporlar view veya RPC olarak: günlük porsiyon (yemek bazında), firma bazında katılım, aylık mutabakat (seçim yapan = teslim edilen porsiyon).
+Raporlar view veya RPC olarak: günlük porsiyon (yemek bazında), firma bazında katılım, aylık mutabakat (seçim yapan = teslim edilen porsiyon; yalnızca bilgi amaçlı, onay adımı yok).
 
 `*_i18n` kolonları `jsonb`'dir (`{"tr": "…", "en": "…"}`) ve eksik dilde varsayılan dile düşer.
 

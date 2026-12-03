@@ -10,6 +10,8 @@
 | Landing içeriği | Tam | — | — |
 | Menü seçimi | — | — | Kapanış saatine kadar, kendi seçimi |
 
+Giriş: catering admin ve firma yetkilisi kendi kullanıcılarıyla e-posta + şifre (ADR 0002); firma yetkilisi davetle oluşturulur.
+
 Uygulama: `profiles.role` (`catering_admin` | `firm_admin`) + `firm_admins(user_id, firm_id)`. Çalışan Supabase Auth kullanıcısı değildir; `employee-login` Edge Function'ı `firm_id` ve `employee_id` claim'li kısa ömürlü JWT verir. Tüm kurallar RLS ile uygulanır.
 
-Kaynak: `knowledge/raw/2026-12-03-musteri-gereksinimleri.md`.
+Kaynak: `knowledge/raw/2026-12-03-musteri-gereksinimleri.md`, `knowledge/raw/2026-12-03-kararlar.md`.
