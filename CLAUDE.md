@@ -29,7 +29,19 @@ Liquid Glass, koyu mod (docs/design.md). Token'lar `packages/ui/src/tokens.css`.
 
 ## Komutlar
 
-Monorepo iskeleti #1 ile kurulacak. Hedef komutlar: `pnpm i`, `pnpm dev --filter <app>`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `supabase start`, `supabase db reset`.
+Node 22, pnpm 9 (`corepack enable`).
+
+| Komut | Ne yapar |
+|---|---|
+| `pnpm i` | Bağımlılıklar |
+| `pnpm dev --filter @cma/admin` | Admin, http://localhost:5173 (`@cma/menu` → 5174, `@cma/landing` → 4321) |
+| `pnpm build` | Üç uygulamanın build'i (Turbo) |
+| `pnpm lint` / `pnpm format` | ESLint / Prettier |
+| `pnpm typecheck` | Tüm paketlerde `tsc`, landing'de `astro check` |
+| `pnpm test` | Vitest (paket testleri, tenant şeması, çeviri anahtarları) |
+| `npx supabase start` / `npx supabase db reset` | Yerel Supabase (Docker gerekir); ayar `supabase/config.jsonc` |
+
+Paketler kaynak olarak (`src/index.ts`) tüketilir, ayrı build adımı yoktur. TypeScript 5.9'da tutuluyor; TS 7'ye geçiş typescript-eslint ve astro check desteği netleşince.
 
 ## LLM Wiki (proje bilgi tabanı)
 

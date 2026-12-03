@@ -1,0 +1,14 @@
+{
+  "common": {
+    "scaffoldNote": "Scaffold is ready. Screens arrive in milestones M1–M4."
+  },
+  "admin": {
+    "title": "Admin panel"
+  },
+  "menu": {
+    "title": "What would you like to eat today?"
+  },
+  "landing": {
+    "title": "Corporate catering"
+  }
+}

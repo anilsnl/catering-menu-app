@@ -1,0 +1,10 @@
+pnpm-lock.yaml
+**/dist
+**/.astro
+knowledge/**
+docs/**
+supabase/**
+CLAUDE.md
+README.md
+tenants/**
+packages/config/tenant.schema.json

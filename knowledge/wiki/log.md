@@ -7,3 +7,4 @@
 - Ingest: `raw/2026-12-03-kararlar.md`. Açık sorular #2, #3, #5, #7 karara bağlandı; ADR 0002 yazıldı; glossary, roles ve mimari dokümanı güncellendi. Açık kalan: alan adı (#1), tatiller (#4).
 - Ingest: `raw/2026-12-03-kararlar-2.md`. Açık soru #4 karara bağlandı (servis günleri bayrakla açılıp kapanır); mimari ve sözlük güncellendi.
 - Ingest: `raw/2026-12-03-alan-adi.md`. Aroma Yemek alan adı şimdilik aromayemek.com; tenant.json güncellendi.
+- #1 monorepo iskeleti (PR): pnpm + Turbo; Vite/React 19 admin ve menü, Astro landing; @cma/ui, @cma/i18n, @cma/config (zod), @cma/supabase; Supabase CLI v3 `config.jsonc`. CLAUDE.md komutları güncellendi.
