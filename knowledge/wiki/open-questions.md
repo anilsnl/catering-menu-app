@@ -2,7 +2,7 @@
 
 | # | Soru | Neyi etkiler | Durum |
 |---|---|---|---|
-| 1 | Aroma Yemek'in alan adı ne? Cloudflare'e kim taşıyacak? | Provizyon, QR adresleri | Açık |
+| 1 | Aroma Yemek'in alan adı ne? | Provizyon, QR adresleri | **Karar (şimdilik):** aromayemek.com. Cloudflare'e taşıma #35'te |
 | 2 | Çalışanın tam telefon numarası saklanacak mı, yoksa yalnızca son 4 hane mi? | Şema, Excel içe aktarma, aydınlatma metni | **Karar:** yalnızca son 4 hane (ADR 0002) |
 | 3 | Admin ve firma yetkilisi girişi nasıl olacak? | Auth ayarı, SMTP | **Karar:** ikisi de kendi kullanıcısıyla e-posta + şifre (ADR 0002) |
 | 4 | Hafta sonu ve tatillerde menü olacak mı? | Ayarlar, takvim, mutabakat | **Karar:** sabit kural yok; her gün takvimde açık/kapalı bayrağıyla yönetilir |

@@ -2,7 +2,7 @@
 
 | Terim | Anlamı |
 |---|---|
-| **Tenant** | Sistemi satın alan catering firması. Ayrı alan adı, Supabase projesi ve Cloudflare hesabı vardır. İlk tenant: Aroma Yemek (`aroma-yemek`). |
+| **Tenant** | Sistemi satın alan catering firması. Ayrı alan adı, Supabase projesi ve Cloudflare hesabı vardır. İlk tenant: Aroma Yemek (`aroma-yemek`, aromayemek.com). |
 | **Abone firma** | Catering'in yemek verdiği şirket (örn. Aksoy Lojistik). Tek bir pakete bağlıdır. |
 | **Paket** | Bir firmanın alabileceği menü türü (Standart, Premium, Diyet). Kategori başına kaç seçenek sunulacağını belirler. |
 | **Kategori** | Çorba, Ana yemek, Yardımcı, Tatlı/meyve. Çalışan her kategoriden 1 seçim yapar. |

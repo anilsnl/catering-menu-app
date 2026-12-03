@@ -11,7 +11,7 @@
   },
   "timezone": "Europe/Istanbul",
   "domains": {
-    "root": "TODO-alan-adi.com.tr",
+    "root": "aromayemek.com",
     "adminSubdomain": "admin",
     "menuSubdomain": "menu",
     "www": true
@@ -28,7 +28,8 @@
     "anonKey": "TODO"
   },
   "cloudflare": {
-    "accountId": "TODO"
+    "accountId": "TODO",
+    "zoneName": "aromayemek.com"
   },
   "features": {
     "landing": true,
