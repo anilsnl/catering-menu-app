@@ -7,3 +7,4 @@
 - Ingest: `raw/2026-12-03-kararlar.md`. Açık sorular #2, #3, #5, #7 karara bağlandı; ADR 0002 yazıldı; glossary, roles ve mimari dokümanı güncellendi. Açık kalan: alan adı (#1), tatiller (#4).
 - Ingest: `raw/2026-12-03-kararlar-2.md`. Açık soru #4 karara bağlandı (servis günleri bayrakla açılıp kapanır); mimari ve sözlük güncellendi.
 - Ingest: `raw/2026-12-03-alan-adi.md`. Aroma Yemek alan adı şimdilik aromayemek.com; tenant.json güncellendi.
+- Ingest: `raw/2026-12-03-alan-adi-kesin.md`. aromayemek.com kesinleşti; açık soru #1 kapandı.
