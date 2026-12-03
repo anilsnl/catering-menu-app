@@ -1,0 +1,47 @@
+# CLAUDE.md
+
+Catering firmaları için tenant başına kurulan menü seçim sistemi. Önce `README.md` ve `knowledge/wiki/index.md` dosyalarını oku.
+
+## Çalışma şekli
+
+- **Superpowers** bu projede açık (`.claude/settings.json`). Kod öncesi akış: `brainstorming` → `writing-plans` → `executing-plans` / subagent-driven development. Yeni davranış TDD ile yazılır. Planlar `docs/plans/YYYY-MM-DD-<konu>.md` altında commit'lenir.
+- **Issue odaklı.** Her iş bir GitHub issue'suna bağlıdır. Branch adı `<issue-no>-<kisa-ad>`, PR açıklaması `Closes #<no>` içerir. Bir issue'nun kabul kriterleri karşılanmadan "bitti" denmez.
+- **Küçük PR.** Bir PR tek issue'yu kapatır; şema değişikliği ile ön yüz değişikliği mümkünse ayrı PR'lardır.
+
+## Mimari kurallar (ayrıntı: docs/architecture.md, docs/adr/)
+
+- Tenant başına ayrı kurulum; tenant'a özel her şey `tenants/<slug>/tenant.json`. Kodda tenant adı, domain ya da renk sabitlenmez.
+- `apps/admin`, `apps/menu`: Vite + React + TS. `apps/landing`: Astro (statik). SSR yok (ADR 0001).
+- Yetki RLS ve Postgres fonksiyonlarıyla veritabanında uygulanır. Ön yüzde gizlemek yetki değildir.
+- Kapanış saati, kontenjan ve giriş deneme sınırı sunucuda kontrol edilir.
+- Secret'lar yalnızca GitHub Environment `tenant-<slug>` içinde. Repoya, `tenant.json`'a ya da istemci bundle'ına service role key girmez.
+
+## Çok dil
+
+- Varsayılan `tr`, ikinci dil `en`. Desteklenen diller `tenant.json › i18n.locales`.
+- Arayüzde sabit metin yazılmaz; her metin `packages/i18n` sözlüklerinden gelir (`tr.json` kaynak, `en.json` çeviri).
+- Çevrilebilir içerik (yemek adı/açıklaması, paket adı, landing metinleri) `jsonb` `*_i18n` kolonlarında tutulur ve varsayılan dile düşer.
+- Tarih, saat ve sayılar `Intl` ile tenant'ın `timezone` değerine göre biçimlenir.
+
+## Tasarım
+
+Liquid Glass, koyu mod (docs/design.md). Token'lar `packages/ui/src/tokens.css`. Yeni bileşen yazmadan önce `packages/ui`'ya bak. Kontrast en az 4.5:1, dokunma alanı en az 44 px.
+
+## Komutlar
+
+Monorepo iskeleti #1 ile kurulacak. Hedef komutlar: `pnpm i`, `pnpm dev --filter <app>`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `supabase start`, `supabase db reset`.
+
+## LLM Wiki (proje bilgi tabanı)
+
+Karpathy'nin "LLM Wiki" deseni. Amaç: kararlar, müşteri istekleri ve alan bilgisi her oturumda baştan keşfedilmesin; bir kez işlenip güncel tutulsun.
+
+- `knowledge/raw/`: **Değişmez kaynaklar.** Müşteri istekleri, toplantı notları, teklif metni, dış dokümanlardan alıntılar. Dosya adı `YYYY-MM-DD-<konu>.md`. Düzenlenmez, yalnızca yenisi eklenir.
+- `knowledge/wiki/`: **LLM'in yazdığı ve bakımını yaptığı sayfalar.** `index.md` (tüm sayfaların bir satırlık özeti), `log.md` (yapılan her işlemin tarihli kaydı), `overview.md`, kavram ve varlık sayfaları, `open-questions.md`.
+
+İşlemler:
+
+1. **Ingest**: `raw/`'a yeni kaynak gelince oku, ilgili wiki sayfalarını güncelle ya da oluştur, çelişkileri `open-questions.md`'ye yaz, `index.md` ve `log.md`'yi güncelle.
+2. **Query**: Proje hakkındaki bir soruyu önce wiki'den cevapla, kaynağı sayfa olarak göster. Kalıcı değeri olan cevabı kullanıcıya sorarak yeni sayfa yap.
+3. **Lint**: Her milestone sonunda kopuk linkleri, eskimiş bilgileri (koddan farklı olanları) ve cevapsız soruları tara; düzelt ve `log.md`'ye yaz.
+
+Kod değişikliği wiki'deki bir bilgiyi eskitiyorsa, aynı PR'da wiki de güncellenir.

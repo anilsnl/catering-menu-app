@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.astro/
+.turbo/
+coverage/
+.env
+.env.*
+!.env.example
+*.local
+.DS_Store
+supabase/.branches/
+supabase/.temp/
+.claude/settings.local.json

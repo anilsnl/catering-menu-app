@@ -1,0 +1,49 @@
+{
+  "$schema": "../../packages/config/tenant.schema.json",
+  "slug": "aroma-yemek",
+  "name": "Aroma Yemek",
+  "i18n": {
+    "defaultLocale": "tr",
+    "locales": [
+      "tr",
+      "en"
+    ]
+  },
+  "timezone": "Europe/Istanbul",
+  "domains": {
+    "root": "TODO-alan-adi.com.tr",
+    "adminSubdomain": "admin",
+    "menuSubdomain": "menu",
+    "www": true
+  },
+  "brand": {
+    "logo": "assets/logo.svg",
+    "logoDark": "assets/logo-dark.svg",
+    "favicon": "assets/favicon.png",
+    "accent": "#FF9F0A"
+  },
+  "supabase": {
+    "projectRef": "TODO",
+    "url": "https://TODO.supabase.co",
+    "anonKey": "TODO"
+  },
+  "cloudflare": {
+    "accountId": "TODO"
+  },
+  "features": {
+    "landing": true,
+    "firmPortal": true,
+    "coBranding": true,
+    "excelImport": true
+  },
+  "defaults": {
+    "cutoffTime": "10:30",
+    "workdays": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ]
+  }
+}
