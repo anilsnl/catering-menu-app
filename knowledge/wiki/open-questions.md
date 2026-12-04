@@ -11,3 +11,4 @@
 | 7 | Kapanış saati firma bazında farklı olabilir mi? | Şema, seçim, mutfak listesi | **Karar:** evet; firmada boşsa tenant varsayılanı |
 | 13 | Seçim kayıtları ne kadar saklanacak? | Saklama, mutabakat geçmişi | Varsayılan 24 ay, `tenant_settings.selection_retention_months` (ADR 0004). Müşteri onayı bekleniyor |
 | 14 | KVKK aydınlatma metnini kim yazacak, hangi adreste yayınlanacak? | Menü giriş ekranı, landing | Açık. Bağlantı `tenant_settings.kvkk_url` ile gösterilecek |
+| 15 | Landing "Yayınla" hangi yolla build tetikleyecek? Cloudflare deploy hook'u Git'e bağlı Pages projesi ister; Direct Upload'da yok | #28, #30, `publish-landing` | Açık. Seçenekler: landing projesini Git'e bağlamak (müşterinin Cloudflare hesabı geliştiricinin GitHub reposuna erişir) ya da fonksiyonun GitHub `workflow_dispatch` tetiklemesi (dar yetkili token) |
