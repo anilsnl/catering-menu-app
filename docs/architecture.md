@@ -32,7 +32,7 @@ Alt alan adı önekleri `tenant.json` içinden değiştirilebilir; varsayılanla
 |---|---|---|
 | `catering_admin` | admin | Her şey: menü, yemekler, paketler, firmalar, çalışanlar, raporlar, landing içeriği |
 | `firm_admin` | admin (kısıtlı görünüm, kendi e-posta + şifre kullanıcısı) | Yalnızca kendi firmasının çalışanları (kontenjan kadar) ve günlük mutabakat raporu |
-| `employee` | menu | Kendi firmasının paketindeki o günün menüsünden seçim yapar |
+| `employee` | menu | Kendi firmasının paketindeki bu haftanın menüsünden, her gün kendi kapanış saatine kadar seçim yapar |
 
 Yetkiler ön yüzde menü gizleyerek değil, **RLS politikaları ve Postgres fonksiyonlarıyla** veritabanında uygulanır.
 

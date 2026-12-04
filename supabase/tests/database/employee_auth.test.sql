@@ -3,15 +3,18 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(27);
+select plan(28);
 
 -- ---------------------------------------------------------------------------
 -- Test verisi (postgres olarak)
 -- ---------------------------------------------------------------------------
+-- Seçim yalnızca bu haftanın günlerine (#21); kapanış gün sonuna alınır ki test saatten bağımsız olsun.
 create temp table k as
 select
-  date_trunc('week', now() at time zone 'Europe/Istanbul')::date + 14 as mon,
+  date_trunc('week', now() at time zone 'Europe/Istanbul')::date as mon,
+  (now() at time zone 'Europe/Istanbul')::date as today,
   (now() at time zone 'Europe/Istanbul')::date - 1 as yesterday,
+  (now() at time zone 'Europe/Istanbul')::date + 7 as next_week,
   (select id from public.categories where key = 'main') as c_main,
   (select id from public.categories where key = 'soup') as c_soup;
 grant select on k to public;
@@ -21,7 +24,8 @@ create temp table r (name text primary key, v jsonb);
 grant all on r to public;
 
 update public.tenant_settings set login_max_attempts = 5, login_lock_minutes = 15 where id;
-insert into public.service_days (day, is_open) values ((select mon from k), true), ((select yesterday from k), true)
+insert into public.service_days (day, is_open) values
+  ((select today from k), true), ((select yesterday from k), true), ((select next_week from k), true)
   on conflict (day) do update set is_open = true;
 
 insert into public.packages (id, name_i18n) values ('00000000-0000-0000-0000-00000000a001', '{"tr":"Standart"}');
@@ -35,13 +39,13 @@ insert into public.dishes (id, category_id, name_i18n) values
 insert into public.weekly_menus (id, package_id, week_start, status, published_at) values
   ('00000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-00000000a001', (select mon from k), 'published', now());
 insert into public.menu_items (weekly_menu_id, day, category_id, dish_id) values
-  ('00000000-0000-0000-0000-0000000000b1', (select mon from k), (select c_main from k), '00000000-0000-0000-0000-00000000d001'),
-  ('00000000-0000-0000-0000-0000000000b1', (select mon from k), (select c_main from k), '00000000-0000-0000-0000-00000000d002'),
-  ('00000000-0000-0000-0000-0000000000b1', (select mon from k), (select c_soup from k), '00000000-0000-0000-0000-00000000d003');
+  ('00000000-0000-0000-0000-0000000000b1', (select today from k), (select c_main from k), '00000000-0000-0000-0000-00000000d001'),
+  ('00000000-0000-0000-0000-0000000000b1', (select today from k), (select c_main from k), '00000000-0000-0000-0000-00000000d002'),
+  ('00000000-0000-0000-0000-0000000000b1', (select today from k), (select c_soup from k), '00000000-0000-0000-0000-00000000d003');
 
-insert into public.firms (id, name, slug, package_id, quota, qr_token, is_active) values
-  ('00000000-0000-0000-0000-00000000f001', 'Aksoy Lojistik', 'test-aksoy', '00000000-0000-0000-0000-00000000a001', 10, 'qr-aksoy', true),
-  ('00000000-0000-0000-0000-00000000f002', 'Deniz Tekstil', 'test-deniz', '00000000-0000-0000-0000-00000000a001', 10, 'qr-deniz', false);
+insert into public.firms (id, name, slug, package_id, quota, qr_token, is_active, cutoff_time) values
+  ('00000000-0000-0000-0000-00000000f001', 'Aksoy Lojistik', 'test-aksoy', '00000000-0000-0000-0000-00000000a001', 10, 'qr-aksoy', true, '23:59:59'),
+  ('00000000-0000-0000-0000-00000000f002', 'Deniz Tekstil', 'test-deniz', '00000000-0000-0000-0000-00000000a001', 10, 'qr-deniz', false, null);
 insert into public.employees (id, firm_id, first_name, last_name, phone_last4, is_active) values
   ('00000000-0000-0000-0000-00000000e001', '00000000-0000-0000-0000-00000000f001', 'Mehmet', 'Şahin', '0873', true),
   ('00000000-0000-0000-0000-00000000e002', '00000000-0000-0000-0000-00000000f001', 'Elif', 'Demir', '1111', false),
@@ -79,27 +83,29 @@ select throws_ok('select * from public.login_attempts', '42501', null, 'anon gir
 -- anon: hafta ve seçim
 -- ---------------------------------------------------------------------------
 insert into r values
-  ('week', public.employee_week((select v ->> 'token' from r where name = 'ok'), (select mon from k) + 2)),
+  ('week', public.employee_week((select v ->> 'token' from r where name = 'ok'), (select today from k))),
   ('week_bad', public.employee_week(repeat('0', 64), (select mon from k))),
-  ('sel1', public.employee_select((select v ->> 'token' from r where name = 'ok'), (select mon from k), (select c_main from k), '00000000-0000-0000-0000-00000000d001'));
+  ('sel1', public.employee_select((select v ->> 'token' from r where name = 'ok'), (select today from k), (select c_main from k), '00000000-0000-0000-0000-00000000d001'));
 insert into r values
-  ('sel2', public.employee_select((select v ->> 'token' from r where name = 'ok'), (select mon from k), (select c_main from k), '00000000-0000-0000-0000-00000000d002'));
+  ('sel2', public.employee_select((select v ->> 'token' from r where name = 'ok'), (select today from k), (select c_main from k), '00000000-0000-0000-0000-00000000d002'));
 insert into r values
-  ('sel_wrong_cat', public.employee_select((select v ->> 'token' from r where name = 'ok'), (select mon from k), (select c_main from k), '00000000-0000-0000-0000-00000000d003')),
-  ('sel_past', public.employee_select((select v ->> 'token' from r where name = 'ok'), (select yesterday from k), (select c_main from k), '00000000-0000-0000-0000-00000000d001'));
+  ('sel_wrong_cat', public.employee_select((select v ->> 'token' from r where name = 'ok'), (select today from k), (select c_main from k), '00000000-0000-0000-0000-00000000d003')),
+  ('sel_past', public.employee_select((select v ->> 'token' from r where name = 'ok'), (select yesterday from k), (select c_main from k), '00000000-0000-0000-0000-00000000d001')),
+  ('sel_next_week', public.employee_select((select v ->> 'token' from r where name = 'ok'), (select next_week from k), (select c_main from k), '00000000-0000-0000-0000-00000000d001'));
 
 select is(
   (select jsonb_array_length(v -> 'days') || ':' || (v ->> 'week_start') from r where name = 'week'),
   '7:' || (select mon from k),
   'hafta pazartesiye yuvarlanır, 7 gün döner');
 select is(
-  (select jsonb_array_length(d -> 'items') from r, jsonb_array_elements(v -> 'days') d where name = 'week' and d ->> 'day' = (select mon::text from k)),
+  (select jsonb_array_length(d -> 'items') from r, jsonb_array_elements(v -> 'days') d where name = 'week' and d ->> 'day' = (select today::text from k)),
   3,
   'yayınlanmış menü kalemleri görünür');
 select is((select v from r where name = 'week_bad'), '{"ok":false,"error":"session_invalid"}'::jsonb, 'geçersiz token menü göremez');
 select is((select v from r where name = 'sel2'), '{"ok":true}'::jsonb, 'seçim değiştirilir');
 select is((select v from r where name = 'sel_wrong_cat'), '{"ok":false,"error":"not_on_menu"}'::jsonb, 'kategoriye uymayan yemek seçilemez');
 select is((select v from r where name = 'sel_past'), '{"ok":false,"error":"cutoff_passed"}'::jsonb, 'kapanış saatinden sonra seçim yapılamaz');
+select is((select v from r where name = 'sel_next_week'), '{"ok":false,"error":"not_open_yet"}'::jsonb, 'sonraki haftanın günü seçilemez (önizleme)');
 
 reset role;
 select results_eq(
@@ -143,7 +149,7 @@ insert into r values ('logout', public.employee_logout((select v ->> 'token' fro
 insert into r values ('after_logout', public.employee_week((select v ->> 'token' from r where name = 'remember'), (select mon from k)));
 select is((select v ->> 'error' from r where name = 'after_logout'), 'session_invalid', 'çıkıştan sonra token geçersiz');
 
-insert into r values ('desel_ok', public.employee_select((select v ->> 'token' from r where name = 'after_lock'), (select mon from k), (select c_main from k), null));
+insert into r values ('desel_ok', public.employee_select((select v ->> 'token' from r where name = 'after_lock'), (select today from k), (select c_main from k), null));
 select is((select v from r where name = 'desel_ok'), '{"ok":true}'::jsonb, 'seçim kaldırılabilir (yemek null)');
 
 reset role;
@@ -152,7 +158,7 @@ update public.employees set is_active = false where id = '00000000-0000-0000-000
 set local role anon;
 insert into r values ('after_deactivate', public.employee_week((select v ->> 'token' from r where name = 'after_lock'), (select mon from k)));
 select is((select v ->> 'error' from r where name = 'after_deactivate'), 'session_invalid', 'pasife alınan çalışanın oturumu düşer');
-insert into r values ('deselect', public.employee_select((select v ->> 'token' from r where name = 'after_lock'), (select mon from k), (select c_main from k), null));
+insert into r values ('deselect', public.employee_select((select v ->> 'token' from r where name = 'after_lock'), (select today from k), (select c_main from k), null));
 select is((select v ->> 'error' from r where name = 'deselect'), 'session_invalid', 'pasif çalışan seçim yapamaz');
 
 reset role;
