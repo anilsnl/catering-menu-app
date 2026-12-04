@@ -13,3 +13,4 @@
 ## 2026-12-04
 - #6 roller ve RLS (PR): politikalar Aroma Yemek projesine uygulandı; 29 RLS testi gerçek veritabanında geçti (geri alınan işlemde). `invite-user` Edge Function'ı deploy edildi. roles.md, mimari ve tenant kurulum dokümanı güncellendi.
 - #7 çalışan girişi (PR): özel JWT yerine token'lı security definer RPC'ler (ADR 0003). Migration Aroma Yemek projesine uygulandı. Mimari, roles ve index güncellendi.
+- #43 firma teslim saati (PR): `firms.delivery_time`, kapanış teslimden önce kuralı; 5 pgTAP testi gerçek veritabanında geçti. Mimari güncellendi.

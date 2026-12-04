@@ -161,6 +161,7 @@ export type Database = {
         Row: {
           created_at: string
           cutoff_time: string | null
+          delivery_time: string | null
           id: string
           is_active: boolean
           logo_path: string | null
@@ -175,6 +176,7 @@ export type Database = {
         Insert: {
           created_at?: string
           cutoff_time?: string | null
+          delivery_time?: string | null
           id?: string
           is_active?: boolean
           logo_path?: string | null
@@ -188,6 +190,7 @@ export type Database = {
         Update: {
           created_at?: string
           cutoff_time?: string | null
+          delivery_time?: string | null
           id?: string
           is_active?: boolean
           logo_path?: string | null

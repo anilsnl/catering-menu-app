@@ -64,13 +64,14 @@ Kaynak: `supabase/migrations/` (ilk şema: `20261204142112_init_schema.sql`). Ti
 |---|---|
 | Ayarlar | `tenant_settings` (tek satır: saat dilimi, varsayılan kapanış saati, varsayılan servis günleri, giriş deneme sınırı, KVKK bağlantısı), `service_days` (gün bazında açık/kapalı istisnası) |
 | Menü içeriği | `categories` (soup, main, side, dessert), `dishes`, `packages`, `package_rules` (kategori başına seçenek sayısı) |
-| Firmalar ve kişiler | `firms` (paket, kontenjan, isteğe bağlı kapanış saati, QR token), `profiles` (catering_admin / firm_admin), `firm_admins`, `employees` (soyad + `phone_last4`; tam telefon yok), `login_attempts` |
+| Firmalar ve kişiler | `firms` (paket, kontenjan, teslim saati, isteğe bağlı kapanış saati — teslimden önce olmalı, QR token), `profiles` (catering_admin / firm_admin), `firm_admins`, `employees` (soyad + `phone_last4`; tam telefon yok), `login_attempts` |
 | Menü ve seçim | `weekly_menus` (paket × hafta, taslak/yayında), `menu_items`, `selections` (çalışan × gün × kategori tekil) |
 | Landing | `landing_settings`, `landing_slides`, `landing_featured` (yemek ya da özel görsel), `landing_contacts` |
 
 İş kuralları veritabanında (trigger ve fonksiyonlar):
 
 - **Kontenjan:** Aktif çalışan sayısı `firms.quota`'yı aşamaz; kontenjan aktif sayının altına indirilemez.
+- **Teslim ve kapanış:** Her firmanın teslim saati ve kapanış saati ayrı girilir; sabit bir fark kuralı yoktur. Kapanış boşsa tenant varsayılanı. Firmalar farklı saatlerde kapandığı için mutfak dökümü ve etiketler dalga dalga basılır; sıra teslim saatine göredir.
 - **Seçim:** Yalnızca aktif çalışan, servis gününde, firmanın kapanış saatinden önce ve yayındaki menüde olan yemeği seçebilir. Bakım için `app.bypass_selection_rules` ayarıyla, yalnızca postgres/service_role atlayabilir.
 - **Menü satırı:** Haftanın içinde olmalı, yemeğin kategorisiyle aynı kategoride durmalı.
 - **Yardımcılar:** `effective_cutoff(firm)`, `is_service_day(day)`, `selection_deadline(firm, day)`, `normalize_name(text)`. Soyad karşılaştırma anahtarı Türkçe karakterden bağımsız.
