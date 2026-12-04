@@ -1,0 +1,11 @@
+{
+  "$comment": "#31 E-posta konu satırları. Provizyon (infra/scripts/provision-supabase.ts) {tenant} yerine tenant adını koyar ve tenant'ın varsayılan dilindekini yazar. Gövdeler (invite.html, recovery.html) kullanıcının diline göre değişir.",
+  "invite": {
+    "tr": "{tenant}: menü paneline davetiniz",
+    "en": "{tenant}: your invitation to the menu panel"
+  },
+  "recovery": {
+    "tr": "{tenant}: şifre sıfırlama",
+    "en": "{tenant}: reset your password"
+  }
+}

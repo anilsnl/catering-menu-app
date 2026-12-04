@@ -1,23 +1,27 @@
-// #28 Landing'i yayınla: Cloudflare Pages deploy hook'unu çağırır, başarılıysa yayın zamanını yazar.
-// Yalnızca catering admin. Deploy hook URL'si yalnızca bu fonksiyonun secret'ıdır; istemciye gitmez.
+// #28 Landing'i yayınla: landing build'ini tetikler, başarılıysa yayın zamanını yazar. Yalnızca catering admin.
+// Tetikleme yolu (#30, open-questions 15): GitHub workflow_dispatch → deploy-tenant (yalnızca landing);
+// Cloudflare deploy hook'u tanımlıysa o. Token ve hook URL'si yalnızca function secret'ı; istemciye gitmez.
 //
 // Ortam değişkenleri: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY (Supabase verir),
-//   LANDING_DEPLOY_HOOK_URL  Cloudflare Pages › Settings › Builds › Deploy hooks (secret)
+//   PUBLISH_GITHUB_TOKEN, PUBLISH_GITHUB_REPO, TENANT_SLUG  GitHub yolu (ayrıntı: trigger.ts)
+//   LANDING_DEPLOY_HOOK_URL  isteğe bağlı; Git'e bağlı Pages projesinin deploy hook'u
 //   ADMIN_URL                CORS için (invite-user ile aynı)
 //   DEV_ORIGINS              isteğe bağlı, virgülle ayrılmış yerel origin'ler
+// Secret'lar provizyonda yazılır: infra/scripts/provision-supabase.ts.
 
 import { createClient } from '@supabase/supabase-js';
+import { resolveTrigger, triggerBuild } from './trigger.ts';
 
 const env = (key: string) => (Deno.env.get(key) ?? '').trim();
 
 const SUPABASE_URL = env('SUPABASE_URL');
 const SERVICE_ROLE_KEY = env('SUPABASE_SERVICE_ROLE_KEY');
-const HOOK_URL = env('LANDING_DEPLOY_HOOK_URL');
+const TRIGGER = resolveTrigger(env);
 const ADMIN_URL = env('ADMIN_URL').replace(/\/+$/, '');
 const ALLOWED_ORIGINS = new Set(
   [ADMIN_URL, ...env('DEV_ORIGINS').split(',')].map((o) => o.trim()).filter(Boolean),
 );
-// Art arda basmayı engelle: Cloudflare build'i ~1 dk sürer.
+// Art arda basmayı engelle: landing build'i ve deploy'u ~1 dk sürer.
 const MIN_INTERVAL_MS = 60_000;
 
 function corsHeaders(origin: string | null): HeadersInit {
@@ -42,8 +46,8 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: corsHeaders(origin) });
   if (req.method !== 'POST') return json(origin, 405, { error: 'method_not_allowed' });
 
-  if (!SUPABASE_URL || !SERVICE_ROLE_KEY || !HOOK_URL || !HOOK_URL.startsWith('https://')) {
-    console.error('publish-landing: eksik ya da geçersiz ortam değişkeni');
+  if (!SUPABASE_URL || !SERVICE_ROLE_KEY || !TRIGGER.ok) {
+    console.error('publish-landing: eksik ya da geçersiz ortam değişkeni', TRIGGER.ok ? '' : TRIGGER.problem);
     return json(origin, 500, { error: 'not_configured' });
   }
 
@@ -66,9 +70,10 @@ Deno.serve(async (req) => {
     return json(origin, 429, { error: 'too_soon', retry_after: retryAfter }, { 'Retry-After': String(retryAfter) });
   }
 
-  const hook = await fetch(HOOK_URL, { method: 'POST' });
-  if (!hook.ok) {
-    console.error('publish-landing: deploy hook başarısız', hook.status);
+  // Hata kodu adı geriye uyum için korunur (istemci sözlüğü bu anahtarı bekler).
+  const build = await triggerBuild(TRIGGER.trigger);
+  if (!build.ok) {
+    console.error('publish-landing: build tetiklenemedi', TRIGGER.trigger.kind, build.status);
     return json(origin, 502, { error: 'deploy_hook_failed' });
   }
 

@@ -11,7 +11,7 @@
     "build": "turbo run build",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "typecheck": "turbo run typecheck",
+    "typecheck": "turbo run typecheck && tsc -p infra/tsconfig.json",
     "test": "vitest run",
     "format:check": "prettier --check .",
     "tenant:validate": "node packages/config/src/cli/validate.ts",
@@ -19,7 +19,9 @@
     "test:ui": "pnpm --filter @cma/ui test:e2e",
     "ui:preview": "pnpm --filter @cma/ui preview",
     "test:e2e": "pnpm -r --if-present test:e2e",
-    "check:budget": "node packages/config/src/cli/check-budget.ts"
+    "check:budget": "node packages/config/src/cli/check-budget.ts",
+    "provision:cloudflare": "node infra/scripts/provision-cloudflare.ts",
+    "provision:supabase": "node infra/scripts/provision-supabase.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
