@@ -20,6 +20,8 @@ export const dbErrorHints = [
   "menu_published",
   "week_not_empty",
   "source_empty",
+  // #12 yemek kütüphanesi
+  "dish_inactive",
 ] as const;
 export type DbErrorHint = (typeof dbErrorHints)[number];
 

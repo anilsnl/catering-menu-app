@@ -97,6 +97,7 @@
         "source_empty": "The previous week has no menu to copy.",
         "category_mismatch": "The dish's category does not fit this slot.",
         "day_outside_week": "The day is outside this week.",
+        "dish_inactive": "This dish is inactive and can't be added to the menu. You can reactivate it in the dish library.",
         "invalid": "Invalid week.",
         "duplicate": "This dish is already on that day."
       }

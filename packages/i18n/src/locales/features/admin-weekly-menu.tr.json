@@ -97,6 +97,7 @@
         "source_empty": "Önceki haftada kopyalanacak menü yok.",
         "category_mismatch": "Yemeğin kategorisi bu yuvaya uymuyor.",
         "day_outside_week": "Gün bu haftanın dışında.",
+        "dish_inactive": "Bu yemek pasif; menüye eklenemez. Yemek kütüphanesinden yeniden aktifleştirebilirsin.",
         "invalid": "Geçersiz hafta.",
         "duplicate": "Bu yemek o günde zaten var."
       }

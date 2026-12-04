@@ -9,6 +9,7 @@ describe("sunucu hatası → sözlük anahtarı", () => {
       "menu_published",
       "source_empty",
       "category_mismatch",
+      "dish_inactive",
     ]) {
       expect(errorKey({ hint, code: "P0001", message: "x" })).toBe(`admin.weeklyMenu.errors.${hint}`);
     }

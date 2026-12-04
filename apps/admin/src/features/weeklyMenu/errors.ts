@@ -8,6 +8,8 @@ const HINTS = new Set([
   "category_mismatch",
   "day_outside_week",
   "invalid",
+  // #12: pasif yemek menüye eklenemez (menu_items_active_dish trigger'ı)
+  "dish_inactive",
 ]);
 
 export function errorKey(error: unknown): string {
