@@ -1,0 +1,26 @@
+---
+import { t, type Locale } from "@cma/i18n";
+import Base from "../../layouts/Base.astro";
+import tenant from "virtual:tenant";
+
+// Varsayılan dil kökte, diğer diller /<dil>/ altında. Yalnızca tenant'ın dilleri üretilir.
+export function getStaticPaths() {
+  return tenant.i18n.locales.map((lang) => ({
+    params: { locale: lang === tenant.i18n.defaultLocale ? undefined : lang },
+    props: { lang },
+  }));
+}
+
+const { lang } = Astro.props as { lang: Locale };
+const fallback = tenant.i18n.defaultLocale;
+---
+
+<Base lang={lang} title={t("landing.title", lang, fallback)}>
+  <main class="app-shell">
+    <section class="glass card">
+      <p class="secondary">{tenant.name}</p>
+      <h1 class="large-title">{t("landing.title", lang, fallback)}</h1>
+      <p class="secondary">{t("common.scaffoldNote", lang, fallback)}</p>
+    </section>
+  </main>
+</Base>

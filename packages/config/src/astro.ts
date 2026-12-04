@@ -39,6 +39,8 @@ export function tenantIntegration(options: TenantIntegrationOptions = {}): Astro
         repoRoot ||= findRepoRoot(fileURLToPath(config.root));
         tenant = loadTenant(resolveTenantSlug(env, repoRoot), repoRoot);
         updateConfig({
+          // canonical ve hreflang adresleri için
+          site: config.site ?? `https://${tenant.domains.root}`,
           i18n: {
             defaultLocale: tenant.i18n.defaultLocale,
             locales: [...tenant.i18n.locales],

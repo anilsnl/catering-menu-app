@@ -107,6 +107,70 @@ body {
   color: var(--label-secondary);
 }
 
+/* Yalnızca ekran okuyucular için */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Dil seçici (LanguageSwitcher): segmentler en az --touch-target */
+.lang-switcher {
+  display: inline-flex;
+  gap: 4px;
+  margin: 0;
+  padding: 4px;
+  border-radius: var(--radius-pill);
+  min-inline-size: 0;
+}
+
+.lang-switcher__option {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--touch-target);
+  min-height: var(--touch-target);
+  padding: 0 16px;
+  border-radius: var(--radius-pill);
+  color: var(--label);
+  font: var(--text-subhead);
+  cursor: pointer;
+}
+
+.lang-switcher__option:hover {
+  background: var(--fill-hover);
+}
+
+.lang-switcher__option input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.lang-switcher__option:has(input:checked) {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.lang-switcher__option:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.top-bar {
+  position: fixed;
+  inset: 16px 16px auto auto;
+}
+
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .glass {
     background: #1c1c1e;
