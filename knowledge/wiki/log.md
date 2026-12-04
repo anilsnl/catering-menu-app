@@ -52,4 +52,7 @@
 
 ## 2026-12-05
 
+- Ingest: `raw/2026-12-05-firma-qr-afisi.md`. Firma yetkilisi QR afişi ve QR okutamayan cihazlar için firma kodu: issue #77 (#15 ile birlikte).
+- #79 haftalık menü ekranı varsayılan olarak bu haftayla açılıyor (karar, open-questions 23); `defaultWeek` + birim ve e2e testi.
+- #80 pasif yemek veri tarafı (PR): `dish_future_usage` önizleme ve `deactivate_dish` (bırak / gelecek menülerden çıkar, kilitli güne dokunmaz); 16 pgTAP testi.
 - #73 ortak yardımcılar (PR): görsel yükleme tek modülde (`apps/admin/src/shared/images`: kırpma oranı parametre, 400/800/1200, kalite merdiveni, SHA-256 anahtar, `immutable` önbellek başlığı); Safari'de WebP yerine JPEG/PNG, biçim anahtarın sonunda (open-questions 19 uygulandı, migration `image_jpeg_fallback`). Kural → uyarı `shared/menuRules.ts`; `useText` → `@cma/i18n/react › useLocaleText`; `useNarrow` → `@cma/ui`. #8'in 5 MB ve egress kriterleri testlendi/dokümante edildi. Mimari (Görseller, Paketler, Ortak yardımcılar) güncellendi.

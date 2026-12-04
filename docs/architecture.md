@@ -110,10 +110,11 @@ Birden fazla ekranın kullandığı kod ekran klasörlerinde değil, tek yerde:
 
 ## Haftalık menü (#14)
 
-- `/haftalik-menu?hafta=<pazartesi>&paket=<id>`; varsayılan gelecek hafta ve ilk aktif paket. Kolonlar haftanın servis günleri: varsayılan iş günleri her zaman (kapatılmışsa soluk "Kapalı"), diğer günler yalnızca açıldıysa. Gün başlığındaki menüden `service_days` yazılır.
+- `/haftalik-menu?hafta=<pazartesi>&paket=<id>`; varsayılan bu hafta (#79) ve ilk aktif paket. Kolonlar haftanın servis günleri: varsayılan iş günleri her zaman (kapatılmışsa soluk "Kapalı"), diğer günler yalnızca açıldıysa. Gün başlığındaki menüden `service_days` yazılır.
 - Kategoriler ve boş yuvalar paket kuralından (`package_rules.option_count`); eksik/fazla uyarıları gün ve kategori adıyla, uyarı varken yayın onay ister. Sürükle-bırak yok; her satırda klavyeyle kullanılabilen işlem menüsü (yukarı/aşağı, başka güne taşı, çıkar).
 - **Menü kapanışı** `menu_edit_deadline(paket, gün)`: paketi kullanan aktif firmaların en erken kapanışı ile tenant varsayılanının küçüğü. Yayındaki haftada bu an geçmiş günün `menu_items` satırı eklenemez, değiştirilemez, silinemez; kilitli günü olan yayındaki hafta taslağa alınamaz, silinemez (`menu_locked`). Taslak serbest. Yayın zamanı (`published_at`) trigger'da yazılır. Bakım: `app.bypass_menu_lock` (yalnızca postgres/service_role).
 - **Önceki haftayı kopyala** `copy_week(paket, kaynak, hedef)`: yalnızca catering admin, tek işlem; hedef taslak ve boş olmalı (`menu_published`, `week_not_empty`, `source_empty`); pasif yemekleri ve hedefte kapalı günleri atlar.
+- **Yemeği pasife alma (#80):** `dish_future_usage(yemek)` yemeğin bugün ve sonrasındaki menü günlerini, kilit durumunu ve o gün bu yemeği seçmiş çalışan sayısını (paketin firmalarına göre) verir. `deactivate_dish(yemek, menülerden_çıkar)` tek işlemde yemeği pasife alır. Yönetici "çıkar" seçerse kilitlenmemiş günlerin menü satırlarını ve o günlerin seçimlerini de siler; çalışan o gün için yeniden seçer. Kilitli günlere ve geçmişe dokunulmaz. Yalnızca catering yöneticisi çağırabilir. Karar: open-questions 24.
 
 ## Güvenlik başlıkları
 
@@ -168,6 +169,14 @@ Kaynak: `supabase/migrations/` (ilk şema: `20261204142112_init_schema.sql`). Ti
 Tüm tablolarda RLS açık; politikalar yukarıda, Roller › Uygulama bölümünde. `login_attempts` hiçbir API rolüne açık değildir.
 
 `*_i18n` kolonları `jsonb`'dir (`{"tr": "…", "en": "…"}`) ve eksik dilde varsayılan dile düşer.
+
+## Excel (#17)
+
+`@cma/excel` (`read-excel-file`, `write-excel-file`; ikisi de MIT, yalnızca `fflate` ve XML ayrıştırıcıya bağlı): `writeWorkbook(sayfalar)` → `.xlsx` Blob, `readFirstSheet(dosya)` → satırlar, `downloadBlob`, `toSafeFileName`. Her şey tarayıcıda; dosya sunucuya gitmez.
+
+- Ekranlar paketi **tembel yükler** (`await import("@cma/excel")`), ilk yüke girmez (`pnpm check:budget`).
+- Başlıklar sözlükten (tenant'ın dili), ilk satır kalın. Metin hücresi her zaman metin yazılır: `=`, `+`, `-`, `@` ile başlayan değer formüle dönüşmez (formül enjeksiyonu yok). Türkçe karakterler korunur (test).
+- İçe aktarmada satırlar istemcide ayrıştırılıp RPC'ye gönderilir; tam telefon numarası istemcide son 4 haneye indirilir (ADR 0002).
 
 ## Çok dil
 
