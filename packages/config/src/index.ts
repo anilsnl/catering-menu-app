@@ -68,3 +68,4 @@ export function loadTenant(slug: string, repoRoot: string): TenantConfig {
   const file = join(repoRoot, "tenants", slug, "tenant.json");
   return parseTenant(JSON.parse(readFileSync(file, "utf8")));
 }
+const kullanilmayan = 1;

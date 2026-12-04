@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(5);
+select plan(6);
 
 insert into public.packages (id, name_i18n) values ('00000000-0000-0000-0000-00000000a001', '{"tr":"Standart"}');
 
@@ -27,6 +27,7 @@ select is(
   public.effective_cutoff('00000000-0000-0000-0000-00000000f002'),
   (select default_cutoff_time from public.tenant_settings where id),
   'kapanış boşsa tenant varsayılanı');
+select ok(false, 'bilerek kırık test');
 
 select * from finish();
 rollback;
