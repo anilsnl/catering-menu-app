@@ -12,6 +12,10 @@
 
 Giriş: catering admin ve firma yetkilisi kendi kullanıcılarıyla e-posta + şifre (ADR 0002); firma yetkilisi davetle oluşturulur.
 
-Uygulama: `profiles.role` (`catering_admin` | `firm_admin`) + `firm_admins(user_id, firm_id)`. Çalışan Supabase Auth kullanıcısı değildir; `employee-login` Edge Function'ı `firm_id` ve `employee_id` claim'li kısa ömürlü JWT verir. Tüm kurallar RLS ile uygulanır.
+Uygulama (#6): `profiles.role` (`catering_admin` | `firm_admin`) + `firm_admins(user_id, firm_id)`; yardımcılar `app.is_catering_admin()`, `app.firm_ids()`. Ayrıntı: `docs/architecture.md › Roller › Uygulama`.
+
+Matristen ince farklar (kodda böyle): firma yetkilisi kendi firma satırını ve kendi firmasının seçimlerini **okur** (mutabakat için), yazamaz. Çalışanı silemez, pasife alır. Kullanıcılar yalnızca davetle oluşur (`invite-user`).
+
+Çalışan Supabase Auth kullanıcısı değildir; girişi #7'de (tasarım değişikliği ADR 0003 ile yazılacak).
 
 Kaynak: `knowledge/raw/2026-12-03-musteri-gereksinimleri.md`, `knowledge/raw/2026-12-03-kararlar.md`.

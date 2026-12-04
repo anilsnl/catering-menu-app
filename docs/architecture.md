@@ -36,6 +36,15 @@ Alt alan adı önekleri `tenant.json` içinden değiştirilebilir; varsayılanla
 
 Yetkiler ön yüzde menü gizleyerek değil, **RLS politikaları ve Postgres fonksiyonlarıyla** veritabanında uygulanır.
 
+### Uygulama (#6)
+
+- Rol `profiles.role`'de, firma bağı `firm_admins`'te. Yardımcılar API'ye açık olmayan `app` şemasında: `app.is_catering_admin()`, `app.firm_ids()` (security definer). Politikalarda `(select …)` ile çağrılır, sorgu başına bir kez hesaplanır.
+- İşlem başına tek politika. Yazma yalnızca catering admin'e açık; tek istisna `employees`: firma yetkilisi kendi firmasında ekler ve günceller (çıkarma = pasife alma), başka firmaya taşıyamaz, silemez.
+- Firma yetkilisi kendi firmasını, kendi profilini ve kendi firmasının seçimlerini okur (mutabakat raporları security invoker olduğu için bu okuma gerekir). Kategoriler, servis günleri ve tenant ayarları her oturum açmış kullanıcıya okunur.
+- `anon` hiçbir tabloyu okuyamaz. Landing yalnızca `landing_content()` RPC'sini kullanır (yayınlanacak alanlar; müşteri logoları yalnızca `show_client_logos` açıksa).
+- Kullanıcılar yalnızca davetle oluşur (kayıt kapalı). Davet: Edge Function `invite-user` (yalnızca catering admin); ilk admin: `infra/scripts/invite-admin.mjs`. E-posta şablonları `supabase/templates/`, tenant adı ve dili `user_metadata`'dan.
+- Testler: `supabase/tests/database/rls.test.sql` (anon, profilsiz kullanıcı, firma yetkilisi, catering admin).
+
 ## Çalışan girişi
 
 1. QR → `menu.domain.com/<firmSlug>`
@@ -66,7 +75,7 @@ Kaynak: `supabase/migrations/` (ilk şema: `20261204142112_init_schema.sql`). Ti
 - **Raporlar** (security invoker, RLS'e tabi): `daily_portions(day)`, `firm_participation(day)`, `monthly_reconciliation(firm, month)`; görünüm: `employee_login_conflicts`.
 - Hata ipuçları (`hint`): `quota_exceeded`, `quota_below_active`, `day_outside_week`, `category_mismatch`, `inactive`, `closed_day`, `cutoff_passed`, `not_on_menu`. Arayüz bunları çeviri anahtarına eşler.
 
-Tüm tablolarda RLS açık. Politikalar #6'da; o zamana kadar anon/authenticated rolleri hiçbir satıra erişemez.
+Tüm tablolarda RLS açık; politikalar yukarıda, Roller › Uygulama bölümünde. `login_attempts` hiçbir API rolüne açık değildir.
 
 `*_i18n` kolonları `jsonb`'dir (`{"tr": "…", "en": "…"}`) ve eksik dilde varsayılan dile düşer.
 

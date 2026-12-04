@@ -1,0 +1,14 @@
+<!-- #6 Davet e-postası. {{ .Data.* }} alanları invite-user fonksiyonundan gelir (tenant_name, full_name, locale). -->
+{{ if eq .Data.locale "en" }}
+<h2>{{ .Data.tenant_name }}: you are invited</h2>
+<p>Hello {{ .Data.full_name }},</p>
+<p>You have been invited to the {{ .Data.tenant_name }} menu management panel. Use the link below to set your password.</p>
+<p><a href="{{ .ConfirmationURL }}">Set my password</a></p>
+<p>If you were not expecting this invitation, you can ignore this email.</p>
+{{ else }}
+<h2>{{ .Data.tenant_name }}: davetiniz var</h2>
+<p>Merhaba {{ .Data.full_name }},</p>
+<p>{{ .Data.tenant_name }} menü yönetim paneline davet edildiniz. Aşağıdaki bağlantıdan şifrenizi belirleyin.</p>
+<p><a href="{{ .ConfirmationURL }}">Şifremi belirle</a></p>
+<p>Bu daveti beklemiyorsanız e-postayı yok sayabilirsiniz.</p>
+{{ end }}
