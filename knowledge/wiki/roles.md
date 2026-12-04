@@ -10,6 +10,8 @@
 | Landing içeriği | Tam | — | — |
 | Menü seçimi | — | — | Kapanış saatine kadar, kendi seçimi |
 
+**Çokluk (4 Aralık 2026):** catering firmasının birden fazla yöneticisi, her abone firmanın birden fazla yetkilisi olabilir; bir kişi birden fazla firmada yetkili olabilir (`firm_admins` çoktan çoğa). Yönetim ekranı ve kurallar: #70. Kaynak: `raw/2026-12-04-yetkili-yonetimi.md`.
+
 Giriş: catering admin ve firma yetkilisi kendi kullanıcılarıyla e-posta + şifre (ADR 0002); firma yetkilisi davetle oluşturulur.
 
 Uygulama (#6): `profiles.role` (`catering_admin` | `firm_admin`) + `firm_admins(user_id, firm_id)`; yardımcılar `app.is_catering_admin()`, `app.firm_ids()`. Ayrıntı: `docs/architecture.md › Roller › Uygulama`.

@@ -13,3 +13,5 @@
 | 14 | KVKK aydınlatma metnini kim yazacak, hangi adreste yayınlanacak? | Menü giriş ekranı, landing | Açık. Bağlantı `tenant_settings.kvkk_url` ile gösterilecek |
 | 15 | Landing "Yayınla" hangi yolla build tetikleyecek? Cloudflare deploy hook'u Git'e bağlı Pages projesi ister; Direct Upload'da yok | #28, #30, `publish-landing` | Açık. Seçenekler: landing projesini Git'e bağlamak (müşterinin Cloudflare hesabı geliştiricinin GitHub reposuna erişir) ya da fonksiyonun GitHub `workflow_dispatch` tetiklemesi (dar yetkili token) |
 | 16 | Çalışan yalnızca o gün mü seçer, ileri günleri de seçebilir mi? | Seçim kuralı (sunucu), menü ekranı | **Karar:** yayınlanmış menüsü olan **içinde bulunulan haftanın** günleri önceden seçilebilir; her gün kendi kapanış saatine kadar değişir. Sonraki haftalar önizleme (`not_open_yet`). Kaynak: `raw/2026-12-04-secim-haftasi.md` |
+| 17 | Aynı kişi hem catering yöneticisi hem firma yetkilisi olabilir mi? (`profiles.role` tek değer) | Roller, RLS, kabuk | Açık (#70) |
+| 18 | Firma yetkilisi kendi firmasına başka yetkili ekleyebilsin mi, yoksa yalnızca catering mi? | Yetki, davet | Açık (#70). Varsayım: yalnızca catering |
