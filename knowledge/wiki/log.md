@@ -49,3 +49,7 @@
 - #75 özellik sözlükleri uygulamaya göre ayrıldı (PR): `admin-*` yalnızca admin, `menu-*` yalnızca menü paketine girer; #74'te admin metinleri menü paketini 2,5 KB büyütmüştü. i18n.md ve CLAUDE.md güncellendi.
 - Merge: açık 31 PR'ın hepsi main'e alındı (önce veritabanı zinciri, sonra ön yüz zinciri, sonra #12/#13/#14/#65/#70/#75). Çakışmalar: wiki (log, open-questions numaraları, overview), mimari, tenant kurulum dokümanı, sözlükler ve `@cma/supabase` tipleri; iki taraf da korundu. #13'ün açık soruları 8–9 → 19–20 olarak yeniden numaralandı; #12'nin iki sorusu (yalnızca eski doküman dalındaydı) 24–25 olarak eklendi. Doğrulama: format, lint, typecheck, Vitest 206, build, bütçeler, e2e (ui 30, menü 57, admin 121), yerel Postgres 16'da 17 migration + pgTAP, main CI yeşil.
 - Ingest: `raw/2026-12-04-kararlar-roller-menu-pwa.md`. Açık sorular 17–20 karara bağlandı; 21–25 eklendi (21–23 karar, 24 karar + iş, 25 açık). PWA isteği #24'e işlenecek.
+
+## 2026-12-05
+
+- #73 ortak yardımcılar (PR): görsel yükleme tek modülde (`apps/admin/src/shared/images`: kırpma oranı parametre, 400/800/1200, kalite merdiveni, SHA-256 anahtar, `immutable` önbellek başlığı); Safari'de WebP yerine JPEG/PNG, biçim anahtarın sonunda (open-questions 19 uygulandı, migration `image_jpeg_fallback`). Kural → uyarı `shared/menuRules.ts`; `useText` → `@cma/i18n/react › useLocaleText`; `useNarrow` → `@cma/ui`. #8'in 5 MB ve egress kriterleri testlendi/dokümante edildi. Mimari (Görseller, Paketler, Ortak yardımcılar) güncellendi.

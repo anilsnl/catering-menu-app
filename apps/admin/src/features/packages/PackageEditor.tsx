@@ -15,7 +15,7 @@ import {
   type FormErrors,
   type PackageForm,
 } from "./form.ts";
-import { useText } from "./useText.ts";
+import { useText } from "../../shared/useText.ts";
 
 const LOCALES = tenant.i18n.locales;
 const DEFAULT_LOCALE = tenant.i18n.defaultLocale;

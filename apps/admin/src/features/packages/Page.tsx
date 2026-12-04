@@ -1,12 +1,11 @@
-import { Button, GlassCard, GlassPanel } from "@cma/ui";
+import { Button, GlassCard, GlassPanel, useNarrow } from "@cma/ui";
 import { useEffect, useState } from "react";
 import { PageHeader } from "../../layout/PageHeader.tsx";
 import { loadPackages, type Category, type PackageItem } from "./api.ts";
 import { PackageCard } from "./PackageCard.tsx";
 import { PackageEditor } from "./PackageEditor.tsx";
 import "./packages.css";
-import { useNarrow } from "./useNarrow.ts";
-import { useText } from "./useText.ts";
+import { useText } from "../../shared/useText.ts";
 
 type Data =
   | { status: "loading" }
