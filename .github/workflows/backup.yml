@@ -71,7 +71,7 @@ jobs:
           fi
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.5.0 # sabit (#86); güncelleme bilinçli bir PR ile
       - name: age kur
         run: sudo apt-get update -qq && sudo apt-get install -y -qq age
       - name: Döküm (roller, şema, veri)
