@@ -1,6 +1,7 @@
 // Ortak test düzeneği: Supabase taklidi, CSP uygulaması ve oturum hazırlama.
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { enforceCsp } from "@cma/ui/e2e/csp";
 import { test as base, expect, type Page } from "@playwright/test";
 
 const tenant = JSON.parse(
@@ -10,6 +11,7 @@ const tenant = JSON.parse(
 };
 export const SUPABASE = tenant.supabase.url;
 const STORAGE_KEY = `sb-${new URL(SUPABASE).hostname.split(".")[0]}-auth-token`;
+const HEADERS_FILE = fileURLToPath(new URL("../dist/_headers", import.meta.url));
 export const PASSWORD = "dogru-sifre-123";
 
 type Person = { id: string; email: string; role: "catering_admin" | "firm_admin" | null; full_name: string };
@@ -68,40 +70,13 @@ function personByToken(auth: string | undefined): Person | undefined {
   }
 }
 
-/** `_headers` dosyasından CSP (build çıktısı). */
-const csp = () =>
-  readFileSync(fileURLToPath(new URL("../dist/_headers", import.meta.url)), "utf8")
-    .split("\n")
-    .find((l) => l.trim().startsWith("Content-Security-Policy:"))!
-    .split(": ")
-    .slice(1)
-    .join(": ")
-    .replace(" upgrade-insecure-requests", "")
-    .replace(/; $/, "");
-
 export type Mock = { rest: string[] };
 
 export const test = base.extend<{ mock: Mock; cspViolations: string[] }>({
   // Her testte otomatik: CSP uygulanır ve ihlal varsa test kalır
   cspViolations: [
     async ({ page }, use) => {
-      const violations: string[] = [];
-      await page.exposeFunction("__cspViolation", (v: string) => violations.push(v));
-      await page.addInitScript(() => {
-        document.addEventListener("securitypolicyviolation", (e) =>
-          // @ts-expect-error test köprüsü
-          window.__cspViolation(`${e.violatedDirective} ${e.blockedURI}`),
-        );
-      });
-      // Belge yanıtlarına Cloudflare'deki CSP eklenir (vite preview _headers okumaz)
-      await page.route("http://127.0.0.1:5180/**", async (route) => {
-        if (route.request().resourceType() !== "document") return route.fallback();
-        const response = await route.fetch();
-        await route.fulfill({
-          response,
-          headers: { ...response.headers(), "content-security-policy": csp() },
-        });
-      });
+      const violations = await enforceCsp(page, "http://127.0.0.1:5180", HEADERS_FILE);
       await use(violations);
       expect(violations, "CSP ihlali").toEqual([]);
     },

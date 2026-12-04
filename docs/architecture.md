@@ -54,6 +54,15 @@ Yetkiler ön yüzde menü gizleyerek değil, **RLS politikaları ve Postgres fon
 - "Şifremi unuttum" hesabın var olup olmadığını söylemez.
 - Telefon genişliğinde kenar menü yerine üst çubuk ve alttan açılan menü.
 
+## Menü girişi (#20)
+
+- Adres `menu.<alan-adı>/<firma-slug>?q=<qr_token>`. QR token adresten silinir ve cihazda firma için saklanır.
+- Girişten önce `firm_login_info(slug, qr)`: firma adı, logo, aydınlatma metni bağlantısı. Yalnızca https bağlantı gösterilir.
+- Menü uygulaması supabase-js kullanmaz. `@cma/supabase/rpc` ile `fetch` → `/rest/v1/rpc/*`. Publishable key yalnızca `apikey` başlığında gider, çerez gönderilmez.
+- Oturum token'ı: "beni hatırla" açıksa `localStorage`, değilse `sessionStorage`. Çıkış sunucuda oturumu siler.
+- Hata mesajı tek: yanlış soyad, yanlış hane, pasif çalışan ve çakışma ayırt edilmez (ADR 0003). Kilitte `retry_after`'dan geri sayım.
+- İlk yük JS bütçesi: menü 120 KB, admin 200 KB gzip (`pnpm check:budget`, CI).
+
 ## Güvenlik başlıkları
 
 Vite SPA'larının build'i Cloudflare Pages için `_headers` ve `_redirects` yazar (`@cma/config/headers`, `tenantPlugin`):

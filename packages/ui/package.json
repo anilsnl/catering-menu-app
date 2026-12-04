@@ -6,7 +6,8 @@
     ".": "./src/index.ts",
     "./tokens.css": "./src/tokens.css",
     "./components.css": "./src/components.css",
-    "./e2e/axe": "./e2e/axe.ts"
+    "./e2e/axe": "./e2e/axe.ts",
+    "./e2e/csp": "./e2e/csp.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",

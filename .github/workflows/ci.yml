@@ -42,6 +42,8 @@ jobs:
           TENANT: aroma-yemek
       - name: İstemci bundle'ında secret yok
         run: pnpm check:bundle
+      - name: İlk yük JS bütçesi
+        run: pnpm check:budget
       # Tarayıcı testleri: bileşen erişilebilirliği (#4) ve admin kabuğu (#11). axe WCAG 2.1 AA,
       # 44 px dokunma alanı, odak halkası, klavye, CSP ihlali. Supabase taklit edilir.
       # Runner'da kurulu Google Chrome kullanılır; tarayıcı indirilmez.

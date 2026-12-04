@@ -8,7 +8,8 @@
     "close": "Close",
     "loading": "Loading…",
     "backHome": "Back to home",
-    "comingSoon": "This screen is coming soon."
+    "comingSoon": "This screen is coming soon.",
+    "retry": "Try again"
   },
   "format": {
     "dayLabel": "{{weekday}}, {{day}} {{month}}"
@@ -66,7 +67,36 @@
     }
   },
   "menu": {
-    "title": "What would you like to eat today?"
+    "title": "What would you like to eat today?",
+    "scan": {
+      "title": "Scan the QR code",
+      "body": "To open the menu, scan your company's QR code with your phone camera."
+    },
+    "firm": {
+      "verified": "Verified company",
+      "invalidTitle": "This QR code is not valid",
+      "invalidBody": "The QR code may have been renewed or read incorrectly. Ask your company admin for the current QR code.",
+      "inactiveTitle": "The menu for {{firm}} is currently closed",
+      "inactiveBody": "Your company's meal service is paused. Ask your company admin for details.",
+      "loadError": "Couldn't load the details. Check your internet connection."
+    },
+    "login": {
+      "lastName": "Last name",
+      "lastNamePlaceholder": "e.g. Smith",
+      "last4": "Last 4 digits of your phone",
+      "remember": "Remember me on this device",
+      "rememberHint": "Leave this off on a shared device.",
+      "submit": "Continue",
+      "help": "If you can't sign in, ask your company admin to check your record.",
+      "invalid": "Last name or last 4 digits didn't match. Please check your details.",
+      "locked": "Too many attempts. Try again in {{time}}.",
+      "network": "Couldn't connect. Check your internet and try again.",
+      "privacy": "Privacy notice"
+    },
+    "welcome": {
+      "title": "Welcome, {{name}}",
+      "body": "The weekly menu screen is coming here very soon."
+    }
   },
   "landing": {
     "title": "Corporate catering"

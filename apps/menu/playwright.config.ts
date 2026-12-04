@@ -1,0 +1,31 @@
+import { defineConfig, devices } from "@playwright/test";
+
+// Menü giriş ekranı (#20): build çıktısı `vite preview` ile sunulur; testler `_headers`'taki CSP'yi
+// uygular (e2e/fixtures.ts). RPC istekleri taklit edilir, ağa çıkılmaz.
+const PORT = 5181;
+
+export default defineConfig({
+  testDir: "e2e",
+  outputDir: "test-results",
+  fullyParallel: true,
+  forbidOnly: !!process.env.CI,
+  reporter: process.env.CI ? [["github"], ["list"]] : "list",
+  use: { baseURL: `http://127.0.0.1:${PORT}`, channel: "chrome", trace: "retain-on-failure" },
+  projects: [
+    {
+      name: "masaustu",
+      use: { ...devices["Desktop Chrome"], channel: "chrome", viewport: { width: 1280, height: 900 } },
+    },
+    {
+      name: "mobil",
+      use: { ...devices["Pixel 7"], channel: "chrome", viewport: { width: 390, height: 844 } },
+    },
+  ],
+  webServer: {
+    command: `vite build --logLevel warn && vite preview --port ${PORT} --strictPort --host 127.0.0.1`,
+    url: `http://127.0.0.1:${PORT}`,
+    env: { TENANT: process.env.TENANT ?? "aroma-yemek" },
+    reuseExistingServer: !process.env.CI,
+    timeout: 120_000,
+  },
+});
