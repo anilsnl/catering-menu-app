@@ -7,6 +7,7 @@
 | Çalışan ekle/çıkar | Tüm firmalar | Yalnızca kendi firması, kontenjan kadar | — |
 | Günlük seçimler / mutfak listesi | Tam | — | — |
 | Mutabakat raporu | Tüm firmalar | Yalnızca kendi firması | — |
+| QR afişi ve firma kodu | Tüm firmalar; QR'ı yenileme | Yalnızca kendi firmalarının afişi (okuma) | Kodu elle girer |
 | Landing içeriği | Tam | — | — |
 | Menü seçimi | — | — | Kapanış saatine kadar, kendi seçimi |
 

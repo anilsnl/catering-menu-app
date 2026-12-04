@@ -82,6 +82,18 @@ Catering firmasının birden fazla yöneticisi, her firmanın birden fazla yetki
 - Hata mesajı tek: yanlış soyad, yanlış hane, pasif çalışan ve çakışma ayırt edilmez (ADR 0003). Kilitte `retry_after`'dan geri sayım.
 - İlk yük JS bütçesi: menü 120 KB, admin 200 KB gzip (`pnpm check:budget`, CI).
 
+### Firma kodu (#77)
+
+QR okutamayan cihazlar için afişin altında elle yazılan kısa kod (`7Q4-X9M`).
+
+- `firms.short_code`: 6 hane, Crockford base32 (0-9 ve I, L, O, U dışındaki harfler; 0/O ve 1/I/L karışmaz), büyük harf ve tiresiz saklanır, benzersiz. Eklemede sunucu üretir.
+- Kod QR token'ına bağlıdır: token hangi yoldan değişirse değişsin (`rotate_firm_qr` ya da doğrudan update) trigger kodu da yeniler; eski QR ve eski kod hemen geçersizdir. Kod tek başına değiştirilemez (`short_code_readonly`).
+- `rotate_firm_qr(firma)`: yalnızca catering yöneticisi (42501); yeni token (128 bit) ve yeni kodu döner. Açık çalışan oturumları sürer.
+- `firm_code_login(kod)` oturumsuz: girdi normalize edilir (büyük/küçük harf, tire, boşluk, uzun tire, O → 0, I/L/ı/İ → 1). Dönüş `{ok, slug, qr_token}`; hata biçimi `firm_login_info` ile aynı (`invalid` / `inactive` + firma adı). Kod 30 bit olduğundan IP başına hatalı deneme sınırı vardır (giriş sınırının 4 katı, aynı pencere; `locked` + `retry_after`). Denemeler `app.firm_code_attempts`'te IP özetiyle, en fazla bir gün.
+- Menü: açılış ekranında "Firma kodunu gir" ve `/k/<kod>`; ikisi de `/<slug>?q=<qr_token>` giriş ekranına gider. İstemci normalize'ı `@cma/supabase/firm-code` (sunucuyla aynı kural, Vitest uyumu denetler).
+- Okuma yetkisi değişmedi: `firms` RLS'i firma yetkilisine yalnızca kendi firmalarının satırını (QR token ve kod dahil) verir; afiş buradan çizilir.
+- Testler: `supabase/tests/database/firm_short_code.test.sql`.
+
 ## Seçim ekranı (#21, #22)
 
 - `/<slug>/menu?gun=…&yemek=…`: haftanın açık servis günleri, kategoriler, yatay kartlar, yemek detayı (alt sayfa). `/<slug>/menu/onay?gun=…`: özet.
@@ -136,7 +148,7 @@ Kaynak: `supabase/migrations/` (ilk şema: `20261204142112_init_schema.sql`). Ti
 |---|---|
 | Ayarlar | `tenant_settings` (tek satır: saat dilimi, varsayılan kapanış saati, varsayılan servis günleri, giriş deneme sınırı, KVKK bağlantısı), `service_days` (gün bazında açık/kapalı istisnası) |
 | Menü içeriği | `categories` (soup, main, side, dessert), `dishes`, `packages`, `package_rules` (kategori başına seçenek sayısı) |
-| Firmalar ve kişiler | `firms` (paket, kontenjan, teslim saati, isteğe bağlı kapanış saati — teslimden önce olmalı, QR token), `profiles` (catering_admin / firm_admin), `firm_admins`, `employees` (soyad + `phone_last4`; tam telefon yok), `login_attempts` |
+| Firmalar ve kişiler | `firms` (paket, kontenjan, teslim saati, isteğe bağlı kapanış saati — teslimden önce olmalı, QR token, firma kodu), `profiles` (catering_admin / firm_admin), `firm_admins`, `employees` (soyad + `phone_last4`; tam telefon yok), `login_attempts` |
 | Menü ve seçim | `weekly_menus` (paket × hafta, taslak/yayında), `menu_items`, `selections` (çalışan × gün × kategori tekil) |
 | Landing | `landing_settings`, `landing_slides`, `landing_featured` (yemek ya da özel görsel), `landing_contacts` |
 
@@ -152,7 +164,7 @@ Kaynak: `supabase/migrations/` (ilk şema: `20261204142112_init_schema.sql`). Ti
 - **Ayarlar** (#19): `service_calendar(ay)` ayın her günü için açık/kapalı durumunu, kaynağını (varsayılan iş günü ya da gün bazında istisna) ve notu döner; `is_service_day` ile aynı kuralı kullanır. `tenant_settings`, `service_days` ve firmaların ayar kolonlarındaki her değişiklik `settings_audit`'e yazılır: kim, ne zaman, hangi kolon eski/yeni. Kayıt yalnızca catering admin'e okunur, elle yazılamaz. QR token değeri kayda girmez.
 - **Landing yayını** (#28): Landing tablolarındaki her değişiklik, silme dahil, trigger ile `landing_settings.content_changed_at`'i günceller. Öne çıkan yemeğin adı ya da görseli değişince de güncellenir. `landing_status()` son yayın zamanını ve yayınlanmamış değişiklik olup olmadığını döner. Yayınla düğmesi Edge Function `publish-landing`'i çağırır: catering admin kontrolü, en az 60 sn ara, Cloudflare Pages deploy hook'u (yalnızca function secret'ı), ardından `mark_landing_published()` (yalnızca service role).
 - **Çıktılar** (#18, #41; yalnızca catering admin): `print_firms(day)` teslim sırası, kapanış durumu ve kutu sayısı; `print_portions(day, firmalar)` mutfak dökümü için yemek × firma; `print_selections(day, firmalar)` paketleme listesi ve kutu etiketi için kişi başına bir satır. Sıra: teslim saati → soyad (Türk alfabesi, `tr-x-icu`). `firmalar` dalga dalga basım içindir; null ise tümü.
-- Hata ipuçları (`hint`): `quota_exceeded`, `quota_below_active`, `day_outside_week`, `category_mismatch`, `dish_inactive`, `inactive`, `closed_day`, `cutoff_passed`, `not_on_menu`, `menu_locked`, `menu_published`, `week_not_empty`, `source_empty`. Arayüz bunları çeviri anahtarına eşler.
+- Hata ipuçları (`hint`): `quota_exceeded`, `quota_below_active`, `day_outside_week`, `category_mismatch`, `dish_inactive`, `inactive`, `closed_day`, `cutoff_passed`, `not_on_menu`, `menu_locked`, `menu_published`, `week_not_empty`, `source_empty`, `short_code_readonly`. Arayüz bunları çeviri anahtarına eşler.
 
 Tüm tablolarda RLS açık; politikalar yukarıda, Roller › Uygulama bölümünde. `login_attempts` hiçbir API rolüne açık değildir.
 
