@@ -16,4 +16,5 @@
 | **Mutabakat** | Gün bazında seçim yapan çalışan sayısı = teslim edilen porsiyon. Yalnızca bilgi amaçlı; onay adımı ve resmi fatura niteliği yoktur. |
 | **Co-branding rozeti** | Menü ekranında catering logosunun yanında abone firmanın küçük logosu. |
 | **Mutfak dökümü** | Günün A4 çıktısı: yemek başına porsiyon (firma kırılımlı) ve firma bazında paketleme listesi. Aşçı ve paketleme kullanır. |
-| **Kutu etiketi** | Her yemek kutusu için A4 etiket kâğıdına basılan etiket: kişi adı, firma, tarih, seçilen yemekler. Sayfa başı 20 (2×10). Firmalar arasında firma ayırıcı etiketi. |
+| **Kutu etiketi** | Her yemek kutusu için A4 etiket kâğıdına basılan etiket: kişi adı, firma, tarih, seçilen yemekler (alerjen yok). Sayfa başı 20 (2×10). Firmalar teslim sırasıyla; aralarında firma ayırıcı etiketi. |
+| **Teslim saati** | Yemeğin firmaya teslim edildiği saat. Firmanın seçim kapanış saati buna göre belirlenir (ör. 12:00 teslim → 11:00 kapanış). Paketleme ve etiket sırası teslim sırasıdır. |
