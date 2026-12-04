@@ -18,6 +18,16 @@ tenants/<slug>/tenant.json     # packages/config/tenant.schema.json ile doğrula
 tenants/<slug>/assets/         # logo.svg, logo-dark.svg, favicon.png, og.jpg
 ```
 
+1. `tenants/aroma-yemek/` klasörünü örnek alarak `tenants/<slug>/` oluştur. `slug` alanı klasör adıyla aynı olmalı.
+2. `tenant.json`'u doldur. Marka yolları (`brand.logo`, `brand.favicon`, …) `tenants/<slug>/` altına göre yazılır; `supabase.anonKey` yalnızca publishable/anon anahtar olabilir (`sb_secret_…` ya da `service_role` JWT şema tarafından reddedilir).
+3. Doğrula: `pnpm tenant:validate` (tüm tenant'lar; eksik marka dosyası uyarıdır). Canlıya çıkmadan önce `pnpm tenant:validate --strict <slug>`: eksik marka dosyası da hata olur.
+4. Yerelde dene: `TENANT=<slug> pnpm dev --filter @cma/admin` ve `TENANT=<slug> pnpm build`. Build şunları yapar:
+   - `virtual:tenant` modülüne yalnızca public alanları koyar: ad, diller, saat dilimi, domain'ler, marka, `supabase.url` ve `supabase.anonKey`. `cloudflare.*` ve `supabase.projectRef` istemciye gitmez.
+   - Marka dosyalarını `dist/tenant/…` altına kopyalar; favicon, sayfa başlığı ve `--accent` / `--on-accent` CSS değişkenleri tenant'tan gelir. Landing'in dilleri (`i18n.locales`, `defaultLocale`) de tenant'tan gelir.
+   - `TENANT` yoksa, tenant bilinmiyorsa ya da `tenant.json` şemaya uymuyorsa hatalı alanı söyleyerek durur (örn. `domains.root: zorunlu alan eksik`).
+   - Çıktıda secret izi (`service_role`, `sb_secret_`, service role JWT) bulursa durur. Elle kontrol: `pnpm check:bundle`.
+5. `pnpm test` tüm tenant'ları şemaya göre doğrular ve tenant'ın adı, domain'i, Supabase değerleri ya da vurgu rengi uygulama koduna yazılmışsa kırılır.
+
 ## 3. GitHub Environment [Manuel]
 
 `Settings › Environments › tenant-<slug>` altında:

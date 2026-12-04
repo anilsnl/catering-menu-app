@@ -9,6 +9,7 @@
     "typecheck": "astro check"
   },
   "dependencies": {
+    "@cma/config": "workspace:^",
     "@cma/i18n": "workspace:*",
     "@cma/ui": "workspace:*",
     "astro": "^7.4.14"

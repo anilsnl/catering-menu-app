@@ -38,6 +38,8 @@ jobs:
       # Vitest: paket testleri, tenant.json şeması (tüm tenant'lar), eksik çeviri anahtarı
       - run: pnpm test
       - run: pnpm build
+        env:
+          TENANT: aroma-yemek
       - name: İstemci bundle'ında secret yok
         run: |
           if grep -rEl "service_role|SERVICE_ROLE|sb_secret_" apps/*/dist; then

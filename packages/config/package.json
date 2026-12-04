@@ -4,6 +4,9 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./vite": "./src/vite.ts",
+    "./astro": "./src/astro.ts",
+    "./virtual-tenant": "./src/virtual-tenant.d.ts",
     "./tenant.schema.json": "./tenant.schema.json"
   },
   "scripts": {
@@ -14,6 +17,8 @@
   },
   "devDependencies": {
     "@types/node": "^22.10.2",
-    "typescript": "~5.9.3"
+    "astro": "^7.4.14",
+    "typescript": "~5.9.3",
+    "vite": "^8.4.1"
   }
 }
