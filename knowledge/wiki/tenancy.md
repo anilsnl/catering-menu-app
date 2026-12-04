@@ -9,6 +9,7 @@
 - **Alan adları:** kök = landing; `admin.` ve `menu.` önekleri tenant.json'dan değiştirilebilir.
 - **Deploy:** Hedef `deploy-tenant` workflow'u (workflow_dispatch, girdi: tenant; #30–#32). O gelene kadar kurulum elle, `docs/tenant-onboarding.md`'deki komutlarla.
 - **Cloudflare provizyonu (#30):** `pnpm provision:cloudflare <slug>` Pages projelerini, alan adlarını, DNS'i, `www` → kök yönlendirmesini ve zone güvenlik ayarlarını kurar; idempotent, `--dry-run`, eksik yetkiyi ve DNS çakışmasını raporlar. İki Cloudflare token'ı: provizyon (geniş, bir kez) ve deploy (yalnızca Pages Edit, GitHub Environment'ta).
+- **Supabase provizyonu (#31):** `pnpm provision:supabase <slug>`: yalnızca bekleyen migration'lar, bucket kontrolü, Auth ayarları, function secret'ları (`tenant.json` + ortam), Edge Function'lar, ilk catering yöneticisi. SMTP ve e-posta hız sınırı elle kalır (Dashboard).
 - **Landing yayını:** Direct Upload projelerinde deploy hook yok. Karar (open-questions 15): `publish-landing` → GitHub `repository_dispatch` → `deploy-tenant` yalnızca landing. Token izni notu ve daha dar `workflow_dispatch` seçeneği aynı satırda.
 - **İşletim:** Günlük keep-alive + `pg_dump` yedeği; Supabase ücretsiz planı 7 gün düşük aktivitede projeyi duraklatıyor ve otomatik yedek vermiyor.
 

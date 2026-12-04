@@ -5,7 +5,7 @@ Yeni bir catering müşterisini sıfırdan canlıya almanın rehberi. Her adımd
 - **Müşteri**: catering firmasının hesap sahibi. Hesaplar ve faturalar onda kalır.
 - **Geliştirici**: kurulumu yapan kişi.
 
-Provizyon script'leri geldikçe ilgili bölüm "[Script]" olarak kısalır. Hazır olan: Cloudflare (#30, `pnpm provision:cloudflare`). Henüz elle: Supabase (#31), deploy (#32 `deploy-tenant`).
+Provizyon script'leri geldikçe ilgili bölüm "[Script]" olarak kısalır. Hazır olan: Supabase (#31, `pnpm provision:supabase`), Cloudflare (#30, `pnpm provision:cloudflare`). Henüz elle: deploy (#32 `deploy-tenant`).
 
 ## Özet
 
@@ -13,7 +13,7 @@ Provizyon script'leri geldikçe ilgili bölüm "[Script]" olarak kısalır. Haz�
 |---|---|---|---|
 | 1 | Hesap hazırlama kontrol listesi | Müşteri | 1 gün (bekleme dahil) |
 | 2 | Tenant tanımı (`tenant.json`, marka dosyaları) | Geliştirici | 20 dk |
-| 3 | Supabase: şema, fonksiyonlar, secret'lar, Auth | Geliştirici | 30 dk |
+| 3 | Supabase: şema, fonksiyonlar, secret'lar, Auth, ilk yönetici [Script] | Geliştirici | 10 dk |
 | 4 | Cloudflare: Pages projeleri, alan adları [Script] | Geliştirici | 5 dk + DNS/SSL bekleme |
 | 5 | GitHub Environment ve yedek | Geliştirici | 15 dk |
 | 6 | İlk yönetici ve veri | Geliştirici + müşteri | 1–2 saat |
@@ -86,43 +86,45 @@ Build şunları yapar:
 
 Publishable key gizli değildir, `tenant.json`'da durur; şema `sb_secret_…` ya da `service_role` JWT'yi reddeder. Service role key ve veritabanı şifresi **asla** repoya girmez.
 
-## 3. Supabase [Geliştirici]
+## 3. Supabase [Geliştirici] [Script]
 
-```bash
-npx supabase login
-npx supabase link --project-ref <ref>          # veritabanı şifresini sorar
-npx supabase db push                           # tüm migration'lar: şema, RLS, bucket'lar, pg_cron temizliği
-npx supabase functions deploy invite-user
-npx supabase functions deploy publish-landing
-npx supabase secrets set \
-  ADMIN_URL=https://admin.<root> \
-  TENANT_NAME="<Firma adı>" \
-  DEFAULT_LOCALE=tr \
-  LOCALES=tr,en
-```
-
-Landing "Yayınla" için function secret'ları (5. adımdaki token):
-
-```bash
-npx supabase secrets set TENANT_SLUG=<slug> PUBLISH_GITHUB_REPO=<owner>/<repo>
-read -rs PUBLISH_GITHUB_TOKEN && npx supabase secrets set PUBLISH_GITHUB_TOKEN="$PUBLISH_GITHUB_TOKEN"
-```
-
-Dashboard'da elle (ekran adları Supabase arayüzü değiştikçe kayabilir):
+**Önce Dashboard'da elle** (ilk yönetici davetinin ulaşması için; ekran adları Supabase arayüzü değiştikçe kayabilir):
 
 | Ayar | Yer | Değer |
 |---|---|---|
-| Yeni kayıt | *Authentication › Sign In / Providers* | "Allow new users to sign up" **kapalı** |
-| Site URL | *Authentication › URL Configuration* | `https://admin.<root>` |
-| Yönlendirme adresleri | Aynı ekran | `https://admin.<root>/**` |
 | SMTP | *Authentication › Emails › SMTP Settings* | Müşterinin servisinden; gönderen adı tenant adı |
-| E-posta şablonları | *Authentication › Emails › Templates* | `supabase/templates/invite.html` ve `recovery.html` içerikleri; konu satırları tenant adıyla |
 | E-posta hız sınırı | *Authentication › Rate Limits* | Özel SMTP açılınca saatte 30; toplu davet öncesi gerekirse artır |
+
+**Sonra script** (Supabase CLI 3.5.0'ı `npx` ile kendisi çalıştırır; kurulu CLI için `SUPABASE_BIN=supabase`):
+
+```bash
+read -rs SUPABASE_ACCESS_TOKEN && export SUPABASE_ACCESS_TOKEN   # Supabase › Account › Access Tokens
+read -rs SUPABASE_DB_PASSWORD && export SUPABASE_DB_PASSWORD     # 1. adımdaki veritabanı şifresi
+read -rs PUBLISH_GITHUB_TOKEN && export PUBLISH_GITHUB_TOKEN     # 5. adımdaki Yayınla token'ı (hazırsa)
+pnpm provision:supabase <slug> --dry-run                         # plan: hiçbir şey yazılmaz, CLI çağrılmaz
+pnpm provision:supabase <slug> --admin-email=<e-posta> --admin-name="<Ad Soyad>"
+unset SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD PUBLISH_GITHUB_TOKEN
+```
+
+Script (`infra/scripts/provision-supabase.ts`) sırayla:
+
+| Adım (`--steps`) | Ne yapar |
+|---|---|
+| `migrations` | Uzak migration geçmişini repoyla karşılaştırır; yalnızca bekleyenleri `supabase link` + `db push --remote` ile uygular. Bekleyen yoksa CLI çağrılmaz. Uzakta repoda olmayan sürüm varsa hiçbir şey yapmadan durur (çıkış 3) |
+| `storage` | Migration'daki bucket'ların (`dishes`, `packages`, `landing`, `brand`, `firm-logos`) var ve herkese açık olduğunu doğrular; politikalar migration'la gelir |
+| `auth` | Site URL `https://admin.<root>`, izinli yönlendirme `https://admin.<root>/**` (mevcutlar korunur), kayıt kapalı, anonim giriş kapalı, minimum şifre 10, davet ve şifre sıfırlama şablonları (`supabase/templates/`) ve tenant adıyla konu satırları (`subjects.json`, tenant'ın varsayılan dilinde). Yalnızca farklı alanlar yazılır |
+| `secrets` | Function secret'ları: `ADMIN_URL`, `TENANT_NAME`, `TENANT_SLUG`, `DEFAULT_LOCALE`, `LOCALES` (tenant.json'dan); `PUBLISH_GITHUB_TOKEN` + `PUBLISH_GITHUB_REPO` (ortam değişkeni, `GITHUB_REPOSITORY` ya da `git remote`); isteğe bağlı `PUBLISH_GITHUB_EVENT`, `LANDING_DEPLOY_HOOK_URL`. Özetle karşılaştırılır, yalnızca değişen yazılır; değerler log'a yazılmaz |
+| `functions` | `supabase/functions/*` deploy (`--use-api`, Docker gerekmez); her çalıştırmada |
+| `admin` | Hiç catering yöneticisi yoksa `--admin-email`'i davet eder ve profilini yazar; varsa atlar |
+
+- Secret'lar yalnızca ortam değişkeninden okunur, CLI'ya ortamla geçer; çıktının her satırı maskelenir. Servis anahtarı gerekirse Management API'den okunur, log'a yazılmaz.
+- İkinci çalıştırma yalnızca yeni migration'ları uygular; secret, Auth ve yönetici tarafında değişiklik yoksa yazmaz.
+- Tek adım: `pnpm provision:supabase <slug> --steps=secrets` (ör. Yayınla token'ı sonradan geldiğinde).
 
 Kontrol:
 
 ```bash
-npx supabase migration list      # yerel ve uzak sürümler aynı olmalı
+npx supabase@3.5.0 migration list --remote   # yerel ve uzak sürümler aynı olmalı (önce supabase link <ref>)
 ```
 
 ## 4. Cloudflare [Geliştirici] [Script]
@@ -168,8 +170,8 @@ npx wrangler pages deploy apps/menu/dist    --project-name <slug>-menu    --bran
 | Tür | Ad | Değer |
 |---|---|---|
 | Secret | `SUPABASE_DB_URL` | *Project Settings › Database › Connection string › Session pooler*, şifre dahil |
-| Secret | `SUPABASE_ACCESS_TOKEN` | Supabase hesap token'ı (#31 için) |
-| Secret | `SUPABASE_DB_PASSWORD` | `db push` için (#31) |
+| Secret | `SUPABASE_ACCESS_TOKEN` | Supabase hesap token'ı (#31, #32). Token hesabın bütün organizasyonlarına erişir: süreli oluşturun, yalnızca bu environment'ta tutun |
+| Secret | `SUPABASE_DB_PASSWORD` | `db push` için (#31, #32) |
 | Secret | `CLOUDFLARE_API_TOKEN` | 1. adımdaki **deploy** token'ı (yalnızca Pages Edit; #32) |
 | Secret | `PUBLISH_GITHUB_TOKEN` | Landing "Yayınla" için GitHub token'ı (aşağıda); Supabase function secret'ına da yazılır |
 | Variable | `BACKUP_AGE_RECIPIENT` | age açık anahtarı (`docs/runbooks/yedek-geri-yukleme.md`) |
@@ -187,11 +189,7 @@ Keep-alive ve yedek `backup.yml` ile tüm `tenants/*` için otomatik başlar. İ
 
 ## 6. İlk yönetici ve veri [Geliştirici + Müşteri]
 
-```bash
-SUPABASE_SERVICE_ROLE_KEY=… node infra/scripts/invite-admin.mjs <slug> <e-posta> "<Ad Soyad>"
-```
-
-Service role key yalnızca bu komut için terminal oturumunda tutulur; dosyaya yazılmaz.
+İlk catering yöneticisi 3. adımda davet edilir (`--admin-email`, `--admin-name`). Sonradan: `pnpm provision:supabase <slug> --steps=admin --admin-email=… --admin-name="…"` (yalnızca hiç catering yöneticisi yoksa davet eder; sonrakiler panelden, Yöneticiler ekranı).
 
 Sonra admin panelinden: yemekler ve fotoğraflar, paketler, firmalar (teslim ve kapanış saatleri), firma yetkili davetleri, çalışan Excel'leri, ilk haftanın menüsü. Ayarlar ekranında KVKK bağlantısı girilir. Firma QR afişleri yazdırılır.
 
@@ -215,7 +213,9 @@ Sonra admin panelinden: yemekler ve fotoğraflar, paketler, firmalar (teslim ve 
 | Custom domain "Verifying" / SSL yok | Sertifika bekleniyor ya da CAA kaydı engelliyor | 15–30 dk bekle; CAA kaydı varsa Let's Encrypt ve Google Trust Services'e izin ver |
 | Davet e-postası gelmiyor, "Email address not authorized" | Özel SMTP açık değil | 3. adımdaki SMTP ayarı |
 | "Email rate limit exceeded" | Saatlik e-posta sınırı | *Authentication › Rate Limits*'ten artır ya da daveti bölerek gönder |
-| Davet bağlantısı yanlış adrese gidiyor | Site URL ya da yönlendirme adresi eksik | 3. adımdaki URL ayarları |
+| Davet bağlantısı yanlış adrese gidiyor | Site URL ya da yönlendirme adresi eksik | `pnpm provision:supabase <slug> --steps=auth` |
+| `provision:supabase` "Uzakta repoda olmayan migration var" (çıkış 3) | Uzak veritabanına repoda olmayan bir migration uygulanmış (ör. dashboard ya da MCP ile) | Sürümü repodaki dosyayla eşle (`supabase migration repair`); uzak şemayı elle değiştirme |
+| `provision:supabase` "yetkisi yok" (çıkış 2) | Token'ın organizasyondaki rolü yetmiyor (Auth ayarları ve API anahtarları Owner/Administrator isteyebilir) | Müşteriden rol yükseltmesi ya da adımı Dashboard'dan elle yap |
 | `db push` "remote migration versions not found locally" | Uzakta repoda olmayan migration var | `npx supabase migration list` ile karşılaştır; repoya uydur, uzak şemayı elle değiştirme |
 | Supabase projesi "Paused" | 7 gün düşük aktivite | Dashboard'dan *Restore*; keep-alive workflow'unun çalıştığını kontrol et |
 | Menüde "giriş başarısız" sürekli | Soyad ya da son 4 hane uyuşmuyor, ya da kilit | Admin'de çalışan kaydını ve giriş deneme ayarlarını kontrol et |

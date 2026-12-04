@@ -42,6 +42,8 @@ export type ClientOptions = {
   fetch?: FetchLike;
   readOnly?: boolean;
   headers?: Record<string, string>;
+  /** `Authorization: Bearer <token>` gönderilsin mi (varsayılan evet). Supabase `sb_secret_` anahtarı yalnızca `apikey` başlığında gider. */
+  bearer?: boolean;
 };
 
 export type RawResponse = { status: number; body: unknown };
@@ -55,7 +57,7 @@ export type Client = {
 const MAX_BODY_IN_ERROR = 400;
 
 export function createClient(opts: ClientOptions): Client {
-  const { baseUrl, token, log, readOnly = false } = opts;
+  const { baseUrl, token, log, readOnly = false, bearer = true } = opts;
   const doFetch = opts.fetch ?? ((url, init) => fetch(url, init));
   log.secret(token);
 
@@ -66,7 +68,7 @@ export function createClient(opts: ClientOptions): Client {
       const res = await doFetch(`${baseUrl}${path}`, {
         method,
         headers: {
-          Authorization: `Bearer ${token}`,
+          ...(bearer ? { Authorization: `Bearer ${token}` } : {}),
           Accept: "application/json",
           ...(body === undefined ? {} : { "Content-Type": "application/json" }),
           ...opts.headers,

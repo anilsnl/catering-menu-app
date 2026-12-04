@@ -20,7 +20,8 @@
     "ui:preview": "pnpm --filter @cma/ui preview",
     "test:e2e": "pnpm -r --if-present test:e2e",
     "check:budget": "node packages/config/src/cli/check-budget.ts",
-    "provision:cloudflare": "node infra/scripts/provision-cloudflare.ts"
+    "provision:cloudflare": "node infra/scripts/provision-cloudflare.ts",
+    "provision:supabase": "node infra/scripts/provision-supabase.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
