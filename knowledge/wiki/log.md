@@ -23,3 +23,4 @@
 - #20 menü giriş ekranı (PR): QR → firma rozeti → soyad + 4 hane; ince RPC istemcisi (supabase-js yok), oturum deposu, kilit geri sayımı, JS boyut bütçesi (CI). Veri tarafı `firm_login_info` ayrı PR.
 - #21 #22 seçim, detay ve onay ekranları (PR): haftalık menü, iyimser seçim, detay alt sayfası, onay animasyonu (hareket azaltmaya saygılı); alerjen anahtarları kararı mimari dokümanında.
 - #64 paralel geliştirme altyapısı (PR): özellik sözlükleri (`locales/features/*.json`) ve admin sayfa kaydı (`features/<navKey>/Page.tsx`). CLAUDE.md'ye kural eklendi.
+- #13 paketler (PR): admin paket ekranı (kapak, dil sekmeli ad/açıklama, kategori kuralları, firmalar, silme). Kural → uyarı hesabı `features/packages/rules.ts` (#14 kullanır). Firması olan paket sunucuda silinemez; firmasız paket silinince mutabakatın etkilenmediği pgTAP ile sabitlendi. Mimari güncellendi; açık sorular #8 (Safari WebP) ve #9 (paket pasife alma) eklendi.

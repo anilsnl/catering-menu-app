@@ -9,3 +9,5 @@
 | 5 | Mutabakatta ay sonu onay adımı gerekli mi? | Firma portalı | **Karar:** gerek yok, rapor bilgi amaçlı |
 | 6 | Çalışan seçim yapmazsa "varsayılan menü" verilecek mi, yoksa teslimat hiç yapılmayacak mı? (Şu anki varsayım: yapılmaz) | İş kuralı, raporlar | Varsayım |
 | 7 | Kapanış saati firma bazında farklı olabilir mi? | Şema, seçim, mutfak listesi | **Karar:** evet; firmada boşsa tenant varsayılanı |
+| 8 | Görseller tarayıcıda canvas ile WebP'ye çevriliyor; Safari'nin canvas'tan WebP üretmediği biliniyor (PNG döner; burada denenmedi) ve bucket yalnızca WebP kabul ediyor. Admin Safari kullanacak mı? Kullanacaksa sunucuda (Edge Function) çevirme ya da bucket'a JPEG izni gerekir | Paket kapağı (#13), yemek görseli (#12), landing | Açık: şimdilik Safari'de anlaşılır hata |
+| 9 | `packages.is_active` kolonu var ama hiçbir yerde kullanılmıyor. Paket "pasife alma" (yeni firmaya atanamaz, menü planlanmaz) istenecek mi? Silme mutabakatı etkilemediği için #13'te gerekmedi | Paketler, Firmalar (#15), Haftalık menü (#14) | Açık |

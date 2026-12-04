@@ -70,6 +70,14 @@ Yetkiler ön yüzde menü gizleyerek değil, **RLS politikaları ve Postgres fon
 - Seçim iyimser uygulanır, sunucu reddederse geri alınır; istekler sırayla gider.
 - Alerjenler anahtar olarak saklanır (`gluten`, `milk`, … AB'nin 14 alerjeni); etiketler sözlükte (`menu.allergens.*`).
 
+## Paketler (#13)
+
+- Admin `/paketler`: kapaklı paket kartları; seçilen paketin ayarları masaüstünde sağdaki panelde, telefonda alt sayfada. Tek istek: `packages` + gömülü `package_rules` ve `firms(id, name)`.
+- Kurallar kategori başına `option_count` (0–10; 0 = kategori pakette sunulmaz, kural satırı silinir). `pick_count` her zaman 1. Kaydetme: paket `update`/`insert`, kurallar `upsert (package_id, category_id)` + 0 olanların silinmesi.
+- **Kural → uyarı:** `apps/admin/src/features/packages/rules.ts › checkDay(rules, items)` saf fonksiyonu bir günün `menu_items` satırlarını paket kurallarıyla karşılaştırır; kategori bazında `expected`, `actual`, `delta`, `status` (`ok` | `missing` | `extra`) döner. Haftalık menü ekranı (#14) uyarılarını bununla hesaplar.
+- **Silme:** `firms.package_id on delete restrict` → firması olan paket sunucuda silinemez (23503, sözlükte `admin.packages.errors.inUse`). Firması kalmayan paket silinince haftalık menüleri ve kuralları gider; seçimler menüye değil firma/gün/yemeğe bağlı olduğundan mutabakat ve porsiyon raporları değişmez (`supabase/tests/database/packages.test.sql`).
+- **Kapak:** tarayıcıda 4:3 kırpılır, `canvas` ile 400/800/1200 WebP (boyut sınırına göre kalite), anahtar kaynak dosyanın SHA-256 özetinin ilk 32 hanesi; `packages/<anahtar>/<boyut>.webp`. WebP üretemeyen tarayıcıda (Safari) anlaşılır hata verilir.
+
 ## Güvenlik başlıkları
 
 Vite SPA'larının build'i Cloudflare Pages için `_headers` ve `_redirects` yazar (`@cma/config/headers`, `tenantPlugin`):
