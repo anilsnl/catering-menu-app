@@ -784,8 +784,11 @@ export type Database = {
       monthly_reconciliation: {
         Args: { p_firm_id: string; p_month: string }
         Returns: {
+          active_employees: number
           day: string
+          deadline: string
           is_closed: boolean
+          not_selected: number
           selected_employees: number
         }[]
       }
