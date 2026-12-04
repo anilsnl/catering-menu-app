@@ -1,0 +1,248 @@
+import { SegmentedControl, Switch, TextField } from "@cma/ui";
+import { useEffect, useId, useRef, useState } from "react";
+import tenant from "virtual:tenant";
+import { saveDish, uploadImageSet } from "./api.ts";
+import { ImageError, buildImageSet } from "./image.ts";
+import {
+  ALLERGENS,
+  TAGS,
+  cleanI18n,
+  validateDish,
+  type Category,
+  type DishErrors,
+  type DishRow,
+  type I18nValue,
+} from "./logic.ts";
+import { PhotoField, type PhotoValue } from "./PhotoField.tsx";
+import { displayName, nativeName, useText } from "./useText.ts";
+
+const LOCALES = tenant.i18n.locales;
+const DEFAULT_LOCALE = tenant.i18n.defaultLocale;
+
+type Busy = null | "upload" | "save";
+
+/** Ekle/düzenle formu. Gönder düğmesi panelin alt bilgisinde, `form={formId}` ile bağlı. */
+export function DishForm({
+  formId,
+  dish,
+  categories,
+  initialCategoryId,
+  futureDay,
+  onBusy,
+  onSaved,
+}: {
+  formId: string;
+  dish: DishRow | null;
+  categories: Category[];
+  initialCategoryId: number | null;
+  /** Yemeğin bugün ya da sonrasında yer aldığı menü günü (pasife alma uyarısı için) */
+  futureDay: string | null;
+  onBusy: (busy: Busy) => void;
+  onSaved: (dish: DishRow, isNew: boolean) => void;
+}) {
+  const { t, lang, text } = useText();
+  const [locale, setLocale] = useState<string>(DEFAULT_LOCALE);
+  const [name, setName] = useState<I18nValue>(dish?.name_i18n ?? {});
+  const [description, setDescription] = useState<I18nValue>(dish?.description_i18n ?? {});
+  const [categoryId, setCategoryId] = useState<number | null>(dish?.category_id ?? initialCategoryId);
+  const [tags, setTags] = useState<string[]>(dish?.tags ?? []);
+  const [allergens, setAllergens] = useState<string[]>(dish?.allergens ?? []);
+  const [isActive, setIsActive] = useState(dish?.is_active ?? true);
+  const [photo, setPhoto] = useState<PhotoValue>({ kind: "keep" });
+  const [errors, setErrors] = useState<DishErrors>({});
+  const [failure, setFailure] = useState<string | null>(null);
+  // Doğrulamadan sonra odaklanacak alan; render sonrası uygulanır (dil sekmesi değişmiş olabilir)
+  const focus = useRef<"name" | "category" | null>(null);
+  const nameId = useId();
+  const descId = useId();
+  const categoryRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (focus.current === "name") document.getElementById(nameId)?.focus();
+    if (focus.current === "category") categoryRef.current?.querySelector("input")?.focus();
+    focus.current = null;
+  });
+
+  const multi = LOCALES.length > 1;
+  const defaultName = displayName(DEFAULT_LOCALE, lang);
+  const isDefault = locale === DEFAULT_LOCALE;
+  const toggle = (list: string[], key: string, on: boolean) =>
+    on ? [...new Set([...list, key])] : list.filter((k) => k !== key);
+
+  async function submit() {
+    const found = validateDish({ name, categoryId }, DEFAULT_LOCALE);
+    setErrors(found);
+    setFailure(null);
+    if (found.name) {
+      setLocale(DEFAULT_LOCALE);
+      focus.current = "name";
+      return;
+    }
+    if (found.category || categoryId === null) {
+      focus.current = "category";
+      return;
+    }
+    let stage: Busy = null;
+    try {
+      let imagePath = dish?.image_path ?? null;
+      if (photo.kind === "remove") imagePath = null;
+      if (photo.kind === "new") {
+        stage = "upload";
+        onBusy(stage);
+        imagePath = await uploadImageSet(await buildImageSet(photo.source, photo.crop));
+      }
+      stage = "save";
+      onBusy(stage);
+      const saved = await saveDish(dish?.id ?? null, {
+        category_id: categoryId,
+        name_i18n: cleanI18n(name),
+        description_i18n: cleanI18n(description),
+        // Sabit sıra: veritabanında ve kartta aynı
+        tags: TAGS.filter((k) => tags.includes(k)),
+        allergens: ALLERGENS.filter((k) => allergens.includes(k)),
+        image_path: imagePath,
+        is_active: isActive,
+      });
+      onSaved(saved, dish === null);
+    } catch (e) {
+      if (e instanceof ImageError) setFailure(t(`admin.dishes.photo.${e.code}`, { size: e.size }));
+      else if (stage === "upload") setFailure(t("admin.dishes.photo.uploadError"));
+      else if ((e as { code?: string }).code === "42501") setFailure(t("admin.dishes.form.forbidden"));
+      else setFailure(t("admin.dishes.form.saveError"));
+    } finally {
+      onBusy(null);
+    }
+  }
+
+  return (
+    <form
+      id={formId}
+      className="dishes-form"
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        void submit();
+      }}
+    >
+      <PhotoField existingKey={dish?.image_path ?? null} value={photo} onChange={setPhoto} />
+
+      {multi ? (
+        <SegmentedControl
+          label={t("admin.dishes.form.language")}
+          showLabel
+          layout="fill"
+          value={locale}
+          onChange={setLocale}
+          options={LOCALES.map((l) => ({ value: l, label: nativeName(l), lang: l }))}
+        />
+      ) : null}
+
+      <TextField
+        id={nameId}
+        key={`name-${locale}`}
+        label={
+          multi ? t("admin.dishes.form.nameIn", { lang: nativeName(locale) }) : t("admin.dishes.form.name")
+        }
+        lang={locale}
+        required={isDefault}
+        autoComplete="off"
+        value={name[locale] ?? ""}
+        onChange={(e) => setName({ ...name, [locale]: e.currentTarget.value })}
+        placeholder={isDefault ? undefined : (name[DEFAULT_LOCALE] ?? undefined)}
+        hint={isDefault ? undefined : t("admin.dishes.form.optionalLocale", { lang: defaultName })}
+        error={
+          errors.name && isDefault ? t("admin.dishes.form.nameRequired", { lang: defaultName }) : undefined
+        }
+      />
+
+      <div className="dishes-category" ref={categoryRef}>
+        <SegmentedControl
+          label={t("admin.dishes.form.category")}
+          showLabel
+          layout="fill"
+          value={categoryId === null ? "" : String(categoryId)}
+          onChange={(v) => {
+            setCategoryId(Number(v));
+            setErrors({ ...errors, category: undefined });
+          }}
+          options={categories.map((c) => ({ value: String(c.id), label: text(c.name_i18n) }))}
+        />
+        {errors.category ? (
+          <p role="alert" className="cma-field__error">
+            {t("admin.dishes.form.categoryRequired")}
+          </p>
+        ) : null}
+      </div>
+
+      <fieldset className="dishes-group">
+        <legend className="cma-field__label">{t("admin.dishes.form.tags")}</legend>
+        <div className="dishes-switches">
+          {TAGS.map((tag) => (
+            <Switch
+              key={tag}
+              label={t(`menu.tags.${tag}`)}
+              checked={tags.includes(tag)}
+              onChange={(on) => setTags(toggle(tags, tag, on))}
+            />
+          ))}
+        </div>
+      </fieldset>
+
+      <div className="cma-field">
+        <label htmlFor={descId} className="cma-field__label">
+          {multi
+            ? t("admin.dishes.form.descriptionIn", { lang: nativeName(locale) })
+            : t("admin.dishes.form.description")}
+        </label>
+        <textarea
+          id={descId}
+          key={`desc-${locale}`}
+          className="cma-input dishes-textarea"
+          rows={3}
+          lang={locale}
+          value={description[locale] ?? ""}
+          placeholder={isDefault ? undefined : (description[DEFAULT_LOCALE] ?? undefined)}
+          onChange={(e) => setDescription({ ...description, [locale]: e.currentTarget.value })}
+        />
+      </div>
+
+      <fieldset className="dishes-group">
+        <legend className="cma-field__label">{t("admin.dishes.form.allergens")}</legend>
+        <div className="dishes-allergens">
+          {ALLERGENS.map((a) => (
+            <label key={a} className="dishes-check">
+              <input
+                type="checkbox"
+                checked={allergens.includes(a)}
+                onChange={(e) => setAllergens(toggle(allergens, a, e.currentTarget.checked))}
+              />
+              <span>{t(`menu.allergens.${a}`)}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+
+      {dish ? (
+        <div className="dishes-switches">
+          <Switch
+            label={t("admin.dishes.form.active")}
+            checked={isActive}
+            onChange={setIsActive}
+            description={
+              <>
+                {t("admin.dishes.form.activeHint")}
+                {futureDay ? ` ${t("admin.dishes.form.futureMenu", { date: futureDay })}` : null}
+              </>
+            }
+          />
+        </div>
+      ) : null}
+
+      {failure ? (
+        <p role="alert" className="dishes-failure">
+          {failure}
+        </p>
+      ) : null}
+    </form>
+  );
+}

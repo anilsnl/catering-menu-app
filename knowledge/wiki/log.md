@@ -41,3 +41,4 @@
 - #20 menü giriş ekranı (PR): QR → firma rozeti → soyad + 4 hane; ince RPC istemcisi (supabase-js yok), oturum deposu, kilit geri sayımı, JS boyut bütçesi (CI). Veri tarafı `firm_login_info` ayrı PR.
 - #21 #22 seçim, detay ve onay ekranları (PR): haftalık menü, iyimser seçim, detay alt sayfası, onay animasyonu (hareket azaltmaya saygılı); alerjen anahtarları kararı mimari dokümanında.
 - #64 paralel geliştirme altyapısı (PR): özellik sözlükleri (`locales/features/*.json`) ve admin sayfa kaydı (`features/<navKey>/Page.tsx`). CLAUDE.md'ye kural eklendi.
+- #12 yemek kütüphanesi (PR): admin `/yemekler` ekranı (fotoğraflı grid, kategori filtresi, Türkçe karakterden bağımsız arama, yan panelde ekle/düzenle, tarayıcıda kare kırpma + WebP 400/800/1200, içerik hash'i anahtar). Migration `dish_library`: `dish_last_used` görünümü ve pasif yemeğin menüye eklenmesini engelleyen trigger (`dish_inactive`), 12 pgTAP testi. Mimari ve sözlük (glossary) güncellendi.

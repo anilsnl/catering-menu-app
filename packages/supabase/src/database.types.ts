@@ -715,6 +715,22 @@ export type Database = {
       }
     }
     Views: {
+      dish_last_used: {
+        Row: {
+          dish_id: string | null
+          last_day: string | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "menu_items_dish_id_fkey"
+            columns: ["dish_id"]
+            isOneToOne: false
+            referencedRelation: "dishes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       employee_login_conflicts: {
         Row: {
           employee_count: number | null

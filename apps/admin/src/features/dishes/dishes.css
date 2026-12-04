@@ -1,0 +1,343 @@
+/* Yemek kütüphanesi (#12). Renk ve ölçüler @cma/ui token'larından; ham renk yok. */
+
+.dishes-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.dishes-search {
+  width: 260px;
+  max-width: 100%;
+}
+
+.dishes-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.dishes-filter .cma-chip:not([aria-pressed="true"]) {
+  box-shadow: inset 0 0 0 1px var(--separator);
+}
+
+/* ---------- Kart grid'i ---------- */
+.dishes-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(176px, calc(50% - 7px)), 1fr));
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dishes-card {
+  min-width: 0;
+}
+.dishes-card__button {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  color: var(--label);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--transition);
+}
+.dishes-card__button:hover {
+  background: var(--glass-bg-strong);
+}
+.dishes-card__button:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+.dishes-card__photo {
+  display: block;
+}
+.dishes-card__photo .cma-dish {
+  border-radius: 0;
+}
+.dishes-card[data-inactive] .dishes-card__photo {
+  opacity: 0.45;
+  filter: grayscale(1);
+}
+.dishes-card__body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: var(--space-3) 14px 14px;
+}
+.dishes-card__title {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+}
+.dishes-card__name {
+  min-width: 0;
+  font: var(--text-body-strong);
+  overflow-wrap: anywhere;
+}
+.dishes-card__meta {
+  color: var(--label-secondary);
+  font: var(--text-caption);
+}
+
+.dishes-tags {
+  display: flex;
+  flex: none;
+  gap: var(--space-1);
+}
+.dishes-tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 5px;
+  border-radius: var(--radius-pill);
+  font: var(--text-caption);
+  font-weight: 700;
+}
+.dishes-tag--vegetarian,
+.dishes-tag--vegan {
+  background: var(--tone-success-soft);
+  color: var(--tone-success);
+}
+.dishes-tag--gluten_free {
+  background: var(--tone-info-soft);
+  color: var(--tone-info);
+}
+.dishes-tag--spicy {
+  background: var(--tone-danger-soft);
+  color: var(--tone-danger);
+}
+
+.dishes-empty {
+  margin: 0;
+  color: var(--label-secondary);
+}
+
+.dishes-inactive {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--separator);
+}
+.dishes-inactive__title {
+  margin: 0;
+  font: var(--text-headline);
+}
+.dishes-inactive__note {
+  margin: var(--space-1) 0 0;
+  color: var(--label-secondary);
+  font: var(--text-subhead);
+}
+
+.dishes-notice {
+  margin: 0;
+  color: var(--tone-success);
+  font: var(--text-subhead);
+}
+.dishes-notice:empty {
+  display: none;
+}
+
+/* ---------- Panel ve form ---------- */
+.dishes-busy {
+  margin: 0;
+  color: var(--label-secondary);
+  font: var(--text-subhead);
+  align-self: center;
+}
+.dishes-busy:empty {
+  display: none;
+}
+.dishes-panel .cma-panel__footer {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.dishes-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.dishes-photo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.dishes-photo__frame {
+  position: relative;
+  width: min(100%, 320px);
+  aspect-ratio: 1;
+  margin: 0 auto;
+  overflow: hidden;
+  border-radius: 22px;
+}
+.dishes-photo__view,
+.dishes-photo__canvas,
+.dishes-photo__frame .cma-dish {
+  display: block;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: 1;
+  border-radius: 0;
+}
+.dishes-photo__canvas {
+  cursor: grab;
+  touch-action: none;
+}
+.dishes-photo__canvas:active {
+  cursor: grabbing;
+}
+.dishes-photo__actions {
+  position: absolute;
+  right: var(--space-3);
+  bottom: var(--space-3);
+  left: var(--space-3);
+  display: flex;
+  gap: var(--space-2);
+}
+.dishes-photo__actions .cma-btn,
+.dishes-photo__actions .cma-icon-btn {
+  background: var(--glass-bg-bar);
+  -webkit-backdrop-filter: var(--glass-blur-bar);
+  backdrop-filter: var(--glass-blur-bar);
+}
+.dishes-photo__pick {
+  flex: 1;
+  min-width: 0;
+}
+.dishes-photo .cma-field__hint {
+  text-align: center;
+}
+
+.dishes-crop {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.dishes-crop[hidden] {
+  display: none;
+}
+.dishes-range {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.dishes-range input {
+  width: 100%;
+  min-height: var(--touch-target);
+  margin: 0;
+  accent-color: var(--accent);
+}
+.dishes-range input:focus-visible,
+.dishes-check input:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.dishes-category .cma-segmented__track {
+  border-radius: var(--radius-sm);
+}
+.dishes-category .cma-segmented__option {
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-xs);
+  font: var(--text-caption);
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  white-space: normal;
+}
+.dishes-category {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dishes-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.dishes-switches {
+  display: flex;
+  flex-direction: column;
+  padding: 0 14px;
+  border-radius: 14px;
+  background: var(--fill-subtle);
+}
+.dishes-switches .cma-switch {
+  padding: var(--space-1) 0;
+}
+.dishes-switches .cma-switch + .cma-switch {
+  border-top: 1px solid var(--separator);
+}
+
+.dishes-textarea {
+  min-height: 88px;
+  padding: 10px 14px;
+  resize: vertical;
+}
+
+.dishes-allergens {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 0 var(--space-3);
+  padding: var(--space-1) 14px;
+  border-radius: 14px;
+  background: var(--fill-subtle);
+}
+.dishes-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--touch-target);
+  font: var(--text-subhead);
+  cursor: pointer;
+}
+.dishes-check input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.dishes-failure {
+  margin: 0;
+  padding: var(--space-3) 14px;
+  border-radius: var(--radius-sm);
+  background: var(--tone-danger-soft);
+  color: var(--tone-danger);
+  font: var(--text-subhead);
+}
+
+@media (max-width: 720px) {
+  .admin-page-header__actions:has(.dishes-search) {
+    width: 100%;
+  }
+  .dishes-search {
+    flex: 1 1 140px;
+    width: auto;
+    min-width: 0;
+  }
+}
