@@ -15,3 +15,4 @@
 - Ingest: `raw/2026-12-04-kapanis-teslim-ve-etiket.md`. Kapanış firma bazında, teslim saatinden türer; etiket A4, alerjen yok. Açık sorular 8–10 karara bağlandı, 11 eklendi; glossary güncellendi. Tasarım güncelleniyor.
 - Ingest: `raw/2026-12-04-kapanis-firma-bazli.md`. Kapanış firma bazında elle girilir (sabit 60 dk kuralı yok); paketleme listesi tek sütun kalır. Açık soru 11 kapandı, 12 eklenip kapandı.
 - #1 monorepo iskeleti (PR): pnpm + Turbo; Vite/React 19 admin ve menü, Astro landing; @cma/ui, @cma/i18n, @cma/config (zod), @cma/supabase; Supabase CLI v3 `config.jsonc`. CLAUDE.md komutları güncellendi.
+- #5 veri modeli (PR): şema Aroma Yemek Supabase projesine (aroma app, eu-west-1) uygulandı; 22 pgTAP testi gerçek veritabanında geçti; mimari dokümandaki veri modeli koda göre güncellendi.

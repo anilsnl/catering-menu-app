@@ -45,28 +45,28 @@ Yetkiler ön yüzde menü gizleyerek değil, **RLS politikaları ve Postgres fon
 
 Soyad + 4 hane tahmin edilebilir bir anahtar. Bu yüzden firma, soyad ve IP başına deneme sınırı ile geçici kilit zorunludur.
 
-## Veri modeli (taslak)
+## Veri modeli
 
-```
-tenant_settings   (cutoff_time, default_workdays, branding overrides)
-service_days      (date, is_open, note)                  -- varsayılan iş günlerini gün bazında ezer: hafta sonu açılabilir, iş günü kapatılabilir
-categories        (id, name_i18n, sort)                       -- Çorba, Ana yemek, Yardımcı, Tatlı/meyve
-dishes            (id, name_i18n, category_id, description_i18n, allergens[], tags[], image_path, is_active)
-packages          (id, name_i18n, description_i18n, cover_path)
-package_rules     (package_id, category_id, option_count, pick_count=1)
-firms             (id, name, slug, package_id, quota, cutoff_time?, logo_path, qr_token, is_active)  -- cutoff_time boşsa tenant varsayılanı
-firm_admins       (user_id, firm_id)
-profiles          (user_id, role)                         -- catering_admin | firm_admin
-employees         (id, firm_id, first_name, last_name, last_name_key, phone_last4, is_active)  -- tam telefon tutulmaz (ADR 0002)
-weekly_menus      (id, package_id, week_start, status)    -- draft | published
-menu_items        (weekly_menu_id, day, category_id, dish_id, sort)
-selections        (employee_id, date, category_id, dish_id, created_at, updated_at)
-landing_slides    (id, image_path, title_i18n, subtitle_i18n, sort)
-landing_featured  (id, dish_id?, image_path?, title_i18n, sort) -- kütüphaneden ya da özel görsel
-landing_contacts  (id, name, title, phone, email, whatsapp, sort)
-```
+Kaynak: `supabase/migrations/` (ilk şema: `20261204142112_init_schema.sql`). Tipler: `packages/supabase/src/database.types.ts`.
 
-Raporlar view veya RPC olarak: günlük porsiyon (yemek bazında), firma bazında katılım, aylık mutabakat (seçim yapan = teslim edilen porsiyon; yalnızca bilgi amaçlı, onay adımı yok).
+| Alan | Tablolar |
+|---|---|
+| Ayarlar | `tenant_settings` (tek satır: saat dilimi, varsayılan kapanış saati, varsayılan servis günleri, giriş deneme sınırı, KVKK bağlantısı), `service_days` (gün bazında açık/kapalı istisnası) |
+| Menü içeriği | `categories` (soup, main, side, dessert), `dishes`, `packages`, `package_rules` (kategori başına seçenek sayısı) |
+| Firmalar ve kişiler | `firms` (paket, kontenjan, isteğe bağlı kapanış saati, QR token), `profiles` (catering_admin / firm_admin), `firm_admins`, `employees` (soyad + `phone_last4`; tam telefon yok), `login_attempts` |
+| Menü ve seçim | `weekly_menus` (paket × hafta, taslak/yayında), `menu_items`, `selections` (çalışan × gün × kategori tekil) |
+| Landing | `landing_settings`, `landing_slides`, `landing_featured` (yemek ya da özel görsel), `landing_contacts` |
+
+İş kuralları veritabanında (trigger ve fonksiyonlar):
+
+- **Kontenjan:** Aktif çalışan sayısı `firms.quota`'yı aşamaz; kontenjan aktif sayının altına indirilemez.
+- **Seçim:** Yalnızca aktif çalışan, servis gününde, firmanın kapanış saatinden önce ve yayındaki menüde olan yemeği seçebilir. Bakım için `app.bypass_selection_rules` ayarıyla, yalnızca postgres/service_role atlayabilir.
+- **Menü satırı:** Haftanın içinde olmalı, yemeğin kategorisiyle aynı kategoride durmalı.
+- **Yardımcılar:** `effective_cutoff(firm)`, `is_service_day(day)`, `selection_deadline(firm, day)`, `normalize_name(text)`. Soyad karşılaştırma anahtarı Türkçe karakterden bağımsız.
+- **Raporlar** (security invoker, RLS'e tabi): `daily_portions(day)`, `firm_participation(day)`, `monthly_reconciliation(firm, month)`; görünüm: `employee_login_conflicts`.
+- Hata ipuçları (`hint`): `quota_exceeded`, `quota_below_active`, `day_outside_week`, `category_mismatch`, `inactive`, `closed_day`, `cutoff_passed`, `not_on_menu`. Arayüz bunları çeviri anahtarına eşler.
+
+Tüm tablolarda RLS açık. Politikalar #6'da; o zamana kadar anon/authenticated rolleri hiçbir satıra erişemez.
 
 `*_i18n` kolonları `jsonb`'dir (`{"tr": "…", "en": "…"}`) ve eksik dilde varsayılan dile düşer.
 
