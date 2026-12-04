@@ -1,5 +1,6 @@
 // #6 Davet: catering admin, firma yetkilisini (ya da başka bir catering admin'i) e-postayla davet eder.
 // Kullanıcı davet bağlantısından şifresini belirler. Yalnızca catering admin çağırabilir.
+// Yalnızca hesabı olmayan kişi içindir; var olan hesap public.grant_admin ile eklenir (#70).
 //
 // Ortam değişkenleri (Supabase otomatik verir): SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY
 // Tenant'a özel (provizyon sırasında function secret olarak yazılır, bkz. docs/tenant-onboarding.md):
@@ -120,6 +121,7 @@ Deno.serve(async (req) => {
     redirectTo: `${ADMIN_URL}/auth/set-password`,
   });
   if (inviteError || !invited.user) {
+    // Hesabı olan kişi davet edilmez, e-posta gitmez: istemci public.grant_admin ile ekler (#70).
     if (inviteError?.code === 'email_exists' || inviteError?.status === 422) {
       return json(origin, 409, { error: 'user_exists' });
     }
@@ -127,17 +129,19 @@ Deno.serve(async (req) => {
     return json(origin, 502, { error: 'invite_failed' });
   }
 
+  // Profil ve firma bağı tek işlemde yazılır; kayıtta (settings_audit) daveti yapan yönetici görünür (#70).
   const userId = invited.user.id;
-  const { error: profileError } = await admin
-    .from('profiles')
-    .insert({ user_id: userId, role: input.role, full_name: input.fullName });
-  const { error: linkError } = profileError || !input.firmId
-    ? { error: null }
-    : await admin.from('firm_admins').insert({ user_id: userId, firm_id: input.firmId });
+  const { error: registerError } = await admin.rpc('register_invited_admin', {
+    p_user_id: userId,
+    p_role: input.role,
+    p_full_name: input.fullName,
+    p_firm_id: input.firmId,
+    p_actor: caller.user.id,
+  });
 
-  if (profileError || linkError) {
+  if (registerError) {
     // Yarım kayıt bırakma: profil ya da firma bağı yazılamadıysa davet edilen kullanıcıyı sil.
-    console.error('invite-user: profil yazılamadı', profileError?.message ?? linkError?.message);
+    console.error('invite-user: profil yazılamadı', registerError.message);
     await admin.auth.admin.deleteUser(userId);
     return json(origin, 500, { error: 'profile_failed' });
   }
