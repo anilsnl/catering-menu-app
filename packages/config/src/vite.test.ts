@@ -88,7 +88,22 @@ describe("tenantPlugin", () => {
   it("çıktıda secret izi varsa build'i durdurur", () => {
     const p = tenantPlugin({ env, repoRoot: fixture(false) });
     call(p, "config", {}, build);
-    const bundle = { "a.js": { type: "chunk", code: 'const k="sb_secret_abc"' } };
+    const bundle = { "a.js": { type: "chunk", code: 'const k="sb_secret_N7UND0UgjKTVK-Uodkm0Hg"' } };
     expect(() => call(p, "generateBundle", {}, bundle)).toThrow(/a\.js.*sb_secret_/);
+  });
+
+  it("Cloudflare Pages için _headers (CSP, vurgu stilinin hash'i) ve _redirects yazar", () => {
+    const p = tenantPlugin({ env, repoRoot: fixture(false) });
+    call(p, "config", {}, build);
+    const emitted: { fileName: string; source: string }[] = [];
+    const h = p.generateBundle as Hook;
+    h.call({ ...ctx, emitFile: (f: { fileName: string; source: string }) => emitted.push(f) }, {}, {});
+    const headers = emitted.find((f) => f.fileName === "_headers")?.source ?? "";
+    const { supabase, brand } = loadTenant("aroma-yemek", repoRoot);
+    expect(headers).toContain(`connect-src 'self' ${supabase.url}`);
+    expect(headers).toMatch(/style-src 'self' 'sha256-[A-Za-z0-9+/=]+'/);
+    expect(headers).toContain("frame-ancestors 'none'");
+    expect(brand.accent).toBeTruthy();
+    expect(emitted.find((f) => f.fileName === "_redirects")?.source).toBe("/* /index.html 200\n");
   });
 });

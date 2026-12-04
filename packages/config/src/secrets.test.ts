@@ -9,6 +9,10 @@ describe("findSecrets", () => {
     expect(findSecrets('const k = "sb_publishable_abc"; const r = "anon";')).toEqual([]);
   });
 
+  it("yalnız önek anahtar sayılmaz (supabase-js kütüphane kodu)", () => {
+    expect(findSecrets("key.startsWith('sb_publishable_') || key.startsWith('sb_secret_')")).toEqual([]);
+  });
+
   it("service_role ve sb_secret_ izlerini bulur", () => {
     expect(findSecrets("x service_role y")).toEqual(["service_role"]);
     expect(findSecrets("SUPABASE_SERVICE_ROLE_KEY")).toEqual(["service_role"]);

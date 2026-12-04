@@ -1,28 +1,8 @@
-import { createRequire } from "node:module";
 import { accentCss } from "@cma/config/color";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import { axe, axeSummary as summary } from "./axe.ts";
 
 // Erişilebilirlik kabul kriterleri (#4): axe WCAG 2.1 AA, ≥ 44 px dokunma alanı, görünür odak.
-const axeSource = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
-
-type AxeViolation = { id: string; help: string; nodes: { target: string[]; failureSummary?: string }[] };
-
-async function axe(page: Page): Promise<AxeViolation[]> {
-  await page.addScriptTag({ path: axeSource });
-  const result = await page.evaluate(() =>
-    // @ts-expect-error axe sayfaya enjekte edildi
-    window.axe.run(document, {
-      runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] },
-    }),
-  );
-  return (result as { violations: AxeViolation[] }).violations;
-}
-
-const summary = (v: AxeViolation[]) =>
-  v.map(
-    (x) =>
-      `${x.id}: ${x.help}\n  ${x.nodes.map((n) => `${n.target.join(" ")} — ${n.failureSummary ?? ""}`).join("\n  ")}`,
-  );
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/");

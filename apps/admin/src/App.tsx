@@ -1,35 +1,36 @@
-import { createFormatters } from "@cma/i18n";
 import { useTranslation } from "@cma/i18n/react";
-import { GlassCard, LanguageSwitcher } from "@cma/ui";
-import { useEffect, useMemo } from "react";
-import tenant from "virtual:tenant";
+import { Navigate, Route, Routes } from "react-router-dom";
+import { useAuth } from "./auth/AuthProvider.tsx";
+import { Shell } from "./layout/Shell.tsx";
+import { AUTH_PATHS, ROUTES, homeFor } from "./navigation.ts";
+import { LoginPage } from "./pages/LoginPage.tsx";
+import { NotFoundPage } from "./pages/NotFoundPage.tsx";
+import { SectionPage } from "./pages/SectionPage.tsx";
+import { SetPasswordPage } from "./pages/SetPasswordPage.tsx";
+
+function Home() {
+  const auth = useAuth();
+  const { t } = useTranslation();
+  if (auth.status === "loading") return <p className="admin-loading">{t("common.loading")}</p>;
+  return auth.status === "ready" ? (
+    <Navigate to={homeFor(auth.role)} replace />
+  ) : (
+    <Navigate to={AUTH_PATHS.login} replace />
+  );
+}
 
 export function App() {
-  const { t, i18n } = useTranslation();
-  const lang = i18n.resolvedLanguage ?? i18n.language;
-  const fmt = useMemo(() => createFormatters(lang, tenant.timezone), [lang]);
-
-  useEffect(() => {
-    document.title = `${t("admin.title")} · ${tenant.name}`;
-  }, [t, lang]);
-
   return (
-    <main className="app-shell">
-      <header className="top-bar">
-        <LanguageSwitcher
-          label={t("common.language")}
-          locales={tenant.i18n.locales}
-          value={lang}
-          onChange={(l) => void i18n.changeLanguage(l)}
-        />
-      </header>
-      <GlassCard>
-        {tenant.brand.logo && <img src={tenant.brand.logo} alt={tenant.name} height={40} />}
-        <p className="secondary">{tenant.name}</p>
-        <h1 className="large-title">{t("admin.title")}</h1>
-        <p className="secondary">{t("common.today", { date: fmt.dayLabel(new Date()) })}</p>
-        <p className="secondary">{t("common.scaffoldNote")}</p>
-      </GlassCard>
-    </main>
+    <Routes>
+      <Route path={AUTH_PATHS.login} element={<LoginPage />} />
+      <Route path={AUTH_PATHS.setPassword} element={<SetPasswordPage />} />
+      <Route path="/" element={<Home />} />
+      <Route element={<Shell />}>
+        {ROUTES.map((r) => (
+          <Route key={r.key} path={`${r.path}/*`} element={<SectionPage navKey={r.key} />} />
+        ))}
+        <Route path="*" element={<NotFoundPage />} />
+      </Route>
+    </Routes>
   );
 }

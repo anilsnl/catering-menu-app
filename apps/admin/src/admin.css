@@ -1,0 +1,183 @@
+/* Admin yerleşimi. Renk ve ölçüler @cma/ui token'larından. */
+
+.admin-shell {
+  display: grid;
+  grid-template-columns: minmax(220px, 260px) minmax(0, 1fr);
+  align-content: start;
+  gap: var(--space-4);
+  min-height: 100dvh;
+  padding: var(--space-4);
+}
+
+.admin-sidebar {
+  position: sticky;
+  top: var(--space-4);
+  align-self: start;
+  max-height: calc(100dvh - 2 * var(--space-4));
+  overflow-y: auto;
+}
+
+.admin-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-width: 0;
+  padding: var(--space-2) var(--space-2) var(--space-6);
+}
+
+.admin-topbar {
+  display: none;
+}
+
+.admin-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.admin-brand__logo {
+  flex: none;
+  border-radius: 10px;
+}
+.admin-brand__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.admin-brand__text strong {
+  overflow: hidden;
+  font: var(--text-body-strong);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.admin-brand__text span {
+  color: var(--label-secondary);
+  font: var(--text-caption);
+}
+
+.admin-account {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3) 10px 0;
+  border-top: 1px solid var(--separator);
+}
+.admin-account__firm {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  font: var(--text-subhead);
+}
+.admin-account__user {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--label-secondary);
+  font: var(--text-caption);
+  text-overflow: ellipsis;
+}
+
+.admin-page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+.admin-page-header .large-title {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.admin-page-header__eyebrow {
+  margin: 0 0 var(--space-1);
+  color: var(--label-secondary);
+  font: var(--text-subhead);
+}
+.admin-page-header__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.admin-notice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+  max-width: 640px;
+}
+
+.admin-loading {
+  padding: var(--space-6);
+  color: var(--label-secondary);
+}
+
+/* Giriş ve şifre ekranları */
+.admin-auth {
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  padding: var(--space-6) var(--space-4);
+}
+.admin-auth__lang {
+  position: fixed;
+  top: var(--space-4);
+  right: var(--space-4);
+}
+.admin-auth__card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  width: min(100%, 420px);
+}
+.admin-auth__title {
+  margin: 0;
+  font: var(--text-title);
+}
+.admin-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+/* Telefon: kenar menü yerine üst çubuk + alttan açılan menü */
+@media (max-width: 720px) {
+  .admin-shell {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
+    padding: var(--space-3);
+  }
+  .admin-sidebar {
+    display: none;
+  }
+  .admin-topbar {
+    position: sticky;
+    top: var(--space-2);
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+    border-radius: var(--radius-pill);
+  }
+  .admin-main {
+    padding: var(--space-2) 0 var(--space-6);
+  }
+  .admin-sheet-nav {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+  .admin-auth__lang {
+    position: static;
+    justify-self: end;
+  }
+  .admin-auth {
+    align-content: start;
+    gap: var(--space-4);
+  }
+}

@@ -41,7 +41,8 @@ Node 22, pnpm 9 (`corepack enable`).
 | `pnpm lint` / `pnpm format` | ESLint / Prettier |
 | `pnpm typecheck` | Tüm paketlerde `tsc`, landing'de `astro check` |
 | `pnpm test` | Vitest (paket testleri, tenant şeması, çeviri anahtarları) |
-| `pnpm test:ui` | Bileşen erişilebilirlik testleri (Playwright + axe, kurulu Chrome) |
+| `pnpm test:e2e` | Tarayıcı testleri: bileşenler ve uygulamalar (Playwright + axe, kurulu Chrome, Supabase taklit) |
+| `pnpm test:ui` | Yalnızca bileşen testleri |
 | `pnpm ui:preview` | Bileşen önizleme sayfası, http://localhost:6106 |
 | `npx supabase start` / `npx supabase db reset` | Yerel Supabase (Docker gerekir); ayar `supabase/config.jsonc` |
 

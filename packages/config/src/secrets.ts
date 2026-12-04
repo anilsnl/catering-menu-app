@@ -7,7 +7,8 @@ import { join } from "node:path";
  */
 const PLAIN = [
   { label: "service_role", re: /service_role/i },
-  { label: "sb_secret_", re: /sb_secret_/ },
+  // Gerçek anahtar: önek + en az 8 karakter. Yalnız önek (ör. supabase-js'deki `startsWith("sb_secret_")`) anahtar değildir.
+  { label: "sb_secret_", re: /sb_secret_[A-Za-z0-9_-]{8,}/ },
 ] as const;
 const JWT = /eyJ[A-Za-z0-9_-]{8,}\.(eyJ[A-Za-z0-9_-]{8,})\.[A-Za-z0-9_-]+/g;
 

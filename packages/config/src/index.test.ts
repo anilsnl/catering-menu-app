@@ -60,7 +60,7 @@ describe("tenant konfigürasyonu", () => {
 
   it("anonKey alanına secret konmasını reddeder", () => {
     const t = raw();
-    const supabase = { ...(t.supabase as object), anonKey: "sb_secret_abc123" };
+    const supabase = { ...(t.supabase as object), anonKey: "sb_secret_N7UND0UgjKTVK-Uodkm0Hg" };
     expect(() => parseTenant({ ...t, supabase })).toThrow(/supabase\.anonKey/);
   });
 
