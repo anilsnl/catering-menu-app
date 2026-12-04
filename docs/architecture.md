@@ -158,6 +158,14 @@ Tüm tablolarda RLS açık; politikalar yukarıda, Roller › Uygulama bölümü
 
 `*_i18n` kolonları `jsonb`'dir (`{"tr": "…", "en": "…"}`) ve eksik dilde varsayılan dile düşer.
 
+## Excel (#17)
+
+`@cma/excel` (`read-excel-file`, `write-excel-file`; ikisi de MIT, yalnızca `fflate` ve XML ayrıştırıcıya bağlı): `writeWorkbook(sayfalar)` → `.xlsx` Blob, `readFirstSheet(dosya)` → satırlar, `downloadBlob`, `toSafeFileName`. Her şey tarayıcıda; dosya sunucuya gitmez.
+
+- Ekranlar paketi **tembel yükler** (`await import("@cma/excel")`), ilk yüke girmez (`pnpm check:budget`).
+- Başlıklar sözlükten (tenant'ın dili), ilk satır kalın. Metin hücresi her zaman metin yazılır: `=`, `+`, `-`, `@` ile başlayan değer formüle dönüşmez (formül enjeksiyonu yok). Türkçe karakterler korunur (test).
+- İçe aktarmada satırlar istemcide ayrıştırılıp RPC'ye gönderilir; tam telefon numarası istemcide son 4 haneye indirilir (ADR 0002).
+
 ## Çok dil
 
 Varsayılan `tr`, ikinci dil `en`; tenant bazında `tenant.json › i18n.locales`. Arayüz metinleri `packages/i18n` sözlüklerinden gelir (React: i18next, landing: Astro i18n yönlendirmesi `/en/…`). Ayrıntı: `knowledge/wiki/i18n.md`.
