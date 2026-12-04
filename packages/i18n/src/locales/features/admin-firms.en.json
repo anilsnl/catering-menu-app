@@ -1,0 +1,124 @@
+{
+  "admin": {
+    "firms": {
+      "summary_one": "{{count}} company · quota for {{quota}} people",
+      "summary_other": "{{count}} companies · quota for {{quota}} people",
+      "new": "New company",
+      "newTitle": "New company",
+      "newEyebrow": "Add a company",
+      "listTitle": "Companies",
+      "detail": "Company details",
+      "empty": "No companies yet. Add one with “New company”.",
+      "quotaText": "{{active}} / {{quota}} people",
+      "status": {
+        "active": "Active",
+        "inactive": "Inactive"
+      },
+      "copy": "Copy",
+      "result": {
+        "created": "{{name}} was added. The QR code and company code are ready.",
+        "saved": "{{name}} was saved."
+      },
+      "qr": {
+        "title": "QR code",
+        "label": "{{firm}} QR code",
+        "png": "Download PNG",
+        "poster": "A4 poster",
+        "address": "Sign-in address",
+        "copyAddress": "Copy the sign-in address",
+        "copied": "Sign-in address copied.",
+        "copyFailed": "Couldn't access the clipboard. Check the browser's clipboard permission.",
+        "code": "Company code",
+        "codeHint": "Entered at {{host}}"
+      },
+      "form": {
+        "title": "Company details",
+        "name": "Company name",
+        "slug": "Address",
+        "slugHint": "{{host}}/{{slug}}",
+        "slugChanged": "If the address changes, printed QR codes stop working; print the poster again after saving. The company code keeps working.",
+        "package": "Package",
+        "packagePlaceholder": "Choose a package",
+        "quota": "Quota",
+        "quotaHint_one": "There is {{active}} active employee now; the quota can't go below this.",
+        "quotaHint_other": "There are {{active}} active employees now; the quota can't go below this.",
+        "cutoff": "Cut-off time",
+        "cutoffHint": "If empty, the default: {{time}} (Settings)",
+        "cutoffHintNoDefault": "If empty, the default from Settings",
+        "delivery": "Delivery time",
+        "deliveryHint": "Printouts are ordered by delivery time.",
+        "active": "Active",
+        "activeHint": "Employees of an inactive company can't sign in or choose meals.",
+        "save": "Save",
+        "create": "Add company",
+        "saving": "Saving…",
+        "errors": {
+          "name": "The company name must be 2–120 characters.",
+          "slug": "Use lowercase letters, digits and hyphens for the address (at least 2 characters).",
+          "package": "Choose a package.",
+          "quota_invalid": "The quota must be a whole number, 0 or more.",
+          "quota_belowActive": "The quota can't go below {{active}} active employees. Deactivate employees first.",
+          "times": "The cut-off time must be before the delivery time."
+        }
+      },
+      "admins": {
+        "title": "Company admins",
+        "pending": "Invitation pending",
+        "active": "Active",
+        "empty": "No company admins yet.",
+        "add": "Add company admin",
+        "manage": "Open in Admins"
+      },
+      "rotate": {
+        "title": "Renew QR code",
+        "note": "The old QR code and company code stop working immediately; you'll need to print and put up the new poster. Signed-in employees stay signed in.",
+        "button": "Renew QR code",
+        "confirmTitle": "Renew the QR code?",
+        "confirmBody": "A new QR code and a new company code are created for {{firm}}. The QR on printed posters and the code {{code}} stop working immediately.",
+        "confirmYes": "Renew QR code",
+        "done": "QR code renewed. The new company code is {{code}}; the old QR and {{old}} no longer work. Print the new poster."
+      },
+      "errors": {
+        "load": "Couldn't load the companies.",
+        "quota_below_active": "The quota can't go below the number of active employees.",
+        "firm_not_found": "Company not found; the list may have changed.",
+        "slugTaken": "Another company already uses this address.",
+        "cutoffAfterDelivery": "The cut-off time must be before the delivery time.",
+        "slug": "The address is not valid.",
+        "forbidden": "You don't have permission for this.",
+        "generic": "Couldn't complete this. Try again in a moment."
+      },
+      "poster": {
+        "title": "A4 poster · {{firm}}",
+        "language": "Poster language",
+        "print": "Print / Save as PDF",
+        "png": "Download QR as PNG",
+        "printHint": "When printing, choose A4, portrait and margins “None”.",
+        "preview": "{{firm}} poster preview",
+        "pngSaved": "The QR code was downloaded as PNG.",
+        "pngError": "Couldn't create the PNG.",
+        "for": "For {{firm}} employees",
+        "headline": "Choose your meal on your phone",
+        "lead": "This week's menu is one scan away. Make your choice every day before the cut-off time.",
+        "qrLabel": "{{firm}} menu QR code",
+        "steps": {
+          "scan": {
+            "title": "Scan",
+            "body": "Scan the QR code with your phone camera."
+          },
+          "login": {
+            "title": "Sign in",
+            "body": "Enter your last name and the last 4 digits of your phone."
+          },
+          "pick": {
+            "title": "Choose",
+            "body": "Pick from the day's menu before the cut-off time."
+          }
+        },
+        "noScan": "Can't scan the QR code?",
+        "typeAddress": "Type in your browser:",
+        "code": "Company code:"
+      }
+    }
+  }
+}

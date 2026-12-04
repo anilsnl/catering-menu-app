@@ -1,0 +1,13 @@
+{
+  "admin": {
+    "qrPoster": {
+      "intro": "Afişi yazdırıp çalışanların göreceği bir yere as. QR okutamayanlar alttaki adres ve firma koduyla girer.",
+      "noFirm": "Yetkili olduğun bir firma yok. Catering yöneticisiyle görüş.",
+      "inactive": "Firma pasif: çalışanlar şu an giriş yapamaz.",
+      "renewNote": "QR kodu catering firması tarafından yenilenirse eski afiş çalışmaz; buradan yenisini basarsın.",
+      "errors": {
+        "load": "Afiş bilgileri yüklenemedi."
+      }
+    }
+  }
+}

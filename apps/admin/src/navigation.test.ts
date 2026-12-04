@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ROUTES, canAccess, homeFor, navFor, routeFor } from "./navigation.ts";
 
 describe("rota tablosu", () => {
-  it("catering admin dokuz bölümü, firma yetkilisi iki bölümü görür", () => {
+  it("catering admin dokuz bölümü, firma yetkilisi üç bölümü görür", () => {
     expect(navFor("catering_admin").map((r) => r.key)).toEqual([
       "weeklyMenu",
       "dishes",
@@ -14,7 +14,7 @@ describe("rota tablosu", () => {
       "settings",
       "admins",
     ]);
-    expect(navFor("firm_admin").map((r) => r.key)).toEqual(["myEmployees", "reconciliation"]);
+    expect(navFor("firm_admin").map((r) => r.key)).toEqual(["myEmployees", "reconciliation", "qrPoster"]);
   });
 
   it("rol ana sayfası menünün ilk öğesi", () => {
@@ -29,6 +29,8 @@ describe("rota tablosu", () => {
     expect(canAccess("catering_admin", "/calisanlarim")).toBe(false);
     expect(canAccess("catering_admin", "/yoneticiler")).toBe(true);
     expect(canAccess("firm_admin", "/yoneticiler")).toBe(false);
+    expect(canAccess("firm_admin", "/qr-afisi")).toBe(true);
+    expect(canAccess("catering_admin", "/qr-afisi")).toBe(false);
   });
 
   it("yollar ve sözlük anahtarları benzersiz, her rotanın en az bir rolü var", () => {

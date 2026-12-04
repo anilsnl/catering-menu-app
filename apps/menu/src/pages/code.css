@@ -1,0 +1,45 @@
+/* Firma kodu (#77): QR okut ekranındaki tek alanlı form. Renk ve ölçüler @cma/ui token'larından. */
+
+.menu-code {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.menu-code__or {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: var(--space-2) 0 0;
+  color: var(--label-secondary);
+  font: var(--text-subhead);
+}
+.menu-code__or::before,
+.menu-code__or::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--separator);
+}
+
+.menu-code__title {
+  margin: 0;
+  font: var(--text-headline);
+}
+
+/* Kod büyük ve aralıklı: 0/O, 1/I karışmasın diye rakamlar eş genişlikte */
+.menu-code__field .cma-input {
+  min-height: 60px;
+  font: var(--text-digit);
+  font-size: 28px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.16em;
+  text-align: center;
+  text-transform: uppercase;
+}
+.menu-code__field .cma-input::placeholder {
+  font: var(--text-headline);
+  font-weight: 400;
+  letter-spacing: normal;
+  text-transform: none;
+}

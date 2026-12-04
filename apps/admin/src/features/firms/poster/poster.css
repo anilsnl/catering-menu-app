@@ -1,0 +1,219 @@
+/*
+ * A4 QR afişi (#15, #77). Liquid Glass'ın baskıya uyarlanmış sade hâli: açık kâğıt, yumuşak köşeler,
+ * ince çizgiler, vurgunun yalnızca küçük dekoratif dokunuşları (mürekkep az). Renkler palet ve tema
+ * token'larından türetilir; ham renk yok.
+ *
+ * Ölçüler `em`: baskıda 1em = 4 mm (52,5em × 74em ≈ A4), ekranda kapsayıcı genişliğine göre (cqi).
+ */
+
+/* Kâğıda giden kopya ekranda görünmez; baskı stili print.css (yalnızca afiş açıkken bağlı) */
+.qp-print {
+  display: none;
+}
+
+.qp-view {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.qp-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+.qp-actions__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.qp-actions__hint {
+  font: var(--text-subhead);
+}
+.qp-error {
+  margin: 0;
+  color: var(--tone-danger);
+  font: var(--text-subhead);
+}
+
+.qp-preview {
+  container-type: inline-size;
+  width: 100%;
+  max-width: 560px;
+  margin: 0;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  box-shadow: var(--glass-shadow);
+}
+.qp-preview .qp-sheet {
+  font-size: calc(100cqi / 52.5);
+}
+
+/* ---------- Kâğıt ---------- */
+.qp-sheet {
+  --qp-paper: var(--palette-white);
+  --qp-ink: var(--palette-gray-6);
+  /* İkincil metin: beyazda ≥ 4.5:1 */
+  --qp-ink-2: color-mix(in srgb, var(--palette-gray-6) 72%, var(--palette-white));
+  --qp-line: color-mix(in srgb, var(--palette-black) 11%, var(--palette-white));
+  --qp-tint: color-mix(in srgb, var(--palette-black) 4%, var(--palette-white));
+
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  width: 52.5em;
+  height: 74em;
+  padding: 3.4em 3.8em 3.2em;
+  overflow: hidden;
+  background: var(--qp-paper);
+  color: var(--qp-ink);
+  font-family: var(--font-sans);
+  letter-spacing: -0.01em;
+  text-align: center;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+.qp-sheet p {
+  margin: 0;
+}
+
+/* Üstte vurgunun çok açık ışıması (koyu temadaki zemin ışımalarının kâğıttaki karşılığı) */
+.qp-glow {
+  position: absolute;
+  top: -22em;
+  left: 50%;
+  width: 70em;
+  height: 44em;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 20%, transparent), transparent);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.qp-head {
+  position: relative;
+  display: flex;
+  justify-content: center;
+}
+.qp-logo {
+  display: block;
+  width: auto;
+  max-width: 30em;
+  height: 3.2em;
+}
+.qp-brand {
+  font-weight: 700;
+  font-size: 2em;
+}
+
+.qp-hero {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7em;
+}
+.qp-eyebrow {
+  color: var(--qp-ink-2);
+  font-weight: 600;
+  font-size: 1.25em;
+}
+.qp-title {
+  font-weight: 800;
+  font-size: 3em;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+}
+.qp-lead {
+  color: var(--qp-ink-2);
+  font-size: 1.15em;
+  line-height: 1.35;
+}
+
+/* QR kartı: cam kartın kâğıttaki karşılığı; ince çizgi ve hafif gölge */
+.qp-qr-card {
+  padding: 1.4em;
+  border: 0.12em solid var(--qp-line);
+  border-radius: 2.6em;
+  background: var(--qp-paper);
+  box-shadow: 0 1.2em 3em color-mix(in srgb, var(--palette-black) 8%, transparent);
+}
+/* 95 mm baskıda (#15: 3 m'den okunabilirlik için ≥ 8 cm) */
+.qp-qr {
+  width: 23.75em;
+}
+
+.qp-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.2em;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.qp-step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.45em;
+  padding: 1.5em 1.1em 1.4em;
+  border: 0.1em solid var(--qp-line);
+  border-radius: 1.8em;
+  background: var(--qp-tint);
+}
+.qp-step__no {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.4em;
+  height: 2.4em;
+  margin-bottom: 0.3em;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 800;
+  font-size: 1.15em;
+}
+.qp-step__title {
+  font-weight: 700;
+  font-size: 1.2em;
+}
+.qp-step__body {
+  color: var(--qp-ink-2);
+  font-size: 0.95em;
+  line-height: 1.35;
+}
+
+/* QR okutamayan için adres ve firma kodu */
+.qp-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.3em 0.7em;
+  width: 100%;
+  padding: 1.2em 1.6em;
+  border: 0.1em solid var(--qp-line);
+  border-radius: 1.8em;
+  background: var(--qp-tint);
+  font-size: 1.1em;
+}
+.qp-foot__ask {
+  flex-basis: 100%;
+  color: var(--qp-ink-2);
+  font-weight: 600;
+}
+.qp-foot__sep {
+  color: var(--qp-ink-2);
+}
+.qp-foot__value {
+  font-weight: 700;
+}
+.qp-foot__code {
+  font-size: 1.35em;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.08em;
+}

@@ -1,5 +1,10 @@
 // Menü uygulamasının sunucuyla tek bağı: veritabanı RPC'leri (ADR 0003). Yetki ve deneme sınırı sunucuda.
-import type { EmployeeLoginResult, EmployeeSelectResult, EmployeeWeekResult } from "@cma/supabase";
+import type {
+  EmployeeLoginResult,
+  EmployeeSelectResult,
+  EmployeeWeekResult,
+  FirmCodeLogin,
+} from "@cma/supabase";
 import { createRpc } from "@cma/supabase/rpc";
 import tenant from "virtual:tenant";
 import { createSessionStore } from "./session.ts";
@@ -16,6 +21,10 @@ export type FirmLoginInfo =
 
 export const firmLoginInfo = (slug: string, qr: string | null, signal?: AbortSignal) =>
   rpc<FirmLoginInfo>("firm_login_info", { p_slug: slug, p_qr_token: qr }, { signal });
+
+/** Firma kodundan giriş adresi (#77). Kod istemcide normalize edilmiş olarak gönderilir; sunucu yine normalize eder. */
+export const firmCodeLogin = (code: string, signal?: AbortSignal) =>
+  rpc<FirmCodeLogin>("firm_code_login", { p_code: code }, { signal });
 
 export const employeeLogin = (args: {
   slug: string;

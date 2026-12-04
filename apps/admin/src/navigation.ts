@@ -24,6 +24,7 @@ export const ROUTES: readonly AppRoute[] = [
   { key: "admins", path: "/yoneticiler", color: "var(--palette-indigo)", roles: ["catering_admin"] },
   { key: "myEmployees", path: "/calisanlarim", color: "var(--palette-teal)", roles: ["firm_admin"] },
   { key: "reconciliation", path: "/mutabakat", color: "var(--palette-green)", roles: ["firm_admin"] },
+  { key: "qrPoster", path: "/qr-afisi", color: "var(--palette-orange)", roles: ["firm_admin"] },
 ];
 
 /** Kimlik doğrulama ekranları (oturumsuz erişilir). */

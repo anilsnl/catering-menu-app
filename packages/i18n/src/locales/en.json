@@ -30,7 +30,8 @@
       "settings": "Settings",
       "admins": "Admins",
       "myEmployees": "My employees",
-      "reconciliation": "Daily reconciliation"
+      "reconciliation": "Daily reconciliation",
+      "qrPoster": "QR poster"
     },
     "role": {
       "catering_admin": "Catering admin",

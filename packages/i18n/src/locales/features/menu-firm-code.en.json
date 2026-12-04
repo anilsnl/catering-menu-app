@@ -1,0 +1,21 @@
+{
+  "menu": {
+    "code": {
+      "or": "or",
+      "title": "Enter your company code",
+      "body": "Can't scan the QR code? Type the 6-character code printed under the poster.",
+      "label": "Company code",
+      "placeholder": "e.g. 7Q4-X9M",
+      "submit": "Continue",
+      "checking": "Checking…",
+      "checkingStatus": "Checking the company code",
+      "format": "The company code has 6 characters (e.g. 7Q4-X9M).",
+      "invalid": "We couldn't find this company code. Check the code on the poster; it changes when the QR code is renewed.",
+      "locked": "Too many wrong attempts. Try again in {{time}}.",
+      "invalidTitle": "This company code is not valid",
+      "invalidBody": "The code may have been renewed or mistyped. Check the current code on your company's poster.",
+      "lockedTitle": "Too many attempts",
+      "again": "Enter the code again"
+    }
+  }
+}

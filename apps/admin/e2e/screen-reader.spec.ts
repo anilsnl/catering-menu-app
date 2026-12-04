@@ -41,6 +41,8 @@ test("kabuğun erişilebilirlik ağacı: yer işaretleri, menü, aktif sayfa", a
           - link "Çalışanlarım"
         - listitem:
           - link "Günlük mutabakat"
+        - listitem:
+          - link "QR afişi"
       - text: Firma yetkilisi Aksoy Lojistik Burak Yetkili
       - group "Dil":
         - radio "Türkçe" [checked]

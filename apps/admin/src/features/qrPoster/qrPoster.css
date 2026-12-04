@@ -1,0 +1,25 @@
+/* QR afişi (#77, firma yetkilisi). Renk ve ölçüler @cma/ui token'larından. */
+.qpp-layout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 18px;
+}
+.qpp-info {
+  display: flex;
+  flex: 1 1 300px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-4);
+  min-width: 0;
+  max-width: 460px;
+}
+.qpp-info > .cma-pill {
+  align-self: flex-start;
+}
+.qpp-layout > .qp-view {
+  flex: 2 1 420px;
+}
+.qpp-note {
+  font: var(--text-subhead);
+}
