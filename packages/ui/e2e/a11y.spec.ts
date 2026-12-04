@@ -1,0 +1,157 @@
+import { createRequire } from "node:module";
+import { accentCss } from "@cma/config/color";
+import { expect, test, type Page } from "@playwright/test";
+
+// Erişilebilirlik kabul kriterleri (#4): axe WCAG 2.1 AA, ≥ 44 px dokunma alanı, görünür odak.
+const axeSource = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
+
+type AxeViolation = { id: string; help: string; nodes: { target: string[]; failureSummary?: string }[] };
+
+async function axe(page: Page): Promise<AxeViolation[]> {
+  await page.addScriptTag({ path: axeSource });
+  const result = await page.evaluate(() =>
+    // @ts-expect-error axe sayfaya enjekte edildi
+    window.axe.run(document, {
+      runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] },
+    }),
+  );
+  return (result as { violations: AxeViolation[] }).violations;
+}
+
+const summary = (v: AxeViolation[]) =>
+  v.map(
+    (x) =>
+      `${x.id}: ${x.help}\n  ${x.nodes.map((n) => `${n.target.join(" ")} — ${n.failureSummary ?? ""}`).join("\n  ")}`,
+  );
+
+test.beforeEach(async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+});
+
+test("axe: WCAG 2.1 AA ihlali yok", async ({ page }) => {
+  expect(summary(await axe(page))).toEqual([]);
+});
+
+// Gradyan zeminde axe kontrastı hesaplayamaz ("incomplete"). Aynı tarama, gradyanın en koyu ve
+// en parlak noktasındaki düz renklerle tekrarlanır; cam katmanları axe alfa ile harmanlar.
+for (const [name, bg] of [
+  ["siyah", "#000000"],
+  ["turuncu ışımanın tepesi", "#291902"],
+] as const) {
+  test(`kontrast: düz ${name} zeminde 4.5:1`, async ({ page }) => {
+    await page.addStyleTag({ content: `body{background:${bg} !important}` });
+    expect(summary(await axe(page))).toEqual([]);
+  });
+}
+
+// Tema tek yerden değişir: farklı tenant vurgu renkleriyle de kontrast korunur.
+for (const accent of ["#1E3A8A", "#30D158", "#BF5AF2"]) {
+  test(`tema: vurgu ${accent} ile kontrast korunur`, async ({ page }) => {
+    await page.addStyleTag({ content: `${accentCss(accent)} body{background:#000 !important}` });
+    expect(summary(await axe(page))).toEqual([]);
+  });
+}
+
+test("dokunma alanı: her etkileşimli öğe en az 44 × 44 px", async ({ page }) => {
+  const small = await page.evaluate(() => {
+    const sel =
+      'button, a[href], input:not([type="hidden"]), select, textarea, summary, [tabindex]:not([tabindex="-1"])';
+    return [...document.querySelectorAll<HTMLElement>(sel)]
+      .filter((el) => el.closest("[data-a11y-skip]") === null && el.getClientRects().length > 0)
+      .map((el) => {
+        // Görünmez yerel input'larda tıklanan alan onu saran etikettir
+        const host = getComputedStyle(el).opacity === "0" ? (el.closest("label") ?? el) : el;
+        const r = host.getBoundingClientRect();
+        return {
+          what: `${el.tagName.toLowerCase()} ${el.getAttribute("aria-label") ?? el.textContent?.trim().slice(0, 30)}`,
+          w: Math.round(r.width),
+          h: Math.round(r.height),
+        };
+      })
+      .filter((x) => x.w < 44 || x.h < 44);
+  });
+  expect(small).toEqual([]);
+});
+
+test("odak: Tab ile gezilen her öğede en az 2 px görünür odak halkası", async ({ page }) => {
+  const missing: string[] = [];
+  const seen = new Set<string>();
+  for (let i = 0; i < 120; i++) {
+    await page.keyboard.press("Tab");
+    const info = await page.evaluate(() => {
+      const el = document.activeElement as HTMLElement | null;
+      if (!el || el === document.body) return null;
+      const ring = (n: Element | null) => {
+        if (!n) return false;
+        const s = getComputedStyle(n);
+        return s.outlineStyle !== "none" && parseFloat(s.outlineWidth) >= 2;
+      };
+      // Benzersiz anahtar: belgedeki sıra. Okunur ad: aria-label, etiket ya da metin.
+      const id = String([...document.querySelectorAll("*")].indexOf(el));
+      const name =
+        el.getAttribute("aria-label") ?? (el.closest("label") ?? el).textContent?.trim().slice(0, 40);
+      return {
+        id,
+        name: `${el.tagName.toLowerCase()} ${name}`,
+        ok: ring(el) || ring(el.closest("label")) || ring(el.parentElement),
+      };
+    });
+    if (!info) continue;
+    if (seen.has(info.id)) break;
+    seen.add(info.id);
+    if (!info.ok) missing.push(info.name);
+  }
+  expect(seen.size).toBeGreaterThan(20);
+  expect(missing).toEqual([]);
+});
+
+test("klavye: segment ok tuşlarıyla değişir, devre dışı seçenek atlanır", async ({ page }) => {
+  const group = page.getByRole("group", { name: "Gün" });
+  await group.getByRole("radio", { name: "Pzt 7" }).check();
+  await page.keyboard.press("ArrowRight");
+  await expect(group.getByRole("radio", { name: "Sal 8" })).toBeChecked();
+  await expect(group.getByRole("radio", { name: "Cum 11" })).toBeDisabled();
+});
+
+test("klavye: anahtar Space ile değişir", async ({ page }) => {
+  const sw = page.getByRole("switch", { name: "Hafta sonu açık" });
+  await sw.focus();
+  const before = await sw.isChecked();
+  await page.keyboard.press("Space");
+  await expect(sw).toBeChecked({ checked: !before });
+});
+
+test("stepper sınırda durur ve değeri duyurur", async ({ page }) => {
+  const group = page.getByRole("group", { name: "Kontenjan" });
+  const plus = group.getByRole("button", { name: "Artır" });
+  for (let i = 0; i < 5; i++) if (await plus.isEnabled()) await plus.click();
+  await expect(plus).toBeDisabled();
+  await expect(group.locator("output")).toHaveText("25");
+});
+
+test("DigitInput yalnızca 4 rakam kabul eder", async ({ page }) => {
+  const input = page.getByLabel("Telefonun son 4 hanesi");
+  await input.fill("");
+  await input.pressSequentially("1a2-345");
+  await expect(input).toHaveValue("1234");
+});
+
+test("yan panel: odak içeri girer, Esc kapatır, odak tetikleyiciye döner", async ({ page }) => {
+  const trigger = page.getByRole("button", { name: "Paneli aç" });
+  await trigger.click();
+  const dialog = page.getByRole("dialog", { name: "Çalışan ekle" });
+  await expect(dialog).toBeVisible();
+  expect(await dialog.evaluate((d) => d.contains(document.activeElement))).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(trigger).toBeFocused();
+});
+
+test("ekran görüntüleri (gözle kontrol için): varsayılan, başka tema, açık panel", async ({ page }, info) => {
+  await page.screenshot({ path: info.outputPath("onizleme.png"), fullPage: true });
+  await page.getByRole("radio", { name: "Lacivert" }).check();
+  await page.screenshot({ path: info.outputPath("tema-lacivert.png"), fullPage: true });
+  await page.getByRole("button", { name: "Paneli aç" }).click();
+  await page.screenshot({ path: info.outputPath("panel.png") });
+});

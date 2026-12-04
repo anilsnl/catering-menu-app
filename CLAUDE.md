@@ -41,6 +41,8 @@ Node 22, pnpm 9 (`corepack enable`).
 | `pnpm lint` / `pnpm format` | ESLint / Prettier |
 | `pnpm typecheck` | Tüm paketlerde `tsc`, landing'de `astro check` |
 | `pnpm test` | Vitest (paket testleri, tenant şeması, çeviri anahtarları) |
+| `pnpm test:ui` | Bileşen erişilebilirlik testleri (Playwright + axe, kurulu Chrome) |
+| `pnpm ui:preview` | Bileşen önizleme sayfası, http://localhost:6106 |
 | `npx supabase start` / `npx supabase db reset` | Yerel Supabase (Docker gerekir); ayar `supabase/config.jsonc` |
 
 Paketler kaynak olarak (`src/index.ts`) tüketilir, ayrı build adımı yoktur. TypeScript 5.9'da tutuluyor; TS 7'ye geçiş typescript-eslint ve astro check desteği netleşince.
