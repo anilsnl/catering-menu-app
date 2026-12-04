@@ -2,7 +2,8 @@ import { defineConfig, devices } from "@playwright/test";
 
 // Menü giriş ekranı (#20): build çıktısı `vite preview` ile sunulur; testler `_headers`'taki CSP'yi
 // uygular (e2e/fixtures.ts). RPC istekleri taklit edilir, ağa çıkılmaz.
-const PORT = 5181;
+// Paralel çalışmalar (ör. ayrı worktree'ler) çakışmasın diye değiştirilebilir
+const PORT = Number(process.env.E2E_PORT ?? 5181);
 
 export default defineConfig({
   testDir: "e2e",

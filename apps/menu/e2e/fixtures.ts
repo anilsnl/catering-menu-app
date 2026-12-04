@@ -120,7 +120,11 @@ export type Mock = {
 export const test = base.extend<{ mock: Mock; cspViolations: string[] }>({
   cspViolations: [
     async ({ page }, use) => {
-      const violations = await enforceCsp(page, "http://127.0.0.1:5181", HEADERS_FILE);
+      const violations = await enforceCsp(
+        page,
+        `http://127.0.0.1:${process.env.E2E_PORT ?? 5181}`,
+        HEADERS_FILE,
+      );
       await use(violations);
       expect(violations, "CSP ihlali").toEqual([]);
     },

@@ -1,18 +1,21 @@
 import { createInstance, type i18n as I18n } from "i18next";
 import en from "./locales/en.json" with { type: "json" };
 import tr from "./locales/tr.json" with { type: "json" };
+import { buildResources, type Dict } from "./resources.ts";
 
 /**
  * Arayüz metinleri ve biçimlendirme. Anahtarlar `ad-alanı.anahtar` biçiminde
  * (`common`, `format`, `admin`, `menu`, `landing`); `tr.json` kaynak, `en.json` çeviri.
+ * Ekrana özel metinler `locales/features/<özellik>.<dil>.json` dosyalarında; ana sözlüğe birleştirilir.
  * Hangi dillerin yükleneceğini tenant belirler (`tenant.json › i18n`).
  */
 export const supportedLocales = ["tr", "en"] as const;
 export type Locale = (typeof supportedLocales)[number];
 export const defaultLocale: Locale = "tr";
 
-type Dict = { [key: string]: string | Dict };
-export const resources: Record<Locale, Dict> = { tr, en };
+/** Özellik sözlükleri: `locales/features/<özellik>.<dil>.json` (ör. `admin-dishes.tr.json`). */
+const featureFiles = import.meta.glob<Dict>("./locales/features/*.json", { eager: true, import: "default" });
+export const resources: Record<Locale, Dict> = buildResources<Locale>({ tr, en }, featureFiles);
 
 /** Kullanıcı dil tercihinin saklandığı `localStorage` anahtarı. Her uygulama kendi alan adında olduğundan tenant'a göre ayrışır. */
 export const LOCALE_STORAGE_KEY = "cma.locale";

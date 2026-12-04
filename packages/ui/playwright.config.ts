@@ -2,7 +2,7 @@ import { defineConfig, devices } from "@playwright/test";
 
 // Bileşen önizleme sayfasında erişilebilirlik ve etkileşim testleri (#4).
 // Tarayıcı indirilmez: yerelde ve CI'da (ubuntu-latest) kurulu Google Chrome kullanılır.
-const PORT = 6106;
+const PORT = Number(process.env.E2E_PORT ?? 6106);
 
 export default defineConfig({
   testDir: "e2e",

@@ -1,12 +1,23 @@
 import { useTranslation } from "@cma/i18n/react";
+import { Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { useAuth } from "./auth/AuthProvider.tsx";
+import { featurePages } from "./features/registry.ts";
 import { Shell } from "./layout/Shell.tsx";
 import { AUTH_PATHS, ROUTES, homeFor } from "./navigation.ts";
 import { LoginPage } from "./pages/LoginPage.tsx";
 import { NotFoundPage } from "./pages/NotFoundPage.tsx";
 import { SectionPage } from "./pages/SectionPage.tsx";
 import { SetPasswordPage } from "./pages/SetPasswordPage.tsx";
+
+function Loading() {
+  const { t } = useTranslation();
+  return (
+    <p className="admin-loading" role="status">
+      {t("common.loading")}
+    </p>
+  );
+}
 
 function Home() {
   const auth = useAuth();
@@ -26,9 +37,24 @@ export function App() {
       <Route path={AUTH_PATHS.setPassword} element={<SetPasswordPage />} />
       <Route path="/" element={<Home />} />
       <Route element={<Shell />}>
-        {ROUTES.map((r) => (
-          <Route key={r.key} path={`${r.path}/*`} element={<SectionPage navKey={r.key} />} />
-        ))}
+        {ROUTES.map((r) => {
+          const Page = featurePages[r.key];
+          return (
+            <Route
+              key={r.key}
+              path={`${r.path}/*`}
+              element={
+                Page ? (
+                  <Suspense fallback={<Loading />}>
+                    <Page />
+                  </Suspense>
+                ) : (
+                  <SectionPage navKey={r.key} />
+                )
+              }
+            />
+          );
+        })}
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>
