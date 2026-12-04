@@ -77,6 +77,7 @@ Catering firmasının birden fazla yöneticisi, her firmanın birden fazla yetki
 - Davet ve şifre sıfırlama bağlantıları `/auth/set-password`'e döner. Şifre en az 10 karakter: arayüz ve Supabase Auth `minimum_password_length` (yerelde `supabase/config.jsonc`, uzakta Dashboard › Authentication).
 - "Şifremi unuttum" hesabın var olup olmadığını söylemez.
 - Telefon genişliğinde kenar menü yerine üst çubuk ve alttan açılan menü.
+- Rotada `linkedRoles`: menüde görünmeden açılabilen roller (catering yöneticisi → `/mutabakat`, #26).
 - Birden fazla firması olan firma yetkilisi (#70): kenar menüde (telefonda menü sayfasında) firma seçici; tek firması olana gösterilmez. Seçim adreste `?firma=<id>`; bölüm bağlantıları seçimi taşır, yoksa ya da geçersiz/yetkisizse adres ilk firmaya düzeltilir. Ekranlar seçili firmayı `useSelectedFirm()` (`apps/admin/src/layout/useSelectedFirm.ts`) ile okur. Yetki yine RLS'de.
 - Yöneticiler (`/yoneticiler`, #70, yalnızca catering yöneticisi): ekleme önce `grant_admin`; `invite_required` ise `invite-user`; davet 409 `user_exists` dönerse `grant_admin` bir kez daha. `?firma=<id>` firma yetkililerini süzer (firma detayı #15 buraya bu filtreyle bağlanacak). Hata ipuçları `admin.admins.errors.<hint>` metnine eşlenir. Veri kuralları: › Yönetici yönetimi (#72).
 
@@ -111,6 +112,12 @@ Catering firmasının birden fazla yöneticisi, her firmanın birden fazla yetki
 - **Menü kapanışı** `menu_edit_deadline(paket, gün)`: paketi kullanan aktif firmaların en erken kapanışı ile tenant varsayılanının küçüğü. Yayındaki haftada bu an geçmiş günün `menu_items` satırı eklenemez, değiştirilemez, silinemez; kilitli günü olan yayındaki hafta taslağa alınamaz, silinemez (`menu_locked`). Taslak serbest. Yayın zamanı (`published_at`) trigger'da yazılır. Bakım: `app.bypass_menu_lock` (yalnızca postgres/service_role).
 - **Önceki haftayı kopyala** `copy_week(paket, kaynak, hedef)`: yalnızca catering admin, tek işlem; hedef taslak ve boş olmalı (`menu_published`, `week_not_empty`, `source_empty`); pasif yemekleri ve hedefte kapalı günleri atlar.
 - **Yemeği pasife alma (#80):** `dish_future_usage(yemek)` yemeğin bugün ve sonrasındaki menü günlerini, kilit durumunu ve o gün bu yemeği seçmiş çalışan sayısını (paketin firmalarına göre) verir. `deactivate_dish(yemek, menülerden_çıkar)` tek işlemde yemeği pasife alır. Yönetici "çıkar" seçerse kilitlenmemiş günlerin menü satırlarını ve o günlerin seçimlerini de siler; çalışan o gün için yeniden seçer. Kilitli günlere ve geçmişe dokunulmaz. Yalnızca catering yöneticisi çağırabilir. Karar: open-questions 24.
+
+## Günlük mutabakat ekranı (#26)
+
+- `/mutabakat?ay=YYYY-MM&firma=<id>`. Firma yetkilisi seçili firmasını kabuktan (`useSelectedFirm`) alır; catering yöneticisi bölümü menüde görmez ama açabilir (`navigation.ts › linkedRoles`), sayfadaki firma seçiciyle her firmanın raporunu görür. Firmalar / Günlük Seçimler ekranları bu adrese bağlanır.
+- Satırlar `monthly_reconciliation`'dan, bugün ve öncesi (ileri günlerdeki önceden seçimler gösterilmez). Toplam ve ortalama yalnızca kapanmış günlerden; katılım = seçen / (seçen + seçmeyen). Açık gün "Açık · <firmanın kapanış saati>".
+- Excel (`@cma/excel`, tembel): Firma, Tarih, Gün, Seçim yapan, Seçmeyen, Teslim edilen porsiyon, Durum; son satır ekrandaki toplamla aynı. Hesap `features/reconciliation/report.ts`.
 
 ## Güvenlik başlıkları
 

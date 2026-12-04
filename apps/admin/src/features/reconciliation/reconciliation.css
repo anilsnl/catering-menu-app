@@ -1,0 +1,193 @@
+/* Günlük mutabakat (#26). Tasarım: tuval "FirmaMutabakat". Renk ve ölçüler yalnızca @cma/ui token'larından. */
+
+/* Ay seçici: ‹ Aralık 2026 › */
+.rec-month {
+  display: inline-flex;
+  align-items: center;
+  border: var(--glass-border);
+  border-radius: var(--radius-pill);
+  background: var(--fill);
+}
+.rec-month__label {
+  min-width: 8.5em;
+  padding: 0 var(--space-1);
+  font: var(--text-body-strong);
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* Catering yöneticisinin firma seçicisi */
+.rec-firm {
+  max-width: 360px;
+}
+
+/* Durum ve hata satırları: boşken yer kaplamaz, canlı bölge ağaçta kalır */
+.rec-status,
+.rec-error {
+  margin: 0;
+  font: var(--text-subhead);
+}
+.rec-status {
+  color: var(--tone-success);
+}
+.rec-error {
+  color: var(--tone-danger);
+}
+.rec-status:empty,
+.rec-error:empty {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* Özet kartları */
+.rec-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--space-3);
+}
+.rec-stat dl {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+}
+.rec-stat dt,
+.rec-stat__sub {
+  margin: 0;
+  color: var(--label-secondary);
+  font: var(--text-subhead);
+}
+.rec-stat__value {
+  margin: 0;
+  font: var(--text-large-title);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.025em;
+}
+
+/* Grafik ve tablo kartları */
+.rec-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.rec-card__title {
+  margin: 0;
+  padding: var(--space-5) var(--space-5) 0;
+  font: var(--text-title);
+}
+.rec-chart {
+  padding: 0 var(--space-5) var(--space-5);
+}
+/* Kapanmış günler mavi, bugün (açık) vurgu rengi; ölçeğin üstü (aktif çalışan) kesikli çizgi */
+.rec-chart .cma-bars__bar {
+  background: var(--tone-info);
+}
+.rec-chart .cma-bars__item--highlight .cma-bars__bar {
+  background: var(--accent-graphic);
+}
+.rec-chart .cma-bars__track {
+  border-top: 1.5px dashed var(--label-tertiary-ui);
+}
+
+.rec-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.rec-table caption {
+  caption-side: top;
+}
+.rec-table th,
+.rec-table td {
+  padding: var(--space-3) var(--space-2);
+  text-align: start;
+}
+.rec-table th:first-child,
+.rec-table td:first-child {
+  padding-inline-start: var(--space-5);
+}
+.rec-table th:last-child,
+.rec-table td:last-child {
+  padding-inline-end: var(--space-5);
+}
+.rec-table thead th {
+  padding-block: var(--space-4) var(--space-3);
+  color: var(--label-secondary);
+  font: var(--text-caption);
+  font-weight: 600;
+}
+.rec-table tbody th {
+  font: var(--text-body);
+  font-weight: 500;
+}
+.rec-table tbody tr,
+.rec-table tfoot tr {
+  border-top: 1px solid var(--separator);
+}
+.rec-table tfoot th,
+.rec-table tfoot td {
+  font-weight: 700;
+}
+.rec-table .rec-num {
+  text-align: end;
+}
+.rec-muted {
+  color: var(--label-secondary);
+}
+.rec-strong {
+  font-weight: 700;
+}
+
+/* Telefon: sayfa yatay kaymaz. Grafikte değerler görsel olarak gizlenir (ekran okuyucu okur, sayılar
+   tabloda), tabloda "Seçim yapan" sütunu gizlenir (her gün "Teslim edilen" ile aynı sayı). */
+@media (max-width: 720px) {
+  .rec-card__title {
+    padding: var(--space-4) var(--space-4) 0;
+  }
+  .rec-chart {
+    padding: 0 var(--space-3) var(--space-4);
+  }
+  .rec-chart .cma-bars__list {
+    gap: 2px;
+  }
+  /* Değer akıştan çıkınca sütun ve etiket kendi satırlarında kalsın */
+  .rec-chart .cma-bars__item {
+    position: relative;
+  }
+  .rec-chart .cma-bars__track {
+    grid-row: 2;
+  }
+  .rec-chart .cma-bars__label {
+    grid-row: 3;
+  }
+  .rec-chart .cma-bars__value {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .rec-chart .cma-bars__label {
+    font-size: 10px;
+    letter-spacing: -0.02em;
+  }
+  .rec-table th,
+  .rec-table td {
+    padding: var(--space-3) var(--space-1);
+  }
+  .rec-table th:first-child,
+  .rec-table td:first-child {
+    padding-inline-start: var(--space-3);
+  }
+  .rec-table th:last-child,
+  .rec-table td:last-child {
+    padding-inline-end: var(--space-3);
+  }
+  .rec-table .rec-col-selected {
+    display: none;
+  }
+}

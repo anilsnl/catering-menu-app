@@ -1,0 +1,57 @@
+{
+  "admin": {
+    "reconciliation": {
+      "eyebrow": "Seçim yapan = teslim edilen porsiyon",
+      "firm": "Firma",
+      "noFirms": "Henüz firma yok.",
+      "noFirm": "Bu hesaba bağlı firma yok. Catering yöneticisiyle görüş.",
+      "month": "Ay",
+      "current": "Gösterilen ay: {{month}}",
+      "prev": "Önceki ay",
+      "next": "Sonraki ay",
+      "excel": "Excel indir",
+      "excelBusy": "Hazırlanıyor…",
+      "excelDone": "Excel dosyası indirildi: {{file}}",
+      "excelError": "Excel dosyası hazırlanamadı. Tekrar dene.",
+      "fileName": "Mutabakat",
+      "loadError": "Rapor yüklenemedi.",
+      "forbidden": "Bu firmanın mutabakatını görme yetkin yok.",
+      "empty": "Bu ayda henüz servis günü yok.",
+      "announce": "{{firm}}, {{month}}: {{days}} kapanmış gün, toplam {{total}} porsiyon.",
+      "stats": {
+        "total": "Toplam porsiyon",
+        "totalSub_one": "{{count}} kapanmış gün",
+        "totalSub_other": "{{count}} kapanmış gün",
+        "average": "Günlük ortalama",
+        "averageSub_one": "{{count}} aktif çalışan",
+        "averageSub_other": "{{count}} aktif çalışan",
+        "participation": "Ortalama katılım",
+        "participationValue": "%{{value}}",
+        "participationSub": "Seçmeyene teslimat yapılmaz",
+        "none": "—"
+      },
+      "chart": {
+        "title": "Günlük porsiyon",
+        "caption": "Üstteki kesikli çizgi: aktif çalışan ({{active}}). Turuncu sütun: bugün, henüz kapanmadı."
+      },
+      "table": {
+        "caption": "{{month}} günlük satırları",
+        "date": "Tarih",
+        "weekday": "Gün",
+        "selected": "Seçim yapan",
+        "notSelected": "Seçmeyen",
+        "delivered": "Teslim edilen",
+        "deliveredExcel": "Teslim edilen porsiyon",
+        "status": "Durum",
+        "portions_one": "{{value}} porsiyon",
+        "portions_other": "{{value}} porsiyon",
+        "closed": "Kapandı",
+        "open": "Açık · {{time}}",
+        "openExcel": "Açık (kapanış {{time}})",
+        "total": "Toplam (kapanan günler)",
+        "closedDays_one": "{{count}} gün",
+        "closedDays_other": "{{count}} gün"
+      }
+    }
+  }
+}
