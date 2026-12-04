@@ -20,7 +20,7 @@ insert into public.dishes (id, category_id, name_i18n) values
   ('00000000-0000-0000-0000-00000000d003', (select c_soup from t), '{"tr":"Tarhana"}'),
   ('00000000-0000-0000-0000-00000000d004', (select c_main from t), '{"tr":"Menüde yok"}');
 insert into public.firms (id, name, slug, package_id, quota)
-  values ('00000000-0000-0000-0000-00000000f001', 'Aksoy Lojistik', 'aksoy-lojistik', '00000000-0000-0000-0000-00000000a001', 2);
+  values ('00000000-0000-0000-0000-00000000f001', 'Aksoy Lojistik', 'test-aksoy', '00000000-0000-0000-0000-00000000a001', 2);
 insert into public.employees (id, firm_id, first_name, last_name, phone_last4) values
   ('00000000-0000-0000-0000-00000000e001', '00000000-0000-0000-0000-00000000f001', 'Mehmet', 'Kaya', '0873'),
   ('00000000-0000-0000-0000-00000000e002', '00000000-0000-0000-0000-00000000f001', 'Selin', 'KAYA ', '0873');
@@ -46,7 +46,7 @@ select throws_ok(
 -- Çakışma görünümü
 update public.firms set quota = 3 where id = '00000000-0000-0000-0000-00000000f001';
 update public.employees set is_active = true where id = '00000000-0000-0000-0000-00000000e002';
-select is((select count(*)::int from public.employee_login_conflicts), 1, 'aynı soyad + son 4 hane çakışma olarak görünür');
+select is((select count(*)::int from public.employee_login_conflicts where firm_id = '00000000-0000-0000-0000-00000000f001'), 1, 'aynı soyad + son 4 hane çakışma olarak görünür');
 update public.employees set is_active = false where id = '00000000-0000-0000-0000-00000000e002';
 
 -- Kapanış saati ve servis günleri

@@ -28,10 +28,21 @@ knowledge/       LLM Wiki: raw/ (değişmez kaynaklar) + wiki/ (LLM'in tuttuğu 
 
 Claude Code ile çalışılır: `CLAUDE.md` kuralları, Superpowers eklentisi (`.claude/settings.json`) ve `knowledge/wiki/` bilgi tabanı. Arayüz Türkçe (varsayılan) ve İngilizce.
 
+## CI
+
+Her PR ve `main` push'unda `.github/workflows/ci.yml` iki iş çalıştırır. Secret gerekmez.
+
+- **Lint, tip, test, build:** ESLint, Prettier, `tsc`, Vitest (tenant şeması, çeviri anahtarları) ve build. Ayrıca istemci bundle'ında secret izi aranır.
+- **Veritabanı testleri:** Yerel Supabase migration'ları ve seed'i yükler, ardından `supabase test db` pgTAP testlerini çalıştırır (şema kuralları, RLS rol matrisi, çalışan girişi).
+
+Önerilen branch koruması (`Settings › Branches › main`): PR zorunlu, iki CI işi de zorunlu kontrol, doğrudan push kapalı.
+
 ## Dokümanlar
 
 - [Mimari](docs/architecture.md)
 - [ADR 0001 — Ön yüz teknolojisi](docs/adr/0001-frontend-stack.md)
+- [ADR 0002 — Çalışan verisi ve giriş](docs/adr/0002-calisan-verisi-ve-giris.md)
+- [ADR 0003 — Çalışan oturumu](docs/adr/0003-calisan-oturumu.md)
 - [Tenant kurulumu](docs/tenant-onboarding.md)
 - [Tasarım dili](docs/design.md)
 
