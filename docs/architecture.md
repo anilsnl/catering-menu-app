@@ -105,6 +105,13 @@ Catering firmasının birden fazla yöneticisi, her firmanın birden fazla yetki
 - **Önceki haftayı kopyala** `copy_week(paket, kaynak, hedef)`: yalnızca catering admin, tek işlem; hedef taslak ve boş olmalı (`menu_published`, `week_not_empty`, `source_empty`); pasif yemekleri ve hedefte kapalı günleri atlar.
 - **Yemeği pasife alma (#80):** `dish_future_usage(yemek)` yemeğin bugün ve sonrasındaki menü günlerini, kilit durumunu ve o gün bu yemeği seçmiş çalışan sayısını (paketin firmalarına göre) verir. `deactivate_dish(yemek, menülerden_çıkar)` tek işlemde yemeği pasife alır. Yönetici "çıkar" seçerse kilitlenmemiş günlerin menü satırlarını ve o günlerin seçimlerini de siler; çalışan o gün için yeniden seçer. Kilitli günlere ve geçmişe dokunulmaz. Yalnızca catering yöneticisi çağırabilir. Karar: open-questions 24.
 
+## Ayarlar ekranı (#19)
+
+- `/ayarlar?ay=YYYY-MM`, yalnızca catering yöneticisi. Ekran `apps/admin/src/features/settings/`.
+- **Servis takvimi** `service_calendar(ay)`'dan. Güne dokununca istek hemen gider (iyimser, hata olursa geri alınır): yeni durum varsayılan iş günüyle aynıysa `service_days` satırı silinir, değilse `upsert`. Böylece varsayılan iş günleri sonradan değişince eski satırlar günü sabitlemez. Varsayılandan farklı gün turuncu çerçeveli; not ve "varsayılana döndür" takvimin altındaki istisnalar listesinde. Geçmiş günler arayüzde değiştirilemez (mutabakatta teslim edilmiş gün listeden düşmesin; sunucu kuralı değil, open-questions #26).
+- **Varsayılanlar** (iş günleri, kapanış saati, hatalı giriş sınırı, kilit süresi) ve **KVKK** (aydınlatma metni bağlantısı yalnızca `https://`, seçim saklama süresi): `tenant_settings`'e yalnızca değişen kolonlar yazılır. Kapanış saati ve servis günü kuralları her çağrıda okunur (`selection_deadline`, `is_service_day`); menü uygulamasının geri sayımı ve sunucu kontrolü yeni değeri hemen kullanır (`settings_rules.test.sql`).
+- **Değişiklik kaydı** `settings_audit`, sayfa başı 20 (`id < son`). Kişi adları `admin_users()`'tan, kaldırılmış kişinin adı kaydın kendi `profiles` satırından; yapan boşsa "Sistem". `profiles` ve `firm_admins` satırları cümleye çevrilir ("Serap Aksoy, Nova Yazılım firmasına yetkili olarak eklendi"), firma ve paket adları `firms` / `packages`'tan. Çeviri: `features/settings/audit.ts`.
+
 ## Güvenlik başlıkları
 
 Vite SPA'larının build'i Cloudflare Pages için `_headers` ve `_redirects` yazar (`@cma/config/headers`, `tenantPlugin`):

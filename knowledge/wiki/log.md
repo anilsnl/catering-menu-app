@@ -52,3 +52,4 @@
 - Ingest: `raw/2026-12-05-firma-qr-afisi.md`. Firma yetkilisi QR afişi ve QR okutamayan cihazlar için firma kodu: issue #77 (#15 ile birlikte).
 - #79 haftalık menü ekranı varsayılan olarak bu haftayla açılıyor (karar, open-questions 23); `defaultWeek` + birim ve e2e testi.
 - #80 pasif yemek veri tarafı (PR): `dish_future_usage` önizleme ve `deactivate_dish` (bırak / gelecek menülerden çıkar, kilitli güne dokunmaz); 16 pgTAP testi.
+- #19 ayarlar ekranı (PR): admin `/ayarlar` (aylık servis takvimi, istisna notları, varsayılan iş günleri ve kapanış saati, giriş güvenliği, KVKK bağlantısı ve saklama süresi, değişiklik kaydı; kişi adları okunur). Şema değişikliği yok; kabul kriterlerinin sunucu tarafı `settings_rules.test.sql` ile sabitlendi. Mimari güncellendi; açık soru 26 eklendi.
