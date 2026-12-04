@@ -1,0 +1,105 @@
+{
+  "admin": {
+    "weeklyMenu": {
+      "eyebrow": "{{week}}. hafta · {{status}}",
+      "status": {
+        "draft": "Taslak",
+        "published": "Yayında"
+      },
+      "publishedAt": "Yayında · {{date}}",
+      "week": {
+        "label": "Hafta",
+        "prev": "Önceki hafta",
+        "next": "Sonraki hafta",
+        "current": "Seçili hafta: {{range}}"
+      },
+      "package": "Paket",
+      "noPackages": "Henüz aktif paket yok. Önce Paketler bölümünden bir paket oluştur.",
+      "noRules": "Bu paketin kuralı yok; tüm kategoriler gösteriliyor ve uyarı hesaplanmıyor.",
+      "copy": "Önceki haftayı kopyala",
+      "publish": "Yayınla",
+      "publishedNotice": "Bu menü yayında. Değişiklikler çalışanlara hemen yansır; kapanış saati geçen günler değiştirilemez.",
+      "day": {
+        "menu": "{{day}}: gün işlemleri",
+        "close": "Günü kapat",
+        "open": "Günü aç",
+        "closed": "Kapalı",
+        "closedNote": "Bu gün servis yok; çalışanlar seçim yapamaz.",
+        "locked": "Kilitli",
+        "lockedNote": "Kapanış saati geçti; bu günün menüsü değiştirilemez.",
+        "deadline": "Kapanış {{time}}",
+        "addDay": "Gün aç",
+        "openDay": "{{day}} gününü aç"
+      },
+      "slot": {
+        "add": "Kütüphaneden seç",
+        "addAria": "{{day}}, {{category}}: kütüphaneden seç",
+        "count": "{{count}}/{{expected}}"
+      },
+      "item": {
+        "actions": "{{dish}}: işlemler",
+        "up": "Yukarı taşı",
+        "down": "Aşağı taşı",
+        "moveTo": "{{day}} gününe taşı",
+        "remove": "Menüden çıkar"
+      },
+      "tagShort": {
+        "vegetarian": "V",
+        "vegan": "Vg",
+        "gluten_free": "GF",
+        "spicy": "A"
+      },
+      "picker": {
+        "title": "Kütüphaneden seç",
+        "target": "{{day}} · {{category}}",
+        "progress": "{{category}}: {{count}}/{{expected}}",
+        "search": "Yemek ara",
+        "category": "Kategori",
+        "all": "Tümü",
+        "added": "Eklendi",
+        "results_one": "{{count}} yemek",
+        "results_other": "{{count}} yemek",
+        "empty": "Aramaya uyan aktif yemek yok.",
+        "done": "Bitti"
+      },
+      "warnings": {
+        "title": "Paket kuralı uyarıları",
+        "missing": "{{day}}: {{category}} eksik ({{count}}/{{expected}})",
+        "extra": "{{day}}: {{category}} fazla ({{count}}/{{expected}})",
+        "more": "Tümünü göster ({{count}})",
+        "less": "Daha az göster"
+      },
+      "confirm": {
+        "title": "Uyarılarla yayınlansın mı?",
+        "body": "Menü paket kuralını karşılamıyor. Yine de yayınlarsan çalışanlar menüyü bu haliyle görür.",
+        "publish": "Yine de yayınla",
+        "cancel": "Vazgeç"
+      },
+      "announce": {
+        "added": "{{dish}} eklendi.",
+        "removed": "{{dish}} menüden çıkarıldı.",
+        "moved": "{{dish}} {{day}} gününe taşındı.",
+        "reordered": "{{dish}} taşındı.",
+        "copied_one": "{{count}} yemek kopyalandı.",
+        "copied_other": "{{count}} yemek kopyalandı.",
+        "skipped": "Atlanan: {{inactive}} pasif yemek, kapalı günlerde {{closed}} yemek.",
+        "published": "Menü yayınlandı.",
+        "dayClosed": "{{day}} kapatıldı.",
+        "dayOpened": "{{day}} açıldı."
+      },
+      "errors": {
+        "load": "Menü yüklenemedi.",
+        "generic": "İşlem tamamlanamadı. Tekrar dene.",
+        "forbidden": "Bu işlem için yetkin yok.",
+        "menu_locked": "Bu günün kapanış saati geçti; yayındaki menü değiştirilemez.",
+        "week_not_empty": "Bu hafta boş değil. Kopyalamak için haftanın menüsü boş olmalı.",
+        "menu_published": "Bu hafta yayında; üzerine kopyalanamaz.",
+        "source_empty": "Önceki haftada kopyalanacak menü yok.",
+        "category_mismatch": "Yemeğin kategorisi bu yuvaya uymuyor.",
+        "day_outside_week": "Gün bu haftanın dışında.",
+        "invalid": "Geçersiz hafta.",
+        "duplicate": "Bu yemek o günde zaten var."
+      }
+    }
+  }
+}

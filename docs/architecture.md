@@ -70,6 +70,13 @@ Yetkiler ön yüzde menü gizleyerek değil, **RLS politikaları ve Postgres fon
 - Seçim iyimser uygulanır, sunucu reddederse geri alınır; istekler sırayla gider.
 - Alerjenler anahtar olarak saklanır (`gluten`, `milk`, … AB'nin 14 alerjeni); etiketler sözlükte (`menu.allergens.*`).
 
+## Haftalık menü (#14)
+
+- `/haftalik-menu?hafta=<pazartesi>&paket=<id>`; varsayılan gelecek hafta ve ilk aktif paket. Kolonlar haftanın servis günleri: varsayılan iş günleri her zaman (kapatılmışsa soluk "Kapalı"), diğer günler yalnızca açıldıysa. Gün başlığındaki menüden `service_days` yazılır.
+- Kategoriler ve boş yuvalar paket kuralından (`package_rules.option_count`); eksik/fazla uyarıları gün ve kategori adıyla, uyarı varken yayın onay ister. Sürükle-bırak yok; her satırda klavyeyle kullanılabilen işlem menüsü (yukarı/aşağı, başka güne taşı, çıkar).
+- **Menü kapanışı** `menu_edit_deadline(paket, gün)`: paketi kullanan aktif firmaların en erken kapanışı ile tenant varsayılanının küçüğü. Yayındaki haftada bu an geçmiş günün `menu_items` satırı eklenemez, değiştirilemez, silinemez; kilitli günü olan yayındaki hafta taslağa alınamaz, silinemez (`menu_locked`). Taslak serbest. Yayın zamanı (`published_at`) trigger'da yazılır. Bakım: `app.bypass_menu_lock` (yalnızca postgres/service_role).
+- **Önceki haftayı kopyala** `copy_week(paket, kaynak, hedef)`: yalnızca catering admin, tek işlem; hedef taslak ve boş olmalı (`menu_published`, `week_not_empty`, `source_empty`); pasif yemekleri ve hedefte kapalı günleri atlar.
+
 ## Güvenlik başlıkları
 
 Vite SPA'larının build'i Cloudflare Pages için `_headers` ve `_redirects` yazar (`@cma/config/headers`, `tenantPlugin`):
@@ -114,7 +121,7 @@ Kaynak: `supabase/migrations/` (ilk şema: `20261204142112_init_schema.sql`). Ti
 - **Menü satırı:** Haftanın içinde olmalı, yemeğin kategorisiyle aynı kategoride durmalı.
 - **Yardımcılar:** `effective_cutoff(firm)`, `is_service_day(day)`, `selection_deadline(firm, day)`, `normalize_name(text)`. Soyad karşılaştırma anahtarı Türkçe karakterden bağımsız.
 - **Raporlar** (security invoker, RLS'e tabi): `daily_portions(day)`, `firm_participation(day)`, `monthly_reconciliation(firm, month)`; görünüm: `employee_login_conflicts`.
-- Hata ipuçları (`hint`): `quota_exceeded`, `quota_below_active`, `day_outside_week`, `category_mismatch`, `inactive`, `closed_day`, `cutoff_passed`, `not_on_menu`. Arayüz bunları çeviri anahtarına eşler.
+- Hata ipuçları (`hint`): `quota_exceeded`, `quota_below_active`, `day_outside_week`, `category_mismatch`, `inactive`, `closed_day`, `cutoff_passed`, `not_on_menu`, `menu_locked`, `menu_published`, `week_not_empty`, `source_empty`. Arayüz bunları çeviri anahtarına eşler.
 
 Tüm tablolarda RLS açık; politikalar yukarıda, Roller › Uygulama bölümünde. `login_attempts` hiçbir API rolüne açık değildir.
 
