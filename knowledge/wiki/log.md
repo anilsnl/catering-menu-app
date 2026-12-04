@@ -16,3 +16,4 @@
 - #43 firma teslim saati (PR): `firms.delivery_time`, kapanış teslimden önce kuralı; 5 pgTAP testi gerçek veritabanında geçti. Mimari güncellendi.
 - #9 CI (PR): lint/format/tip/test/build ve yerel Supabase'de pgTAP. Testler seed'den bağımsız hale getirildi (slug'lar `test-*`, çakışma sayımı test firmasıyla sınırlı).
 - #8 görsel depolama (PR): beş public bucket, storage.objects politikaları, `set_firm_logo`, `unused_images`; 12 pgTAP testi. Trafik tahmini mimariye eklendi (~2,7 GB/ay).
+- #18/#41 çıktı verisi (PR): `print_firms`, `print_portions`, `print_selections`; 11 pgTAP testi. Mimari güncellendi.

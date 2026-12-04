@@ -76,6 +76,7 @@ Kaynak: `supabase/migrations/` (ilk şema: `20261204142112_init_schema.sql`). Ti
 - **Menü satırı:** Haftanın içinde olmalı, yemeğin kategorisiyle aynı kategoride durmalı.
 - **Yardımcılar:** `effective_cutoff(firm)`, `is_service_day(day)`, `selection_deadline(firm, day)`, `normalize_name(text)`. Soyad karşılaştırma anahtarı Türkçe karakterden bağımsız.
 - **Raporlar** (security invoker, RLS'e tabi): `daily_portions(day)`, `firm_participation(day)`, `monthly_reconciliation(firm, month)`; görünüm: `employee_login_conflicts`.
+- **Çıktılar** (#18, #41; yalnızca catering admin): `print_firms(day)` teslim sırası, kapanış durumu ve kutu sayısı; `print_portions(day, firmalar)` mutfak dökümü için yemek × firma; `print_selections(day, firmalar)` paketleme listesi ve kutu etiketi için kişi başına bir satır. Sıra: teslim saati → soyad (Türk alfabesi, `tr-x-icu`). `firmalar` dalga dalga basım içindir; null ise tümü.
 - Hata ipuçları (`hint`): `quota_exceeded`, `quota_below_active`, `day_outside_week`, `category_mismatch`, `inactive`, `closed_day`, `cutoff_passed`, `not_on_menu`. Arayüz bunları çeviri anahtarına eşler.
 
 Tüm tablolarda RLS açık; politikalar yukarıda, Roller › Uygulama bölümünde. `login_attempts` hiçbir API rolüne açık değildir.

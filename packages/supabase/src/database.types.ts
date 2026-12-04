@@ -766,6 +766,47 @@ export type Database = {
         }[]
       }
       normalize_name: { Args: { p: string }; Returns: string }
+      print_firms: {
+        Args: { p_day: string }
+        Returns: {
+          active_employees: number
+          boxes: number
+          deadline: string
+          delivery_order: number
+          delivery_time: string | null
+          firm_id: string
+          is_closed: boolean
+          name: string
+          slug: string
+        }[]
+      }
+      print_portions: {
+        Args: { p_day: string; p_firm_ids?: string[] }
+        Returns: {
+          allergens: string[]
+          category_id: number
+          category_key: string
+          category_sort: number
+          dish_id: string
+          dish_name_i18n: Json
+          firm_id: string
+          portions: number
+        }[]
+      }
+      print_selections: {
+        Args: { p_day: string; p_firm_ids?: string[] }
+        Returns: {
+          delivery_order: number
+          employee_id: string
+          firm_id: string
+          firm_name: string
+          firm_seq: number
+          firm_total: number
+          first_name: string
+          last_name: string
+          picks: Json
+        }[]
+      }
       selection_deadline: {
         Args: { p_day: string; p_firm_id: string }
         Returns: string
