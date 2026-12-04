@@ -13,3 +13,4 @@
 ## 2026-12-04
 - Ingest: `raw/2026-12-04-gunluk-dokum-ve-etiket.md`. Günlük A4 mutfak dökümü ve kutu etiketi isteği; overview ve glossary güncellendi, açık sorular 8–10 eklendi. Issue #18'e kapsam notu, etiket için yeni issue #41.
 - Ingest: `raw/2026-12-04-kapanis-teslim-ve-etiket.md`. Kapanış firma bazında, teslim saatinden türer; etiket A4, alerjen yok. Açık sorular 8–10 karara bağlandı, 11 eklendi; glossary güncellendi. Tasarım güncelleniyor.
+- Ingest: `raw/2026-12-04-kapanis-firma-bazli.md`. Kapanış firma bazında elle girilir (sabit 60 dk kuralı yok); paketleme listesi tek sütun kalır. Açık soru 11 kapandı, 12 eklenip kapandı.
