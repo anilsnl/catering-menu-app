@@ -5,7 +5,7 @@ Yeni bir catering müşterisini sıfırdan canlıya almanın rehberi. Her adımd
 - **Müşteri**: catering firmasının hesap sahibi. Hesaplar ve faturalar onda kalır.
 - **Geliştirici**: kurulumu yapan kişi.
 
-Provizyon script'leri geldikçe ilgili bölüm "[Script]" olarak kısalır. Hazır olan: Supabase (#31, `pnpm provision:supabase`), Cloudflare (#30, `pnpm provision:cloudflare`). Henüz elle: deploy (#32 `deploy-tenant`).
+Kurulum ve güncelleme script'lerle yapılır: Supabase (#31, `pnpm provision:supabase`), Cloudflare (#30, `pnpm provision:cloudflare`), deploy (#32, GitHub Actions `Tenant deploy`). "[Script]" yazan adımlarda elle iş yalnızca token ve secret girmektir.
 
 ## Özet
 
@@ -15,9 +15,18 @@ Provizyon script'leri geldikçe ilgili bölüm "[Script]" olarak kısalır. Haz�
 | 2 | Tenant tanımı (`tenant.json`, marka dosyaları) | Geliştirici | 20 dk |
 | 3 | Supabase: şema, fonksiyonlar, secret'lar, Auth, ilk yönetici [Script] | Geliştirici | 10 dk |
 | 4 | Cloudflare: Pages projeleri, alan adları [Script] | Geliştirici | 5 dk + DNS/SSL bekleme |
-| 5 | GitHub Environment ve yedek | Geliştirici | 15 dk |
+| 5 | GitHub Environment, ilk deploy ve yedek [Script] | Geliştirici | 15 dk |
 | 6 | İlk yönetici ve veri | Geliştirici + müşteri | 1–2 saat |
 | 7 | Doğrulama | Geliştirici | 15 dk |
+
+### Elle kalanlar (script'lerin yapamadıkları)
+
+1. Alan adının Cloudflare'e eklenmesi ve nameserver değişikliği (müşteri, 1. adım).
+2. Token'ların oluşturulması: Cloudflare provizyon ve deploy token'ları (müşteri, 1. adım), Supabase erişim token'ı, GitHub "Yayınla" token'ı (geliştirici, 5. adım).
+3. Supabase projesinin açılması, geliştiricinin üyeliği, SMTP ve e-posta hız sınırı (müşteri ve geliştirici, 1. ve 3. adım).
+4. `tenant.json`: `cloudflare.accountId`, `cloudflare.zoneName`, `supabase.*` (geliştirici, 2. adım).
+5. GitHub Environment `tenant-<slug>`: secret'ların girilmesi ve koruma kuralı (geliştirici, 5. adım).
+6. SSL'in gelmesini beklemek ve 7. adımdaki doğrulama.
 
 ## 1. Hesap hazırlama [Müşteri]
 
@@ -83,6 +92,8 @@ Build şunları yapar:
 - Marka dosyalarını `dist/tenant/…` altına kopyalar; favicon, sayfa başlığı ve `--accent` / `--on-accent` CSS değişkenleri tenant'tan gelir. Landing'in dilleri de tenant'tan gelir.
 - `TENANT` yoksa, tenant bilinmiyorsa ya da `tenant.json` şemaya uymuyorsa hatalı alanı söyleyerek durur (örn. `domains.root: zorunlu alan eksik`).
 - Çıktıda secret izi (`service_role`, `sb_secret_`, service role JWT) bulursa durur. Elle kontrol: `pnpm check:bundle`.
+
+Yeni tenant `.github/workflows/deploy-tenant.yml › on.workflow_dispatch.inputs.tenant.options` listesine de eklenir (eksikse `pnpm test` düşer).
 
 Publishable key gizli değildir, `tenant.json`'da durur; şema `sb_secret_…` ya da `service_role` JWT'yi reddeder. Service role key ve veritabanı şifresi **asla** repoya girmez.
 
@@ -153,27 +164,25 @@ Script (`infra/scripts/provision-cloudflare.ts`) şunları kurar; tekrar çalı�
 
 Landing "Yayınla" yolu: Direct Upload projelerinde Cloudflare deploy hook'u yok; "Yayınla" GitHub `repository_dispatch` ile `deploy-tenant` workflow'unu yalnızca landing için çalıştırır (karar: `open-questions.md` 15). Token ve secret'lar 5. adımda.
 
-**İlk deploy (`deploy-tenant` gelene kadar, #32):**
+İlk deploy 5. adımda, `Tenant deploy` workflow'uyla.
 
-```bash
-TENANT=<slug> pnpm build
-read -rs CLOUDFLARE_API_TOKEN && export CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID=<account-id>
-npx wrangler pages deploy apps/landing/dist --project-name <slug>-landing --branch main
-npx wrangler pages deploy apps/admin/dist   --project-name <slug>-admin   --branch main
-npx wrangler pages deploy apps/menu/dist    --project-name <slug>-menu    --branch main
-```
-
-## 5. GitHub Environment ve yedek [Geliştirici]
+## 5. GitHub Environment, ilk deploy ve yedek [Geliştirici] [Script]
 
 *Settings › Environments › New environment* › `tenant-<slug>`:
 
+- *Deployment branches and tags*: **Selected branches → `main`**. Başka daldaki kod bu secret'lara ulaşamaz.
+- *Required reviewers* isteğe bağlı: açılırsa her deploy, landing "Yayınla" dahil, onay bekler.
+- Secret'lar **yalnızca** environment'ta; repo düzeyinde secret tanımlanmaz (her tenant'ın işi yalnızca kendi environment'ını görür).
+
 | Tür | Ad | Değer |
 |---|---|---|
-| Secret | `SUPABASE_DB_URL` | *Project Settings › Database › Connection string › Session pooler*, şifre dahil |
+| Secret | `SUPABASE_DB_URL` | *Project Settings › Database › Connection string › Session pooler*, şifre dahil (yedek) |
 | Secret | `SUPABASE_ACCESS_TOKEN` | Supabase hesap token'ı (#31, #32). Token hesabın bütün organizasyonlarına erişir: süreli oluşturun, yalnızca bu environment'ta tutun |
 | Secret | `SUPABASE_DB_PASSWORD` | `db push` için (#31, #32) |
 | Secret | `CLOUDFLARE_API_TOKEN` | 1. adımdaki **deploy** token'ı (yalnızca Pages Edit; #32) |
-| Secret | `PUBLISH_GITHUB_TOKEN` | Landing "Yayınla" için GitHub token'ı (aşağıda); Supabase function secret'ına da yazılır |
+| Secret | `PUBLISH_GITHUB_TOKEN` | Landing "Yayınla" için GitHub token'ı (aşağıda); deploy sırasında Supabase function secret'ına yazılır |
+| Secret | `LANDING_DEPLOY_HOOK_URL` | İsteğe bağlı; yalnızca Git'e bağlı Pages projesi kullanılırsa |
+| Variable | `PUBLISH_GITHUB_EVENT` | İsteğe bağlı: `workflow_dispatch` (daha dar izinli yol); boşsa `repository_dispatch` |
 | Variable | `BACKUP_AGE_RECIPIENT` | age açık anahtarı (`docs/runbooks/yedek-geri-yukleme.md`) |
 
 **Yayınla token'ı (`PUBLISH_GITHUB_TOKEN`)**: GitHub › *Settings › Developer settings › Fine-grained tokens › Generate new token*. *Repository access*: yalnızca bu repo. İzin, seçilen yola göre:
@@ -184,6 +193,8 @@ npx wrangler pages deploy apps/menu/dist    --project-name <slug>-menu    --bran
 | `workflow_dispatch` | *Actions: Read and write* | Daha dar: koda yazamaz; workflow'ları çalıştırabilir/iptal edebilir, artifact silebilir |
 
 Token müşterinin Supabase projesinde secret olarak durur; proje sahibi okuyabilir. Son kullanma tarihi verin (en fazla 1 yıl) ve takvime yenileme notu düşün.
+
+**İlk deploy**: *Actions › Tenant deploy › Run workflow* › tenant `<slug>`, hedefler varsayılan (hepsi). Önce **dry run** açık: plan, bekleyen migration'lar ve değişecek secret/Auth alanları listelenir, üç site build edilir, hiçbir yere yazılmaz. Sonra dry run kapalı. Özet sayfasında sürüm (git sha), iş sonuçları ve adresler görünür.
 
 Keep-alive ve yedek `backup.yml` ile tüm `tenants/*` için otomatik başlar. İlk çalıştırmayı elle tetikle: *Actions › Yedekleme ve keep-alive › Run workflow*. Yedek artifact'ının oluştuğunu ve şifreli (`.age`) olduğunu kontrol et.
 
@@ -203,6 +214,20 @@ Sonra admin panelinden: yemekler ve fotoğraflar, paketler, firmalar (teslim ve 
 - [ ] Yedek workflow'u yeşil; keep-alive yeşil.
 - [ ] Supabase *Advisors* ekranında güvenlik uyarısı yok.
 
+## 8. Güncelleme [Script]
+
+*Actions › Tenant deploy › Run workflow* (yalnızca `main`; başka dalda yalnızca dry run):
+
+| Girdi | Değer |
+|---|---|
+| `tenant` | `tenants/` altındaki tenant |
+| `targets` | `db`, `functions`, `landing`, `admin`, `menu` (virgülle; varsayılan hepsi) |
+| `dry_run` | Planla ve build et, hiçbir yere yazma |
+
+Sıra: plan ve `tenant.json` şeması → `db` (yalnızca bekleyen migration'lar, bucket kontrolü, Auth) → `functions` (secret'lar, deploy) → build (`TENANT=<slug>`, `check:bundle`) → Cloudflare Pages deploy (wrangler) → özet. Bir adım başarısızsa sonrakiler çalışmaz: başarısız migration'da site deploy'u yapılmaz. Seçilmeyen hedefe dokunulmaz.
+
+Landing "Yayınla": admin'deki düğme `repository_dispatch` (`publish-landing`) gönderir; workflow yalnızca landing'i build edip deploy eder.
+
 ## Sorun giderme
 
 | Belirti | Neden | Çözüm |
@@ -217,5 +242,8 @@ Sonra admin panelinden: yemekler ve fotoğraflar, paketler, firmalar (teslim ve 
 | `provision:supabase` "Uzakta repoda olmayan migration var" (çıkış 3) | Uzak veritabanına repoda olmayan bir migration uygulanmış (ör. dashboard ya da MCP ile) | Sürümü repodaki dosyayla eşle (`supabase migration repair`); uzak şemayı elle değiştirme |
 | `provision:supabase` "yetkisi yok" (çıkış 2) | Token'ın organizasyondaki rolü yetmiyor (Auth ayarları ve API anahtarları Owner/Administrator isteyebilir) | Müşteriden rol yükseltmesi ya da adımı Dashboard'dan elle yap |
 | `db push` "remote migration versions not found locally" | Uzakta repoda olmayan migration var | `npx supabase migration list` ile karşılaştır; repoya uydur, uzak şemayı elle değiştirme |
+| `Tenant deploy` plan adımında "cloudflare.accountId geçerli değil" | `tenant.json`'da hesap ID'si yok | 2. adım; site hedefleri olmadan (`db,functions`) çalışır |
+| `Tenant deploy` "Deploy yalnızca main dalından" | Workflow başka dalda çalıştırıldı | `main`'den çalıştır ya da dry run kullan |
+| `Tenant deploy` işi environment'ta bekliyor | Environment'ta *Required reviewers* açık | Onayla ya da kuralı kaldır (Yayınla da bekler) |
 | Supabase projesi "Paused" | 7 gün düşük aktivite | Dashboard'dan *Restore*; keep-alive workflow'unun çalıştığını kontrol et |
 | Menüde "giriş başarısız" sürekli | Soyad ya da son 4 hane uyuşmuyor, ya da kilit | Admin'de çalışan kaydını ve giriş deneme ayarlarını kontrol et |
