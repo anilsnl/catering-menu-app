@@ -20,7 +20,7 @@ grant select on k to public;
 create temp table r (name text primary key, v jsonb);
 grant all on r to public;
 
-update public.tenant_settings set login_max_attempts = 5, login_lock_minutes = 15;
+update public.tenant_settings set login_max_attempts = 5, login_lock_minutes = 15 where id;
 insert into public.service_days (day, is_open) values ((select mon from k), true), ((select yesterday from k), true)
   on conflict (day) do update set is_open = true;
 
@@ -126,7 +126,7 @@ select ok(
   '6. denemede kilit ve kalan süre (doğru bilgiyle bile)');
 
 reset role;
-update public.login_attempts set created_at = created_at - interval '16 minutes';
+update public.login_attempts set created_at = created_at - interval '16 minutes' where firm_id = '00000000-0000-0000-0000-00000000f001';
 set local role anon;
 insert into r values ('after_lock', public.employee_login('aksoy-lojistik', 'qr-aksoy', 'Şahin', '0873'));
 select is((select v ->> 'ok' from r where name = 'after_lock'), 'true', 'kilit süresi dolunca giriş yapılır');
