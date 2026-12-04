@@ -1,0 +1,14 @@
+{
+  "common": {
+    "scaffoldNote": "İskelet hazır. Ekranlar M1–M4 milestone'larında gelecek."
+  },
+  "admin": {
+    "title": "Yönetim paneli"
+  },
+  "menu": {
+    "title": "Bugün ne yemek istersin?"
+  },
+  "landing": {
+    "title": "Kurumsal yemek hizmeti"
+  }
+}
