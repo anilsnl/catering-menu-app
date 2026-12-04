@@ -101,6 +101,51 @@
   --plate:
     radial-gradient(circle at 42% 40%, rgb(255 255 255 / 0.35) 0 3%, transparent 4%),
     radial-gradient(circle, #9a8f80 0 27%, #7d7366 28% 31%, #eee9e0 32% 44%, #bdb5a8 45% 46%, transparent 47%);
+  /* Dekoratif tabak çeşitleri (menü giriş zemini): çorba, sebze, et, tatlı */
+  --plate-soup:
+    radial-gradient(circle at 42% 40%, rgb(255 255 255 / 0.35) 0 3%, transparent 4%),
+    radial-gradient(
+      circle,
+      #e39b2e 0 27%,
+      #c77a16 28% 31%,
+      #eee9e0 32% 44%,
+      #bdb5a8 45% 46%,
+      transparent 47%
+    ),
+    linear-gradient(140deg, #3a2412, #0d0d0d);
+  --plate-green:
+    radial-gradient(circle at 42% 40%, rgb(255 255 255 / 0.35) 0 3%, transparent 4%),
+    radial-gradient(
+      circle,
+      #8fa845 0 27%,
+      #66802c 28% 31%,
+      #eee9e0 32% 44%,
+      #bdb5a8 45% 46%,
+      transparent 47%
+    ),
+    linear-gradient(140deg, #1f2a14, #0d0d0d);
+  --plate-red:
+    radial-gradient(circle at 42% 40%, rgb(255 255 255 / 0.35) 0 3%, transparent 4%),
+    radial-gradient(
+      circle,
+      #c9452e 0 27%,
+      #9e3020 28% 31%,
+      #eee9e0 32% 44%,
+      #bdb5a8 45% 46%,
+      transparent 47%
+    ),
+    linear-gradient(140deg, #3a1a16, #0d0d0d);
+  --plate-cream:
+    radial-gradient(circle at 42% 40%, rgb(255 255 255 / 0.35) 0 3%, transparent 4%),
+    radial-gradient(
+      circle,
+      #e9d3a6 0 27%,
+      #b9824a 28% 31%,
+      #eee9e0 32% 44%,
+      #bdb5a8 45% 46%,
+      transparent 47%
+    ),
+    linear-gradient(140deg, #2e2418, #0d0d0d);
 
   /* Köşe yarıçapları */
   --radius-xs: 8px;

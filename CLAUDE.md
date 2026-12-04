@@ -38,6 +38,7 @@ Node 22, pnpm 9 (`corepack enable`).
 | `TENANT=aroma-yemek pnpm build` | Üç uygulamanın build'i (Turbo); `TENANT` zorunlu |
 | `pnpm tenant:validate` | Tüm `tenants/*/tenant.json` doğrulaması (`--strict`: eksik marka dosyası da hata) |
 | `pnpm check:bundle` | `apps/*/dist` içinde secret izi taraması |
+| `pnpm check:budget` | İlk yük JS boyutu (gzip) uygulamanın bütçesinde mi (`package.json › cma.jsBudgetKb`) |
 | `pnpm lint` / `pnpm format` | ESLint / Prettier |
 | `pnpm typecheck` | Tüm paketlerde `tsc`, landing'de `astro check` |
 | `pnpm test` | Vitest (paket testleri, tenant şeması, çeviri anahtarları) |

@@ -38,3 +38,4 @@
 - #3 çok dil (PR): i18next + react-i18next, dil tespiti (kayıtlı → tarayıcı → tenant varsayılanı), yalnızca tenant dilleri, `localized()`, `Intl` biçimleyicileri (tenant saat dilimi), admin ve menüde dil seçici, landing'de `[...locale]` yönlendirmesi ve hreflang. i18n.md koda göre güncellendi.
 - #4 tasarım sistemi (PR): `@cma/ui` 20 bileşen, üç katmanlı tema (`--accent-text`, `--accent-graphic` tenant vurgusundan hesaplanır), önizleme sayfası, Playwright + axe erişilebilirlik testleri CI'da; `docs/design.md` güncellendi.
 - #11 admin kabuğu (PR): giriş, davet/şifre belirleme, rol bazlı menü, 403/404, mobil menü; build'de CSP ve güvenlik başlıkları (`_headers`, `_redirects`); tarayıcı testleri Supabase taklidiyle ve CSP uygulanarak; mimari dokümanı güncellendi.
+- #20 menü giriş ekranı (PR): QR → firma rozeti → soyad + 4 hane; ince RPC istemcisi (supabase-js yok), oturum deposu, kilit geri sayımı, JS boyut bütçesi (CI). Veri tarafı `firm_login_info` ayrı PR.

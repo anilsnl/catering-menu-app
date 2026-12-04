@@ -8,7 +8,8 @@
     "close": "Kapat",
     "loading": "Yükleniyor…",
     "backHome": "Ana sayfaya dön",
-    "comingSoon": "Bu ekran yakında burada olacak."
+    "comingSoon": "Bu ekran yakında burada olacak.",
+    "retry": "Tekrar dene"
   },
   "format": {
     "dayLabel": "{{day}} {{month}} {{weekday}}"
@@ -67,7 +68,36 @@
   },
   "menu": {
     "title": "Bugün ne yemek istersin?",
-    "privacyNotice": "KVKK Aydınlatma Metni"
+    "privacyNotice": "KVKK Aydınlatma Metni",
+    "scan": {
+      "title": "QR kodunu okut",
+      "body": "Menüye ulaşmak için firmandaki QR kodunu telefonunun kamerasıyla okut."
+    },
+    "firm": {
+      "verified": "Doğrulanmış firma",
+      "invalidTitle": "Bu QR kodu geçersiz",
+      "invalidBody": "QR kodu yenilenmiş ya da hatalı okunmuş olabilir. Firmandaki yetkiliden güncel QR kodunu iste.",
+      "inactiveTitle": "{{firm}} için menü şu an kapalı",
+      "inactiveBody": "Firmanın yemek hizmeti durdurulmuş. Ayrıntı için firmandaki yetkiliye başvur.",
+      "loadError": "Bilgiler alınamadı. İnternet bağlantını kontrol et."
+    },
+    "login": {
+      "lastName": "Soyad",
+      "lastNamePlaceholder": "ör. Yılmaz",
+      "last4": "Telefonunun son 4 hanesi",
+      "remember": "Bu cihazda beni hatırla",
+      "rememberHint": "Ortak kullanılan bir cihazdaysan kapalı bırak.",
+      "submit": "Devam et",
+      "help": "Giriş yapamıyorsan firmandaki yetkiliden kaydını kontrol etmesini iste.",
+      "invalid": "Soyad ya da son 4 hane eşleşmedi. Bilgilerini kontrol et.",
+      "locked": "Çok fazla deneme yapıldı. {{time}} sonra tekrar dene.",
+      "network": "Bağlantı kurulamadı. İnternetini kontrol edip tekrar dene.",
+      "privacy": "KVKK Aydınlatma Metni"
+    },
+    "welcome": {
+      "title": "Hoş geldin, {{name}}",
+      "body": "Haftalık menü ekranı çok yakında burada olacak."
+    }
   },
   "landing": {
     "title": "Kurumsal yemek hizmeti"
