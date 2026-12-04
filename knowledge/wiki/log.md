@@ -9,3 +9,6 @@
 - Ingest: `raw/2026-12-03-alan-adi.md`. Aroma Yemek alan adı şimdilik aromayemek.com; tenant.json güncellendi.
 - Ingest: `raw/2026-12-03-alan-adi-kesin.md`. aromayemek.com kesinleşti; açık soru #1 kapandı.
 - Aroma Yemek marka varlıkları eklendi (`tenants/aroma-yemek/assets/`): koyu ve açık zemin logoları, sembol, uygulama ikonu, favicon. Kaynak: Gemini görseli → vektör; yazı Nunito.
+
+## 2026-12-04
+- Ingest: `raw/2026-12-04-gunluk-dokum-ve-etiket.md`. Günlük A4 mutfak dökümü ve kutu etiketi isteği; overview ve glossary güncellendi, açık sorular 8–10 eklendi. Issue #18'e kapsam notu, etiket için yeni issue #41.
