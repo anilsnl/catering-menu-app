@@ -22,6 +22,9 @@ insert into public.dishes (id, category_id, name_i18n) values
   ('00000000-0000-0000-0000-00000000d002', (select id from public.categories where key = 'main'), '{"tr":"Kuru fasulye"}'),
   ('00000000-0000-0000-0000-00000000d003', (select id from public.categories where key = 'main'), '{"tr":"Etli taze fasulye"}');
 -- İki hafta: geçmiş (2026-01-05) ve sonraki (2026-01-12)
+-- Kurulum: geçmiş haftaya yayındaki menü. #14'ün kapanış kilidi kurulumda atlanır (yalnızca postgres;
+-- kilidin kendisini weekly_menu.test.sql sınar). #14 yokken ayar etkisizdir.
+set local app.bypass_menu_lock = 'on';
 insert into public.weekly_menus (id, package_id, week_start, status) values
   ('00000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-00000000a001', '2026-01-05', 'published'),
   ('00000000-0000-0000-0000-0000000000e2', '00000000-0000-0000-0000-00000000a001', '2026-01-12', 'draft');
@@ -29,6 +32,7 @@ insert into public.menu_items (id, weekly_menu_id, day, category_id, dish_id) va
   ('00000000-0000-0000-0000-000000000101', '00000000-0000-0000-0000-0000000000e1', '2026-01-05', (select id from public.categories where key = 'main'), '00000000-0000-0000-0000-00000000d001'),
   ('00000000-0000-0000-0000-000000000102', '00000000-0000-0000-0000-0000000000e1', '2026-01-07', (select id from public.categories where key = 'main'), '00000000-0000-0000-0000-00000000d001'),
   ('00000000-0000-0000-0000-000000000103', '00000000-0000-0000-0000-0000000000e1', '2026-01-06', (select id from public.categories where key = 'main'), '00000000-0000-0000-0000-00000000d002');
+set local app.bypass_menu_lock = 'off';
 
 -- ---------------------------------------------------------------------------
 -- Catering admin
@@ -60,6 +64,10 @@ select throws_ok(
     values ('00000000-0000-0000-0000-0000000000e2', '2026-01-12', (select id from public.categories where key = 'main'), '00000000-0000-0000-0000-00000000d002')$$,
   'P0001', 'Pasif yemek menüye eklenemez',
   'pasif yemek menüye eklenemez');
+-- Geçmiş haftanın satırları: #14'ün kapanış kilidi API kullanıcısına zaten kapalı; burada yalnızca
+-- pasif yemek kuralı sınanır (postgres + kilit atlatması, trigger'lar yine çalışır).
+reset role;
+set local app.bypass_menu_lock = 'on';
 select throws_ok(
   $$update public.menu_items set dish_id = '00000000-0000-0000-0000-00000000d002'
     where id = '00000000-0000-0000-0000-000000000101'$$,
@@ -68,6 +76,9 @@ select throws_ok(
 select lives_ok(
   $$update public.menu_items set sort = 3 where id = '00000000-0000-0000-0000-000000000103'$$,
   'pasif yemeğin geçmiş satırı başka alanlarda güncellenebilir');
+set local app.bypass_menu_lock = 'off';
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
 select lives_ok(
   $$insert into public.menu_items (weekly_menu_id, day, category_id, dish_id)
     values ('00000000-0000-0000-0000-0000000000e2', '2026-01-12', (select id from public.categories where key = 'main'), '00000000-0000-0000-0000-00000000d003')$$,
