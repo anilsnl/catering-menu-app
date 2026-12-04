@@ -14,3 +14,5 @@
 | 10 | Firmaların kapanış saatleri farklıysa döküm ne zaman basılır: hepsi kapanınca mı, firma grubu kapandıkça mı? | Döküm ekranı, çıktı zamanı | **Karar (çıkarım):** kapanış teslim saatine bağlı ve firmalar arasında saatler açılabiliyor (ör. 11:00 ve 14:00), bu yüzden dalga dalga basılır; varsayılan filtre "kapananlar" |
 | 11 | Kapanış = teslim − sabit süre mi (ör. 60 dk), yoksa her firma için elle mi girilir? | Firma formu, şema (`firms.delivery_time`) | **Karar:** sabit süre yok; her firmanın teslim saati ve kapanış saati ayrı ayrı girilir. Kapanış boşsa tenant varsayılanı |
 | 12 | Paketleme listesi iki sütunlu sıkı düzene geçsin mi? | Mutfak dökümü | **Karar:** gerek yok, tek sütun kalır |
+| 13 | Seçim kayıtları ne kadar saklanacak? | Saklama, mutabakat geçmişi | Varsayılan 24 ay, `tenant_settings.selection_retention_months` (ADR 0004). Müşteri onayı bekleniyor |
+| 14 | KVKK aydınlatma metnini kim yazacak, hangi adreste yayınlanacak? | Menü giriş ekranı, landing | Açık. Bağlantı `tenant_settings.kvkk_url` ile gösterilecek |

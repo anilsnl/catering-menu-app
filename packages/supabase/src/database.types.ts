@@ -87,6 +87,7 @@ export type Database = {
       }
       employees: {
         Row: {
+          anonymized_at: string | null
           created_at: string
           firm_id: string
           first_name: string
@@ -99,6 +100,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          anonymized_at?: string | null
           created_at?: string
           firm_id: string
           first_name: string
@@ -110,6 +112,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          anonymized_at?: string | null
           created_at?: string
           firm_id?: string
           first_name?: string
@@ -642,6 +645,7 @@ export type Database = {
           kvkk_url: string | null
           login_lock_minutes: number
           login_max_attempts: number
+          selection_retention_months: number
           timezone: string
           updated_at: string
         }
@@ -653,6 +657,7 @@ export type Database = {
           kvkk_url?: string | null
           login_lock_minutes?: number
           login_max_attempts?: number
+          selection_retention_months?: number
           timezone?: string
           updated_at?: string
         }
@@ -663,6 +668,7 @@ export type Database = {
           kvkk_url?: string | null
           login_lock_minutes?: number
           login_max_attempts?: number
+          selection_retention_months?: number
           timezone?: string
           updated_at?: string
         }
@@ -730,6 +736,7 @@ export type Database = {
       }
     }
     Functions: {
+      anonymize_employee: { Args: { p_employee_id: string }; Returns: undefined }
       daily_portions: {
         Args: { p_day: string }
         Returns: {
@@ -793,6 +800,7 @@ export type Database = {
         }[]
       }
       normalize_name: { Args: { p: string }; Returns: string }
+      public_settings: { Args: Record<PropertyKey, never>; Returns: Json }
       print_firms: {
         Args: { p_day: string }
         Returns: {

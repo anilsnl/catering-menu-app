@@ -121,3 +121,11 @@ Sonuç: yaklaşık 2,4 GB önbellekli + 0,3 GB önbelleksiz trafik; ikisi de kot
 | Ücretsiz planda otomatik yedek yok | Günlük `supabase db dump` → age ile şifreli GitHub artifact, 30 gün (repo public); bkz. `docs/runbooks/yedek-geri-yukleme.md` |
 | Görsel trafiği 5 + 5 GB/ay | WebP, üç boyut, içerik hash'li immutable cache, Smart CDN; tahmin ~2,7 GB (bkz. Görseller); gerekirse R2 |
 | Cloudflare Workers ücretsiz: 10 ms CPU / 3 MB | SSR yok; siteler statik/SPA (bkz. ADR 0001) |
+
+## Kişisel veri ve saklama (#10)
+
+Envanter `docs/kvkk/veri-envanteri.md`, kararlar ADR 0002 ve ADR 0004.
+
+- `app.purge_old_data()` her gece pg_cron ile çalışır: 90 günden eski giriş denemeleri, süresi dolmuş oturumlar ve `selection_retention_months` (varsayılan 24) aydan eski seçimler silinir.
+- `anonymize_employee(id)`: yalnızca catering admin. Ad, soyad ve son 4 hane silinir, seçimler kalır; günlük sayılar değişmez.
+- `public_settings()`: oturumsuz çağrılır, menü giriş ekranına aydınlatma metni bağlantısını (`kvkk_url`) verir. Metin anahtarı `menu.privacyNotice`.
