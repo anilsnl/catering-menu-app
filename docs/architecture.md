@@ -104,6 +104,15 @@ Catering firmasının birden fazla yöneticisi, her firmanın birden fazla yetki
 - **Menü kapanışı** `menu_edit_deadline(paket, gün)`: paketi kullanan aktif firmaların en erken kapanışı ile tenant varsayılanının küçüğü. Yayındaki haftada bu an geçmiş günün `menu_items` satırı eklenemez, değiştirilemez, silinemez; kilitli günü olan yayındaki hafta taslağa alınamaz, silinemez (`menu_locked`). Taslak serbest. Yayın zamanı (`published_at`) trigger'da yazılır. Bakım: `app.bypass_menu_lock` (yalnızca postgres/service_role).
 - **Önceki haftayı kopyala** `copy_week(paket, kaynak, hedef)`: yalnızca catering admin, tek işlem; hedef taslak ve boş olmalı (`menu_published`, `week_not_empty`, `source_empty`); pasif yemekleri ve hedefte kapalı günleri atlar.
 
+## Günlük seçimler ve çıktılar (#18, #41)
+
+- Admin `/gunluk-secimler` (Özet) ve aynı bölümde `/gunluk-secimler/ciktilar` (Çıktılar) sekmesi; ayrı menü satırı yok. Tam boy önizleme `/ciktilar/dokum` ve `/ciktilar/etiket`: yazdırılan sayfanın kendisi. Gün ve seçenekler adreste (`gun`, `kapsam` = `kapananlar` | `tumu` | `secili` + `firma`, `baslangic`, `ayirici`, `ozet`, `paket`, `alerjen`); varsayılan kapsam kapanan firmalar (dalga dalga basım).
+- **Özet** sayıları `daily_portions` ve `firm_participation`'dan olduğu gibi; teslim edilecek porsiyon = Σ seçen, seçmeyen = Σ aktif − Σ seçen. Firma kendi kapanışında "kesinleşti"; tüm firmalar kapanınca liste "kesinleşti". Kesinleşmemiş gün açıkken 30 sn'de bir sessiz yenileme. Excel: "Mutfak listesi" + "Firma × yemek" (`print_portions`).
+- **Çıktılar** `print_firms` (sunucu saatiyle `is_closed`), `print_portions`, `print_selections`; kapsamda açık firma varsa ekranda ve çıktıda "kesinleşmedi" uyarısı, kapsam dışında kalan açık firma dökümde not olarak yazılır.
+- **Yazdırma** tarayıcıdan, ek kütüphane yok ("PDF" = yazdırma penceresinde "PDF olarak kaydet"). Adlı sayfalar: `@page cma-labels` (A4, kenar 0) ve `@page cma-kitchen` (A4, 12 mm; sayfa no kenar kutusunda). Önizleme yazdırılırken kabuk gizlenir: belgenin ataları `data-print-ancestor` ile işaretlenir, yazdırma CSS'i yalnızca bu yolu bırakır ve sayfa zeminini beyaz yapar.
+- **Mutfak dökümü:** sayfa 1 üretim özeti (yemek × firma, ara toplamlar, alerjenler yemek adının altında, "hazır" kutuları); sayfa 2+ paketleme listesi. Tablolar akışlı; firma satırı ve sütun başlıkları `thead`'de, sayfa bölününce tekrar basılır. Siyah-beyaz yazıcıya göre: renge anlam yok.
+- **Kutu etiketleri:** `features/selections/labels.ts › LABEL_TEMPLATE` (2×10, 105×29,7 mm, 3,5 mm güvenli alan); sayfalar açıkça çizilir, sayfa sayısı kesin. Başlangıç konumundan önceki hücreler boş; firma ayırıcı yeni satırın solundan başlar. Ad "SOYAD Ad", sığmazsa adlar baş harfe, sonra küçük punto, son çare "…". Yemek adları ve etiket tarihi tenant'ın varsayılan dilinde; alerjen yok. Sonraki basımın başlangıcı bu tarayıcıda saklanır (`localStorage`); basım geçmişi tutulmuyor (açık soru 26). Şablonun ayarlardan değiştirilmesi #19.
+
 ## Güvenlik başlıkları
 
 Vite SPA'larının build'i Cloudflare Pages için `_headers` ve `_redirects` yazar (`@cma/config/headers`, `tenantPlugin`):
