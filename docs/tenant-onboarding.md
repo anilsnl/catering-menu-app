@@ -26,12 +26,13 @@ tenants/<slug>/assets/         # logo.svg, logo-dark.svg, favicon.png, og.jpg
 |---|---|
 | `SUPABASE_ACCESS_TOKEN` | Supabase CLI için kişisel erişim token'ı |
 | `SUPABASE_PROJECT_REF` | Proje referansı |
-| `SUPABASE_DB_PASSWORD` | `db push` ve yedekleme için |
+| `SUPABASE_DB_PASSWORD` | `db push` için |
+| `SUPABASE_DB_URL` | Session pooler bağlantı dizesi (şifre dahil); günlük yedek için |
 | `SUPABASE_SERVICE_ROLE_KEY` | Edge Function secret'ı; landing build'i bunu kullanmaz |
 | `CLOUDFLARE_API_TOKEN` | Yukarıdaki yetkilerle |
 | `CLOUDFLARE_ACCOUNT_ID` | |
 
-Gizli olmayan değerler (Supabase URL, anon key, zone adı) `tenant.json` içinde durabilir.
+Gizli olmayan değerler (Supabase URL, anon key, zone adı) `tenant.json` içinde durabilir. Environment **variable** olarak: `BACKUP_AGE_RECIPIENT` (yedek şifreleme açık anahtarı; bkz. `docs/runbooks/yedek-geri-yukleme.md`).
 
 ## 4. Provizyon [Script]
 

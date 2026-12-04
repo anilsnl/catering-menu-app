@@ -114,7 +114,7 @@ Sonuç: yaklaşık 2,4 GB önbellekli + 0,3 GB önbelleksiz trafik; ikisi de kot
 
 | Risk | Önlem |
 |---|---|
-| Supabase ücretsiz projesi 7 gün düşük aktivitede duraklar | Günlük keep-alive cron'u (GitHub Actions) |
-| Ücretsiz planda otomatik yedek yok | Günlük `pg_dump` → R2 veya özel artifact |
+| Supabase ücretsiz projesi 7 gün düşük aktivitede duraklar | Günlük keep-alive (`backup.yml`, secret'sız) |
+| Ücretsiz planda otomatik yedek yok | Günlük `supabase db dump` → age ile şifreli GitHub artifact, 30 gün (repo public); bkz. `docs/runbooks/yedek-geri-yukleme.md` |
 | Görsel trafiği 5 + 5 GB/ay | WebP, üç boyut, içerik hash'li immutable cache, Smart CDN; tahmin ~2,7 GB (bkz. Görseller); gerekirse R2 |
 | Cloudflare Workers ücretsiz: 10 ms CPU / 3 MB | SSR yok; siteler statik/SPA (bkz. ADR 0001) |
