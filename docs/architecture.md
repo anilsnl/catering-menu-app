@@ -9,22 +9,29 @@ Bu bir SaaS değil. Her müşteri kendi kurulumunu alır:
 - **Kod** bu repoda ortak. Müşteriye özel ayarlar `tenants/<slug>/tenant.json` içinde. Gizli bilgiler GitHub'da tenant başına ayrı **Environment** (`tenant-<slug>`) secret'larında tutulur.
 
 ```
-GitHub Actions (workflow_dispatch: tenant=aroma-yemek)
-   │  Environment: tenant-aroma-yemek  (SUPABASE_*, CLOUDFLARE_*)
-   ├─► supabase db push + functions deploy        → müşterinin Supabase projesi
-   └─► landing / admin / menu build + deploy       → müşterinin Cloudflare Pages projeleri
-                                                      domain.com · admin.domain.com · menu.domain.com
+GitHub Actions › Tenant deploy (workflow_dispatch: tenant, targets, dry_run | repository_dispatch: publish-landing)
+   plan (girdi + tenant.json doğrulama, secret yok)
+   │  Environment: tenant-<slug>  (SUPABASE_*, CLOUDFLARE_API_TOKEN, PUBLISH_GITHUB_TOKEN)
+   ├─► db: bekleyen migration'lar, bucket kontrolü, Auth      → müşterinin Supabase projesi
+   ├─► functions: secret'lar + deploy                          → müşterinin Supabase projesi
+   ├─► build (TENANT=<slug>, secret yok) → wrangler pages deploy → müşterinin Cloudflare Pages projeleri
+   │                                                             domain.com · admin.domain.com · menu.domain.com
+   └─► özet: sürüm (git sha), iş sonuçları, adresler
 ```
+
+`.github/workflows/deploy-tenant.yml` (#32): bir iş başarısızsa sonrakiler çalışmaz (başarısız migration'da site deploy'u yok); secret'lar yalnızca environment'lı işlerde ve yalnızca kullanan adımın `env`'inde; aksiyonlar commit SHA'sına, Supabase CLI ve wrangler sürüme sabit; `permissions` iş başına en dar; girdiler betiğe değil `env`'e yazılır ve `infra/scripts/deploy-plan.ts` ile doğrulanır; deploy yalnızca `main`'den. Kurulum script'leri: `infra/scripts/provision-*.ts` (aşağıda).
 
 ## Alan adları
 
 | Host | Pages projesi | Not |
 |---|---|---|
-| `domain.com` (+ `www`) | `<slug>-landing` | Statik; içerik admin'den "Yayınla" ile deploy hook üzerinden yeniden build edilir |
+| `domain.com` (+ `www` → 301 kök) | `<slug>-landing` | Statik; içerik admin'den "Yayınla" ile yeniden build edilir (GitHub `repository_dispatch` → `deploy-tenant`, yalnızca landing) |
 | `admin.domain.com` | `<slug>-admin` | SPA (`/* /index.html 200`) |
 | `menu.domain.com` | `<slug>-menu` | SPA; `/:firmSlug` QR'ın gösterdiği adres |
 
 Alt alan adı önekleri `tenant.json` içinden değiştirilebilir; varsayılanlar `admin` ve `menu`.
+
+Supabase tarafı `infra/scripts/provision-supabase.ts` (#31): bekleyen migration'lar (uzak geçmişle karşılaştırma, `db push --remote`), bucket doğrulaması, Auth ayarları (site URL, yönlendirmeler, kayıt kapalı, şifre ≥ 10, tenant adı ve diliyle şablonlar), function secret'ları (özetle karşılaştırma), Edge Function deploy'u, ilk catering yöneticisi. Cloudflare tarafı `infra/scripts/provision-cloudflare.ts` (#30): Pages projeleri (direct upload), custom domain'ler, proxied CNAME'ler, `www` için proxied A + Single Redirect kuralı, zone ayarları (Always Use HTTPS, min TLS 1.2, HSTS). Idempotent; çakışan DNS kaydında hiçbir şey yapmadan durur; token'da eksik yetkiyi adıyla söyler. Direct Upload projelerinde deploy hook olmadığı için "Yayınla" GitHub üzerinden gider (open-questions 15).
 
 ## Roller
 
@@ -42,7 +49,7 @@ Yetkiler ön yüzde menü gizleyerek değil, **RLS politikaları ve Postgres fon
 - İşlem başına tek politika. Yazma yalnızca catering admin'e açık; tek istisna `employees`: firma yetkilisi kendi firmasında ekler ve günceller (çıkarma = pasife alma), başka firmaya taşıyamaz, silemez.
 - Firma yetkilisi kendi firmasını, kendi profilini ve kendi firmasının seçimlerini okur (mutabakat raporları security invoker olduğu için bu okuma gerekir). Kategoriler, servis günleri ve tenant ayarları her oturum açmış kullanıcıya okunur.
 - `anon` hiçbir tabloyu okuyamaz. Landing yalnızca `landing_content()` RPC'sini kullanır (yayınlanacak alanlar; müşteri logoları yalnızca `show_client_logos` açıksa).
-- Kullanıcılar yalnızca davetle oluşur (kayıt kapalı). Davet: Edge Function `invite-user` (yalnızca catering admin); ilk admin: `infra/scripts/invite-admin.mjs`. E-posta şablonları `supabase/templates/`, tenant adı ve dili `user_metadata`'dan.
+- Kullanıcılar yalnızca davetle oluşur (kayıt kapalı). Davet: Edge Function `invite-user` (yalnızca catering admin); ilk admin: `infra/scripts/provision-supabase.ts --steps=admin` (#31; elle alternatif `invite-admin.mjs`). E-posta şablonları `supabase/templates/`, tenant adı ve dili `user_metadata`'dan.
 - Testler: `supabase/tests/database/rls.test.sql` (anon, profilsiz kullanıcı, firma yetkilisi, catering admin).
 
 ### Yönetici yönetimi (#70)
@@ -100,10 +107,11 @@ Catering firmasının birden fazla yöneticisi, her firmanın birden fazla yetki
 
 ## Haftalık menü (#14)
 
-- `/haftalik-menu?hafta=<pazartesi>&paket=<id>`; varsayılan gelecek hafta ve ilk aktif paket. Kolonlar haftanın servis günleri: varsayılan iş günleri her zaman (kapatılmışsa soluk "Kapalı"), diğer günler yalnızca açıldıysa. Gün başlığındaki menüden `service_days` yazılır.
+- `/haftalik-menu?hafta=<pazartesi>&paket=<id>`; varsayılan bu hafta (#79) ve ilk aktif paket. Kolonlar haftanın servis günleri: varsayılan iş günleri her zaman (kapatılmışsa soluk "Kapalı"), diğer günler yalnızca açıldıysa. Gün başlığındaki menüden `service_days` yazılır.
 - Kategoriler ve boş yuvalar paket kuralından (`package_rules.option_count`); eksik/fazla uyarıları gün ve kategori adıyla, uyarı varken yayın onay ister. Sürükle-bırak yok; her satırda klavyeyle kullanılabilen işlem menüsü (yukarı/aşağı, başka güne taşı, çıkar).
 - **Menü kapanışı** `menu_edit_deadline(paket, gün)`: paketi kullanan aktif firmaların en erken kapanışı ile tenant varsayılanının küçüğü. Yayındaki haftada bu an geçmiş günün `menu_items` satırı eklenemez, değiştirilemez, silinemez; kilitli günü olan yayındaki hafta taslağa alınamaz, silinemez (`menu_locked`). Taslak serbest. Yayın zamanı (`published_at`) trigger'da yazılır. Bakım: `app.bypass_menu_lock` (yalnızca postgres/service_role).
 - **Önceki haftayı kopyala** `copy_week(paket, kaynak, hedef)`: yalnızca catering admin, tek işlem; hedef taslak ve boş olmalı (`menu_published`, `week_not_empty`, `source_empty`); pasif yemekleri ve hedefte kapalı günleri atlar.
+- **Yemeği pasife alma (#80):** `dish_future_usage(yemek)` yemeğin bugün ve sonrasındaki menü günlerini, kilit durumunu ve o gün bu yemeği seçmiş çalışan sayısını (paketin firmalarına göre) verir. `deactivate_dish(yemek, menülerden_çıkar)` tek işlemde yemeği pasife alır. Yönetici "çıkar" seçerse kilitlenmemiş günlerin menü satırlarını ve o günlerin seçimlerini de siler; çalışan o gün için yeniden seçer. Kilitli günlere ve geçmişe dokunulmaz. Yalnızca catering yöneticisi çağırabilir. Karar: open-questions 24.
 
 ## Güvenlik başlıkları
 
@@ -151,7 +159,7 @@ Kaynak: `supabase/migrations/` (ilk şema: `20261204142112_init_schema.sql`). Ti
 - **Raporlar** (security invoker, RLS'e tabi): `daily_portions(day)`, `firm_participation(day)`, `monthly_reconciliation(firm, month)` (#26: servis günü başına seçen = teslim edilen porsiyon, aktif, seçmeyen, kapandı mı; catering admin her firma, yetkili yalnızca kendi firması); görünümler: `employee_login_conflicts`, `employee_last_selection` (çalışan başına son seçim işleminin zamanı; çalışan listesi, #16), `dish_last_used` (yemeğin menüde olduğu en son gün; yemek kütüphanesi kartları).
 - **Çalışan içe aktarma** (#17): Excel tarayıcıda okunur. Telefonun son 4 hanesi istemcide ayrılır (`phoneLast4`); tam numara sunucuya hiç gitmez ve `phone` alanı içeren satır reddedilir. `import_employees(firma, satırlar, dry_run)` önce rapor döner (insert / reactivate / exists / duplicate / invalid / quota_exceeded, gerekirse login_conflict uyarısı). Onaydan sonra aynı satırlar tek çağrıda, tek transaction'da yazılır. Catering admin her firmaya, firma yetkilisi yalnızca kendi firmasına aktarır.
 - **Ayarlar** (#19): `service_calendar(ay)` ayın her günü için açık/kapalı durumunu, kaynağını (varsayılan iş günü ya da gün bazında istisna) ve notu döner; `is_service_day` ile aynı kuralı kullanır. `tenant_settings`, `service_days` ve firmaların ayar kolonlarındaki her değişiklik `settings_audit`'e yazılır: kim, ne zaman, hangi kolon eski/yeni. Kayıt yalnızca catering admin'e okunur, elle yazılamaz. QR token değeri kayda girmez.
-- **Landing yayını** (#28): Landing tablolarındaki her değişiklik, silme dahil, trigger ile `landing_settings.content_changed_at`'i günceller. Öne çıkan yemeğin adı ya da görseli değişince de güncellenir. `landing_status()` son yayın zamanını ve yayınlanmamış değişiklik olup olmadığını döner. Yayınla düğmesi Edge Function `publish-landing`'i çağırır: catering admin kontrolü, en az 60 sn ara, Cloudflare Pages deploy hook'u (yalnızca function secret'ı), ardından `mark_landing_published()` (yalnızca service role).
+- **Landing yayını** (#28): Landing tablolarındaki her değişiklik, silme dahil, trigger ile `landing_settings.content_changed_at`'i günceller. Öne çıkan yemeğin adı ya da görseli değişince de güncellenir. `landing_status()` son yayın zamanını ve yayınlanmamış değişiklik olup olmadığını döner. Yayınla düğmesi Edge Function `publish-landing`'i çağırır: catering admin kontrolü, en az 60 sn ara, build tetikleme (`trigger.ts`: GitHub `repository_dispatch` `publish-landing`; `PUBLISH_GITHUB_EVENT=workflow_dispatch` ile daha dar izinli yol; Git'e bağlı projede deploy hook; token ve URL yalnızca function secret'ı), ardından `mark_landing_published()` (yalnızca service role).
 - **Çıktılar** (#18, #41; yalnızca catering admin): `print_firms(day)` teslim sırası, kapanış durumu ve kutu sayısı; `print_portions(day, firmalar)` mutfak dökümü için yemek × firma; `print_selections(day, firmalar)` paketleme listesi ve kutu etiketi için kişi başına bir satır. Sıra: teslim saati → soyad (Türk alfabesi, `tr-x-icu`). `firmalar` dalga dalga basım içindir; null ise tümü.
 - Hata ipuçları (`hint`): `quota_exceeded`, `quota_below_active`, `day_outside_week`, `category_mismatch`, `dish_inactive`, `inactive`, `closed_day`, `cutoff_passed`, `not_on_menu`, `menu_locked`, `menu_published`, `week_not_empty`, `source_empty`. Arayüz bunları çeviri anahtarına eşler.
 

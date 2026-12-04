@@ -7,7 +7,7 @@ import { SUPABASE, expect, signInAs, test } from "./fixtures.ts";
 
 const TZ = "Europe/Istanbul";
 const THIS_MON = mondayOf(todayIn(TZ));
-const NEXT = addDays(THIS_MON, 7); // ekranın varsayılan haftası
+const NEXT = addDays(THIS_MON, 7); // testlerin düzenlediği hafta (ekranın varsayılanı bu hafta, #79)
 const PREV = THIS_MON; // NEXT'in önceki haftası
 const [MON, TUE, WED, THU, FRI, SAT, SUN] = weekDays(NEXT) as [string, ...string[]];
 
@@ -319,9 +319,17 @@ const day = (page: Page, name: string) => page.getByRole("region", { name: new R
 const actions = (page: Page, dayName: string, dish: string) =>
   day(page, dayName).getByRole("button", { name: `${dish}: işlemler` });
 
+test("adres verilmezse bu hafta açılır (#79)", async ({ page }) => {
+  await setup(page);
+  await page.goto("/haftalik-menu");
+  await expect(page.getByRole("heading", { level: 1, name: "Haftalık Menü" })).toBeVisible();
+  await expect(page.locator(`section[data-day="${THIS_MON}"]`)).toBeVisible();
+  await expect(page.locator(`section[data-day="${NEXT}"]`)).toHaveCount(0);
+});
+
 test("kopyala + düzenle + yayınla: bir hafta dakikalar içinde kurulur", async ({ page }) => {
   const db = await setup(page, previousWeek);
-  await page.goto("/haftalik-menu");
+  await page.goto(`/haftalik-menu?hafta=${NEXT}`);
 
   await expect(page.getByRole("heading", { level: 1, name: "Haftalık Menü" })).toBeVisible();
   await expect(page.getByText(/^\d+\. hafta · Taslak$/)).toBeVisible();

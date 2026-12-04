@@ -802,6 +802,21 @@ export type Database = {
           portions: number
         }[]
       }
+      deactivate_dish: {
+        Args: { p_dish_id: string; p_remove_from_menus: boolean }
+        Returns: Json
+      }
+      dish_future_usage: {
+        Args: { p_dish_id: string }
+        Returns: {
+          day: string
+          locked: boolean
+          package_id: string
+          package_name_i18n: Json
+          published: boolean
+          selections: number
+        }[]
+      }
       effective_cutoff: { Args: { p_firm_id: string }; Returns: string }
       employee_login: {
         Args: {

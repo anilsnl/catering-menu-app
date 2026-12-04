@@ -40,6 +40,9 @@ export type DbErrorHint = (typeof dbErrorHints)[number];
 export type GrantAdminResult =
   { status: "linked" | "restored"; user_id: string } | { status: "invite_required" };
 
+/** `deactivate_dish` dönüşü (#80). */
+export type DeactivateDishResult = { removed_items: number; removed_selections: number; kept_locked: number };
+
 /** Çalışan RPC'lerinin hata kodları (`{ ok: false, error }`). ADR 0003. */
 export const employeeErrors = [
   "invalid_credentials",
