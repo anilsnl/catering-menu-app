@@ -48,9 +48,11 @@ Yetkiler ön yüzde menü gizleyerek değil, **RLS politikaları ve Postgres fon
 ## Çalışan girişi
 
 1. QR → `menu.domain.com/<firmSlug>`
-2. Soyad + telefonun son 4 hanesi → Edge Function `employee-login`
-3. Fonksiyon eşleşmeyi doğrular, deneme sınırını uygular ve `firm_id` + `employee_id` claim'li kısa ömürlü bir JWT döner.
-4. Menü okuma ve seçim yazma RLS ile bu claim'lere bağlıdır. Kapanış saati kontrolü sunucuda yapılır, istemciye güvenilmez.
+2. Soyad + telefonun son 4 hanesi + QR token'ı → RPC `employee_login`
+3. Fonksiyon deneme sınırını uygular, eşleşmeyi doğrular, denemeyi kaydeder ve opak bir oturum token'ı döner (14 saat; "hatırla" ile 30 gün). Veritabanında token'ın yalnızca sha256 özeti durur.
+4. Menü okuma ve seçim token'la `employee_week` / `employee_select` RPC'lerinden geçer. Kapanış saati, servis günü ve menüde olma kontrolü veritabanında yapılır, istemciye güvenilmez.
+
+Ayrıntı ve gerekçe: ADR 0003 (özel JWT yerine veritabanı RPC'leri).
 
 Soyad + 4 hane tahmin edilebilir bir anahtar. Bu yüzden firma, soyad ve IP başına deneme sınırı ile geçici kilit zorunludur.
 

@@ -12,4 +12,4 @@ LLM tarafından tutulur. Kurallar: `CLAUDE.md › LLM Wiki`. Her sayfa için bir
 | [open-questions.md](open-questions.md) | Cevap bekleyen sorular ve çelişkiler |
 | [log.md](log.md) | Wiki üzerinde yapılan işlemlerin kaydı |
 
-Kaynaklar: `knowledge/raw/`. Kalıcı kararlar ayrıca `docs/adr/` altında (0001 ön yüz teknolojisi, 0002 çalışan verisi ve giriş).
+Kaynaklar: `knowledge/raw/`. Kalıcı kararlar ayrıca `docs/adr/` altında (0001 ön yüz teknolojisi, 0002 çalışan verisi ve giriş, 0003 çalışan oturumu).
