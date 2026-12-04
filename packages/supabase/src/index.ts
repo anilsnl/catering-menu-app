@@ -102,3 +102,9 @@ export function phoneLast4(value: unknown): string | null {
   const digits = String(value ?? "").replace(/\D/g, "");
   return digits.length >= 4 ? digits.slice(-4) : null;
 }
+
+/** `firm_login_info` dönüşü: menü giriş ekranı, oturum açmadan (#20). */
+export type FirmLoginInfo =
+  | { ok: true; firm: { name: string; slug: string; logo_path: string | null }; kvkk_url: string | null }
+  | { ok: false; error: "invalid" }
+  | { ok: false; error: "inactive"; firm: { name: string } };

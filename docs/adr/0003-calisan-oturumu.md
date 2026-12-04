@@ -24,6 +24,7 @@ Bunun bedeli:
 | `employee_week(token, week_start)` | Firmanın paketinin yayınlanmış haftası ve çalışanın seçimleri |
 | `employee_select(token, day, category_id, dish_id)` | Seçim yap, değiştir, kaldır (`dish_id` null) |
 | `employee_logout(token)` | Oturumu siler |
+| `firm_login_info(slug, qr_token)` | Giriş ekranı için firma adı, logosu ve aydınlatma metni bağlantısı; QR yanlışsa `invalid`, firma pasifse `inactive` (#20) |
 
 - **Token:** 32 bayt rastgele değer, hex. İstemci saklar; veritabanında yalnızca sha256 özeti tutulur (`app.employee_sessions`). Süre 14 saat; "bu cihazda hatırla" ile 30 gün.
 - **Oturum geçerliliği:** Her çağrıda süre, çalışanın ve firmanın aktifliği kontrol edilir. Pasife alma oturumu anında düşürür.
