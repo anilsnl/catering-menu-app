@@ -1,0 +1,25 @@
+---
+import "@cma/ui/tokens.css";
+import tenant, { accentStyle } from "virtual:tenant";
+
+interface Props {
+  lang: string;
+  title: string;
+}
+const { lang, title } = Astro.props;
+---
+
+<html lang={lang}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>{title} · {tenant.name}</title>
+    {tenant.brand.favicon && <link rel="icon" href={tenant.brand.favicon} />}
+    {tenant.brand.ogImage && <meta property="og:image" content={tenant.brand.ogImage} />}
+    <style is:inline set:html={accentStyle} />
+  </head>
+  <body>
+    <slot />
+  </body>
+</html>

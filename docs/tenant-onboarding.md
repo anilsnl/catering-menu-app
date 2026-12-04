@@ -65,12 +65,23 @@ cp tenants/aroma-yemek/tenant.json tenants/<slug>/tenant.json
 
 `tenant.json`'da `slug`, `name`, `domains.root`, `brand.accent`, `supabase.projectRef`, `supabase.url`, `supabase.anonKey` (publishable key: *Project Settings › API Keys*), `supabase.region`, `cloudflare.accountId`, `cloudflare.zoneName` değiştirilir. Marka dosyaları `assets/` altına: `logo.svg`, `logo-dark.svg`, `favicon.png`.
 
+`slug` alanı klasör adıyla aynı olmalı. Marka yolları (`brand.logo`, `brand.favicon`, …) `tenants/<slug>/` altına göre yazılır.
+
 ```bash
-pnpm test         # tenant şeması dahil
+pnpm tenant:validate                 # tüm tenant'lar; eksik marka dosyası uyarıdır
+pnpm tenant:validate --strict <slug> # canlıya çıkmadan önce: eksik marka dosyası da hata
+pnpm test                            # tenant şeması ve koda yazılmış tenant değeri kontrolü dahil
+TENANT=<slug> pnpm dev --filter @cma/admin
 TENANT=<slug> pnpm build
 ```
 
-Publishable key gizli değildir, `tenant.json`'da durur. Service role key ve veritabanı şifresi **asla** repoya girmez.
+Build şunları yapar:
+- `virtual:tenant` modülüne yalnızca public alanları koyar: ad, diller, saat dilimi, domain'ler, marka, `supabase.url` ve `supabase.anonKey`. `cloudflare.*` ve `supabase.projectRef` istemciye gitmez.
+- Marka dosyalarını `dist/tenant/…` altına kopyalar; favicon, sayfa başlığı ve `--accent` / `--on-accent` CSS değişkenleri tenant'tan gelir. Landing'in dilleri de tenant'tan gelir.
+- `TENANT` yoksa, tenant bilinmiyorsa ya da `tenant.json` şemaya uymuyorsa hatalı alanı söyleyerek durur (örn. `domains.root: zorunlu alan eksik`).
+- Çıktıda secret izi (`service_role`, `sb_secret_`, service role JWT) bulursa durur. Elle kontrol: `pnpm check:bundle`.
+
+Publishable key gizli değildir, `tenant.json`'da durur; şema `sb_secret_…` ya da `service_role` JWT'yi reddeder. Service role key ve veritabanı şifresi **asla** repoya girmez.
 
 ## 3. Supabase [Geliştirici]
 

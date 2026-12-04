@@ -9,6 +9,7 @@
     "typecheck": "tsc -b"
   },
   "dependencies": {
+    "@cma/config": "workspace:^",
     "@cma/i18n": "workspace:*",
     "@cma/ui": "workspace:*",
     "react": "^19.3.1",

@@ -34,8 +34,10 @@ Node 22, pnpm 9 (`corepack enable`).
 | Komut | Ne yapar |
 |---|---|
 | `pnpm i` | Bağımlılıklar |
-| `pnpm dev --filter @cma/admin` | Admin, http://localhost:5173 (`@cma/menu` → 5174, `@cma/landing` → 4321) |
-| `pnpm build` | Üç uygulamanın build'i (Turbo) |
+| `TENANT=aroma-yemek pnpm dev --filter @cma/admin` | Admin, http://localhost:5173 (`@cma/menu` → 5174, `@cma/landing` → 4321). `TENANT` zorunlu |
+| `TENANT=aroma-yemek pnpm build` | Üç uygulamanın build'i (Turbo); `TENANT` zorunlu |
+| `pnpm tenant:validate` | Tüm `tenants/*/tenant.json` doğrulaması (`--strict`: eksik marka dosyası da hata) |
+| `pnpm check:bundle` | `apps/*/dist` içinde secret izi taraması |
 | `pnpm lint` / `pnpm format` | ESLint / Prettier |
 | `pnpm typecheck` | Tüm paketlerde `tsc`, landing'de `astro check` |
 | `pnpm test` | Vitest (paket testleri, tenant şeması, çeviri anahtarları) |

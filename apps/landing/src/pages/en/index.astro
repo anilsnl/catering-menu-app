@@ -1,20 +1,15 @@
 ---
-import "@cma/ui/tokens.css";
 import { t } from "@cma/i18n";
+import Base from "../../layouts/Base.astro";
+import tenant from "virtual:tenant";
 ---
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="color-scheme" content="dark" />
-    <title>{t("landing.title", "en")}</title>
-  </head>
-  <body>
-    <main class="app-shell">
-      <section class="glass card">
-        <h1 class="large-title">{t("landing.title", "en")}</h1>
-        <p class="secondary">{t("common.scaffoldNote", "en")}</p>
-      </section>
-    </main>
-  </body>
-</html>
+
+<Base lang="en" title={t("landing.title", "en")}>
+  <main class="app-shell">
+    <section class="glass card">
+      <p class="secondary">{tenant.name}</p>
+      <h1 class="large-title">{t("landing.title", "en")}</h1>
+      <p class="secondary">{t("common.scaffoldNote", "en")}</p>
+    </section>
+  </main>
+</Base>
