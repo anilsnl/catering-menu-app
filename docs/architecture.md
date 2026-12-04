@@ -31,7 +31,7 @@ Alt alan adı önekleri `tenant.json` içinden değiştirilebilir; varsayılanla
 | Rol | Nerede | Yetki |
 |---|---|---|
 | `catering_admin` | admin | Her şey: menü, yemekler, paketler, firmalar, çalışanlar, raporlar, landing içeriği |
-| `firm_admin` | admin (kısıtlı görünüm, kendi e-posta + şifre kullanıcısı) | Yalnızca kendi firmasının çalışanları (kontenjan kadar) ve günlük mutabakat raporu |
+| `firm_admin` | admin (kısıtlı görünüm, kendi e-posta + şifre kullanıcısı) | Yalnızca yetkili olduğu firmaların (bir ya da birkaç) çalışanları (kontenjan kadar) ve mutabakat raporu |
 | `employee` | menu | Kendi firmasının paketindeki bu haftanın menüsünden, her gün kendi kapanış saatine kadar seçim yapar |
 
 Yetkiler ön yüzde menü gizleyerek değil, **RLS politikaları ve Postgres fonksiyonlarıyla** veritabanında uygulanır.
@@ -44,6 +44,23 @@ Yetkiler ön yüzde menü gizleyerek değil, **RLS politikaları ve Postgres fon
 - `anon` hiçbir tabloyu okuyamaz. Landing yalnızca `landing_content()` RPC'sini kullanır (yayınlanacak alanlar; müşteri logoları yalnızca `show_client_logos` açıksa).
 - Kullanıcılar yalnızca davetle oluşur (kayıt kapalı). Davet: Edge Function `invite-user` (yalnızca catering admin); ilk admin: `infra/scripts/invite-admin.mjs`. E-posta şablonları `supabase/templates/`, tenant adı ve dili `user_metadata`'dan.
 - Testler: `supabase/tests/database/rls.test.sql` (anon, profilsiz kullanıcı, firma yetkilisi, catering admin).
+
+### Yönetici yönetimi (#70)
+
+Catering firmasının birden fazla yöneticisi, her firmanın birden fazla yetkilisi olabilir; bir kişi birden fazla firmada yetkilidir. `firm_admins` çoktan çoğa; RLS ve RPC'ler zaten `app.firm_ids()` dizisiyle çalıştığı için çoklu firma ek kural istemez.
+
+- `profiles` ve `firm_admins`'e API'den doğrudan yazılmaz (yetki geri alındı). Yazma yolları:
+  - `grant_admin(email, rol, firma?, ad?)`: hesabı olan kişiyi ekler. Firma yetkilisini başka firmaya bağlar (`linked`), yetkisi kaldırılmış hesabı yeniden açar (`restored`). Hesap yoksa `invite_required` döner; istemci `invite-user`'ı çağırır. Var olan hesap için davet e-postası gitmez.
+  - `revoke_firm_admin(kişi, firma)`: tek firma bağını kaldırır; kişinin profili durur.
+  - `remove_admin(kişi)`: profil ve tüm firma bağları silinir. Auth hesabı kalır ama hiçbir veriyi göremez; aynı e-posta `grant_admin` ile yeniden açılır.
+  - `register_invited_admin(...)`: yalnızca `service_role`; `invite-user` yeni kullanıcının profilini ve bağını tek işlemde yazar, daveti yapanı kayda geçirir.
+  - `admin_users()`: liste (e-posta, firmalar, son giriş, `pending` = henüz hiç giriş yapmadı).
+  - Hepsi yalnızca catering yöneticisi (42501); firma yetkilisi başka yetkili ekleyemez (open-questions #18).
+- Korumalar trigger'da, her yoldan geçerli (auth.users silinmesi dahil): son catering yöneticisi silinemez ya da rolü düşürülemez (`last_catering_admin`, danışma kilidiyle eşzamanlı silmeye karşı); kişi kendini kaldıramaz (`self`); firma bağı yalnızca `firm_admin` profiline kurulur (`not_firm_admin`).
+- Rol tek değer: catering yöneticisi zaten bütün firmaları gördüğü için firma bağı almaz (`is_catering_admin`). Firma yetkilisini catering yöneticisi yapmak için önce `remove_admin`, sonra `grant_admin` (`role_conflict`).
+- Kayıt: her ekleme, çıkarma ve rol değişikliği `settings_audit`'e yazılır (`table_name` = `profiles` | `firm_admins`, `row_key` = kişi, `actor` = yapan). Service role yolunda yapan `app.actor` ile verilir.
+- Kaldırılan yetkili bir sonraki istekte yetkisizdir: RLS profili ve bağları her istekte okur, oturumu sonlandırmak gerekmez.
+- Testler: `supabase/tests/database/admin_management.test.sql`.
 
 ## Çalışan girişi
 

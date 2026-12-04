@@ -4,7 +4,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(29);
+select plan(30);
 
 -- ---------------------------------------------------------------------------
 -- Test verisi (postgres olarak)
@@ -108,10 +108,12 @@ select throws_ok(
 -- Görünmeyen ya da yetkisiz satırlarda update/delete hata vermez, 0 satır etkiler; sonuç admin olarak doğrulanır.
 update public.employees set last_name = 'Degisti' where id = '00000000-0000-0000-0000-00000000e002';
 delete from public.employees where id = '00000000-0000-0000-0000-00000000e001';
-update public.profiles set role = 'catering_admin' where user_id = '00000000-0000-0000-0000-0000000000b1';
 update public.firms set quota = 999 where id = '00000000-0000-0000-0000-00000000f001';
 update public.tenant_settings set login_max_attempts = 50;
 
+select throws_ok(
+  $$update public.profiles set role = 'catering_admin' where user_id = '00000000-0000-0000-0000-0000000000b1'$$,
+  '42501', null, 'yetkili: profiline doğrudan yazamaz (#70)');
 select ok(not app.is_catering_admin(), 'yetkili: kendini admin yapamaz');
 select throws_ok(
   $$insert into public.dishes (category_id, name_i18n) values ((select id from public.categories where key = 'main'), '{"tr":"X"}')$$,

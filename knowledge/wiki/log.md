@@ -32,3 +32,5 @@
 - #10 KVKK (PR): saklama süreleri ve anonimleştirme (ADR 0004), `docs/kvkk/veri-envanteri.md`; açık sorular #13 ve #14 eklendi.
 - #34 kurulum dokümanı (PR): elle kurulum yolu gerçek komutlarla, müşteri/geliştirici ayrımı, sorun giderme. Deploy hook kısıtı bulundu, açık soru #15.
 - Ingest: `raw/2026-12-04-secim-haftasi.md`. Açık soru #16 karara bağlandı: seçim penceresi içinde bulunulan hafta. `validate_selection` sunucuda uyguluyor (`not_open_yet`); glossary ve overview güncellendi.
+- Ingest: `raw/2026-12-04-yetkili-yonetimi.md`. Birden fazla catering yöneticisi ve firma yetkilisi, kişi başına birden fazla firma. `roles.md` güncellendi; issue #70 açıldı; açık sorular #17, #18.
+- #70 yönetici yönetimi veri tarafı (PR): `grant_admin`, `revoke_firm_admin`, `remove_admin`, `admin_users`, `register_invited_admin`; son yönetici ve kendini kaldırma korumaları trigger'da; `profiles`/`firm_admins` doğrudan yazmaya kapalı; değişiklikler `settings_audit`'te; `invite-user` kaydı RPC ile yazıyor. 47 pgTAP testi. roles.md ve mimari güncellendi.

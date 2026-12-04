@@ -736,6 +736,19 @@ export type Database = {
       }
     }
     Functions: {
+      admin_users: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          created_at: string
+          email: string
+          firm_ids: string[]
+          full_name: string | null
+          last_sign_in_at: string | null
+          pending: boolean
+          role: string
+          user_id: string
+        }[]
+      }
       anonymize_employee: { Args: { p_employee_id: string }; Returns: undefined }
       daily_portions: {
         Args: { p_day: string }
@@ -779,6 +792,10 @@ export type Database = {
           firm_id: string
           selected_employees: number
         }[]
+      }
+      grant_admin: {
+        Args: { p_email: string; p_firm_id?: string; p_full_name?: string; p_role: string }
+        Returns: Json
       }
       import_employees: {
         Args: { p_dry_run?: boolean; p_firm_id: string; p_rows: Json }
@@ -843,6 +860,18 @@ export type Database = {
           picks: Json
         }[]
       }
+      register_invited_admin: {
+        Args: {
+          p_actor: string
+          p_firm_id: string | null
+          p_full_name: string
+          p_role: string
+          p_user_id: string
+        }
+        Returns: undefined
+      }
+      remove_admin: { Args: { p_user_id: string }; Returns: undefined }
+      revoke_firm_admin: { Args: { p_firm_id: string; p_user_id: string }; Returns: undefined }
       selection_deadline: {
         Args: { p_day: string; p_firm_id: string }
         Returns: string
