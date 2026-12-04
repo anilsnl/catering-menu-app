@@ -63,6 +63,13 @@ Yetkiler ön yüzde menü gizleyerek değil, **RLS politikaları ve Postgres fon
 - Hata mesajı tek: yanlış soyad, yanlış hane, pasif çalışan ve çakışma ayırt edilmez (ADR 0003). Kilitte `retry_after`'dan geri sayım.
 - İlk yük JS bütçesi: menü 120 KB, admin 200 KB gzip (`pnpm check:budget`, CI).
 
+## Seçim ekranı (#21, #22)
+
+- `/<slug>/menu?gun=…&yemek=…`: haftanın açık servis günleri, kategoriler, yatay kartlar, yemek detayı (alt sayfa). `/<slug>/menu/onay?gun=…`: özet.
+- Seçim penceresi: içinde bulunulan hafta, her gün kendi kapanış saatine kadar (sunucu: `validate_selection`, `not_open_yet`).
+- Seçim iyimser uygulanır, sunucu reddederse geri alınır; istekler sırayla gider.
+- Alerjenler anahtar olarak saklanır (`gluten`, `milk`, … AB'nin 14 alerjeni); etiketler sözlükte (`menu.allergens.*`).
+
 ## Güvenlik başlıkları
 
 Vite SPA'larının build'i Cloudflare Pages için `_headers` ve `_redirects` yazar (`@cma/config/headers`, `tenantPlugin`):

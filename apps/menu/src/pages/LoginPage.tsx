@@ -2,6 +2,7 @@ import { useTranslation } from "@cma/i18n/react";
 import { Button, DigitInput, GlassCard, Switch, TextField } from "@cma/ui";
 import { useEffect, useState, type FormEvent } from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
+import { loadMenu } from "../menu/load.ts";
 import { employeeLogin, firmLoginInfo, sessions, type FirmLoginInfo } from "../api.ts";
 import { FirmBadge } from "../components/FirmBadge.tsx";
 import { MenuLayout } from "../components/MenuLayout.tsx";
@@ -53,6 +54,12 @@ export function LoginPage() {
       .catch((e: Error) => e.name !== "AbortError" && setFirm({ key: firmKey, result: "error" }));
     return () => ctrl.abort();
   }, [slug, qr, firmKey]);
+
+  // Menü ekranı parçası giriş yazılırken arka planda iner
+  useEffect(() => {
+    const id = window.setTimeout(() => void loadMenu(), 1500);
+    return () => window.clearTimeout(id);
+  }, []);
 
   // Kilit geri sayımı: saniyede bir
   useEffect(() => {

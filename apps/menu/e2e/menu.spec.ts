@@ -1,0 +1,183 @@
+import { axe, axeSummary, hasHorizontalScroll } from "@cma/ui/e2e/axe";
+import { dishId, dishName, expect, signedIn, test, today, yesterday } from "./fixtures.ts";
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("cma.locale", "tr"));
+  await signedIn(page);
+});
+
+const card = (page: import("@playwright/test").Page, n: number) =>
+  page.getByRole("button", { name: new RegExp(`^${dishName(n)}`) });
+
+test("bugünün menüsü: dört kategori, kapanış geri sayımı, erişilebilir, yatay kaydırma yok", async ({
+  page,
+}) => {
+  await page.goto("/aksoy/menu");
+  await expect(page.getByRole("heading", { level: 1, name: "Bugün" })).toBeVisible();
+  for (const c of ["Çorba", "Ana yemek", "Yardımcı", "Tatlı / meyve"])
+    await expect(page.getByRole("heading", { level: 2, name: c })).toBeVisible();
+  await expect(page.getByText(/Seçim \d{2}:\d{2}'da kapanır · (\d+ sa \d+ dk|\d+ dk) kaldı/)).toBeVisible();
+  await expect(page.getByText("0 / 4 seçildi")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Onayla" })).toBeDisabled();
+  expect(axeSummary(await axe(page))).toEqual([]);
+  expect(await hasHorizontalScroll(page)).toBe(false);
+});
+
+test("seçim kaydedilir; sayfa yenilenince korunur", async ({ page, mock }) => {
+  await page.goto("/aksoy/menu");
+  await card(page, 2).click();
+  await expect(card(page, 2)).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText("1 / 4 seçildi")).toBeVisible();
+  await expect.poll(() => mock.selections.get(today())?.get(2)).toBe(dishId(today(), 2));
+  // Aynı kategoride başka yemek: seçim değişir, tek kalır
+  await card(page, 3).click();
+  await expect(card(page, 3)).toHaveAttribute("aria-pressed", "true");
+  await expect(card(page, 2)).toHaveAttribute("aria-pressed", "false");
+  await expect.poll(() => mock.selections.get(today())?.get(2)).toBe(dishId(today(), 3));
+  await page.reload();
+  await expect(card(page, 3)).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText("1 / 4 seçildi")).toBeVisible();
+});
+
+test("dört kategori seçilince Onayla açılır; onay ekranı özeti gösterir ve geri dönülür", async ({
+  page,
+}) => {
+  await page.goto("/aksoy/menu");
+  for (const n of [0, 2, 5, 7]) await card(page, n).click();
+  await expect(page.getByText("4 / 4 seçildi")).toBeVisible();
+  await page.getByRole("link", { name: "Onayla" }).click();
+  await expect(page.getByRole("heading", { name: "Afiyet olsun!" })).toBeVisible();
+  for (const n of [0, 2, 5, 7]) await expect(page.getByText(dishName(n))).toBeVisible();
+  await expect(page.getByText(/'a kadar değiştirebilirsin/)).toBeVisible();
+  expect(axeSummary(await axe(page))).toEqual([]);
+  await page.getByRole("link", { name: "Seçimi değiştir" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Bugün" })).toBeVisible();
+  await expect(card(page, 7)).toHaveAttribute("aria-pressed", "true");
+});
+
+test("sunucu reddederse (kapanış geçti) seçim geri alınır ve anlaşılır mesaj görünür", async ({
+  page,
+  mock,
+}) => {
+  await page.goto("/aksoy/menu");
+  mock.selectError = "cutoff_passed";
+  await card(page, 2).click();
+  await expect(page.getByRole("alert")).toHaveText(
+    "Bu günün seçimi kapandı. Son kaydedilen seçimin geçerli.",
+  );
+  await expect(card(page, 2)).toHaveAttribute("aria-pressed", "false");
+});
+
+test("ağ hatası: seçim geri alınır, tekrar dene mesajı", async ({ page }) => {
+  await page.goto("/aksoy/menu");
+  await page.route("**/rest/v1/rpc/employee_select", (r) => r.abort());
+  await card(page, 2).click();
+  await expect(page.getByRole("alert")).toHaveText(/Bağlantı kurulamadı/);
+  await expect(card(page, 2)).toHaveAttribute("aria-pressed", "false");
+});
+
+test("kapanmış gün salt okunur ve son seçimi gösterir", async ({ page, mock }) => {
+  mock.selections.set(yesterday(), new Map([[2, dishId(yesterday(), 4)]]));
+  await page.goto(`/aksoy/menu?gun=${yesterday()}`);
+  await expect(page.getByText("Bu günün seçimi kapandı")).toBeVisible();
+  await expect(card(page, 4)).toHaveAttribute("aria-pressed", "true");
+  await expect(card(page, 2)).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Onayla" })).toBeDisabled();
+});
+
+test("gün segmenti haftanın günleri arasında gezdirir", async ({ page }) => {
+  await page.goto("/aksoy/menu");
+  const days = page.getByRole("group", { name: "Hafta günleri" }).getByRole("radio");
+  await expect(days).toHaveCount(7);
+  // Erişilebilir ad tam gün etiketi (ör. "7 Aralık Pazartesi"), görünen etiket kısa
+  const other = await days.evaluateAll(
+    (els, t) => els.findIndex((e) => (e as HTMLInputElement).value !== t),
+    today(),
+  );
+  const value = await days.nth(other).getAttribute("value");
+  // Seçim adrese yazılır (yönlendirme eşzamansız); click + bekleyen doğrulama
+  await days.nth(other).click();
+  await expect(page).toHaveURL(new RegExp(`\\?gun=${value}$`));
+  await expect(days.nth(other)).toBeChecked();
+});
+
+test("detay: fotoğraf, etiket ve alerjenler; Bunu seç kaydeder ve ekrana döner", async ({ page, mock }) => {
+  await page.goto("/aksoy/menu");
+  await page.getByRole("link", { name: `${dishName(2)} detayı` }).click();
+  const sheet = page.getByRole("dialog", { name: dishName(2) });
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByText("Ana yemek · 1/3")).toBeVisible();
+  await expect(sheet.getByText("Süt içerir")).toBeVisible();
+  await expect(sheet.getByText("Gluten içerir")).toBeVisible();
+  expect(axeSummary(await axe(page))).toEqual([]);
+  // Diğer seçeneğe geç, onu seç
+  await sheet.getByRole("button", { name: dishName(3) }).click();
+  await expect(page.getByRole("dialog", { name: dishName(3) })).toBeVisible();
+  await page.getByRole("button", { name: "Bunu seç" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(page).not.toHaveURL(/yemek=/);
+  await expect(card(page, 3)).toHaveAttribute("aria-pressed", "true");
+  expect(mock.selections.get(today())?.get(2)).toBe(dishId(today(), 3));
+});
+
+test("detay geri tuşuyla kapanır", async ({ page }) => {
+  await page.goto("/aksoy/menu");
+  await page.getByRole("link", { name: `${dishName(0)} detayı` }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("dialog")).toBeHidden();
+});
+
+test("hareket azaltma açıkken onay animasyonu kapalı", async ({ page, mock }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  mock.selections.set(
+    today(),
+    new Map([
+      [1, dishId(today(), 0)],
+      [2, dishId(today(), 2)],
+      [3, dishId(today(), 5)],
+      [4, dishId(today(), 7)],
+    ]),
+  );
+  await page.goto(`/aksoy/menu/onay?gun=${today()}`);
+  const check = page.locator(".menu-confirm__check");
+  await expect(check).toBeVisible();
+  expect(await check.evaluate((e) => getComputedStyle(e).animationName)).toBe("none");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  expect(await check.evaluate((e) => getComputedStyle(e).animationName)).toBe("menu-pop");
+});
+
+test("görseller srcset ile küçük boyutta yüklenir", async ({ page, mock }, info) => {
+  test.skip(info.project.name !== "masaustu", "DPR 1'de 200 px kart → 400w beklenir");
+  await page.goto("/aksoy/menu");
+  const img = page.getByRole("button", { name: new RegExp(`^${dishName(0)}`) }).locator("img");
+  await expect(img).toHaveAttribute("sizes", "200px");
+  await expect.poll(() => img.evaluate((e) => (e as HTMLImageElement).currentSrc)).toMatch(/\/400\.webp$/);
+  expect(mock.images.every((p) => p.endsWith("/400.webp"))).toBe(true);
+});
+
+test("oturum düşerse giriş ekranına dönülür", async ({ page }) => {
+  await page.addInitScript(() =>
+    sessionStorage.setItem(
+      "cma.session.aksoy",
+      JSON.stringify({
+        token: "gecersiz",
+        expiresAt: new Date(Date.now() + 3600_000).toISOString(),
+        firstName: "Ayşe",
+        firm: { name: "Aksoy Lojistik", slug: "aksoy", logo_path: null },
+      }),
+    ),
+  );
+  await page.goto("/aksoy/menu");
+  await expect(page).toHaveURL(/\/aksoy$/);
+});
+
+test("ekran görüntüleri (gözle kontrol için)", async ({ page }, info) => {
+  await page.goto("/aksoy/menu");
+  await card(page, 2).click();
+  await expect(page.getByText("1 / 4 seçildi")).toBeVisible();
+  await page.screenshot({ path: info.outputPath("menu.png"), fullPage: true });
+  await page.getByRole("link", { name: `${dishName(2)} detayı` }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.screenshot({ path: info.outputPath("detay.png") });
+});
