@@ -718,6 +718,30 @@ export type Database = {
         }[]
       }
       effective_cutoff: { Args: { p_firm_id: string }; Returns: string }
+      employee_login: {
+        Args: {
+          p_firm_slug: string
+          p_last_name: string
+          p_last4: string
+          p_qr_token: string
+          p_remember?: boolean
+        }
+        Returns: Json
+      }
+      employee_logout: { Args: { p_token: string }; Returns: Json }
+      employee_select: {
+        Args: {
+          p_category_id: number
+          p_day: string
+          p_dish_id: string
+          p_token: string
+        }
+        Returns: Json
+      }
+      employee_week: {
+        Args: { p_token: string; p_week_start: string }
+        Returns: Json
+      }
       firm_participation: {
         Args: { p_day: string }
         Returns: {

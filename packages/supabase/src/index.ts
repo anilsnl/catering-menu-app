@@ -15,3 +15,66 @@ export const dbErrorHints = [
   "not_on_menu",
 ] as const;
 export type DbErrorHint = (typeof dbErrorHints)[number];
+
+/** Çalışan RPC'lerinin hata kodları (`{ ok: false, error }`). ADR 0003. */
+export const employeeErrors = [
+  "invalid_credentials",
+  "locked",
+  "session_invalid",
+  "invalid",
+  "inactive",
+  "closed_day",
+  "cutoff_passed",
+  "not_on_menu",
+] as const;
+export type EmployeeError = (typeof employeeErrors)[number];
+
+type Fail<E extends EmployeeError> = { ok: false; error: E };
+
+/** `employee_login` dönüşü. `locked` ise `retry_after` saniye cinsindendir. */
+export type EmployeeLoginResult =
+  | {
+      ok: true;
+      token: string;
+      expires_at: string;
+      employee: { id: string; first_name: string; last_name: string };
+      firm: { id: string; name: string; slug: string; logo_path: string | null };
+    }
+  | Fail<"invalid_credentials">
+  | (Fail<"locked"> & { retry_after: number });
+
+export type EmployeeDish = {
+  id: string;
+  name_i18n: I18nText;
+  description_i18n: I18nText;
+  image_path: string | null;
+  tags: string[];
+  allergens: string[];
+};
+
+/** `employee_week` dönüşü: firmanın paketinin yayınlanmış haftalık menüsü ve çalışanın seçimleri. */
+export type EmployeeWeekResult =
+  | {
+      ok: true;
+      week_start: string;
+      categories: {
+        id: number;
+        key: string;
+        name_i18n: I18nText;
+        option_count: number;
+        pick_count: number;
+      }[];
+      days: {
+        day: string;
+        is_open: boolean;
+        deadline: string;
+        items: { category_id: number; dish: EmployeeDish }[];
+        selections: { category_id: number; dish_id: string }[];
+      }[];
+    }
+  | Fail<"session_invalid">;
+
+/** `employee_select` dönüşü. */
+export type EmployeeSelectResult =
+  | { ok: true }
+  | Fail<"session_invalid" | "invalid" | "inactive" | "closed_day" | "cutoff_passed" | "not_on_menu">;

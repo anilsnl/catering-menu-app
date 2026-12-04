@@ -16,6 +16,6 @@ Uygulama (#6): `profiles.role` (`catering_admin` | `firm_admin`) + `firm_admins(
 
 Matristen ince farklar (kodda böyle): firma yetkilisi kendi firma satırını ve kendi firmasının seçimlerini **okur** (mutabakat için), yazamaz. Çalışanı silemez, pasife alır. Kullanıcılar yalnızca davetle oluşur (`invite-user`).
 
-Çalışan Supabase Auth kullanıcısı değildir; girişi #7'de (tasarım değişikliği ADR 0003 ile yazılacak).
+Çalışan Supabase Auth kullanıcısı değildir; JWT de almaz. Girişi ve bütün işlemleri token'lı RPC'lerden geçer: `employee_login`, `employee_week`, `employee_select`, `employee_logout` (ADR 0003).
 
 Kaynak: `knowledge/raw/2026-12-03-musteri-gereksinimleri.md`, `knowledge/raw/2026-12-03-kararlar.md`.
