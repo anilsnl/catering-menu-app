@@ -1,0 +1,293 @@
+# #32 Tenant deploy: bir tenant'ı seçerek veritabanı, Edge Function'lar ve üç siteyi günceller.
+#
+# Sıra: plan + tenant.json şeması → db (migration'lar, bucket kontrolü, Auth) → functions (secret'lar, deploy)
+#       → build (TENANT=<slug>) → Cloudflare Pages deploy (wrangler) → özet.
+# Bir adım başarısızsa sonrakiler çalışmaz: başarısız migration'da site deploy'u yapılmaz.
+#
+# Tetikleyiciler:
+#   workflow_dispatch     Actions › Tenant deploy › Run workflow (tenant, hedefler, dry run)
+#   repository_dispatch   publish-landing: admin'deki "Yayınla" (Edge Function publish-landing); yalnızca landing
+#
+# Secret'lar yalnızca GitHub Environment `tenant-<slug>` içinde ve yalnızca onları kullanan adımın env'inde:
+#   SUPABASE_ACCESS_TOKEN, SUPABASE_DB_PASSWORD   db, functions
+#   PUBLISH_GITHUB_TOKEN, LANDING_DEPLOY_HOOK_URL functions (function secret'ına yazılır)
+#   CLOUDFLARE_API_TOKEN                          deploy (yalnızca Pages Edit)
+#   var PUBLISH_GITHUB_EVENT                      isteğe bağlı (repository_dispatch | workflow_dispatch)
+# Plan, build ve özet işlerinde environment yok: secret'lara erişemezler.
+# Önerilen environment kuralı: Deployment branches = main. Ayrıntı: docs/tenant-onboarding.md › 5.
+name: Tenant deploy
+run-name: "Deploy ${{ inputs.tenant || github.event.client_payload.tenant }} · ${{ github.event_name == 'repository_dispatch' && 'Yayınla (landing)' || inputs.targets }}${{ inputs.dry_run && ' · dry run' || '' }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      tenant:
+        description: Tenant (tenants/<slug>)
+        type: choice
+        required: true
+        options:
+          - aroma-yemek
+      targets:
+        description: "Hedefler, virgülle: db, functions, landing, admin, menu"
+        type: string
+        required: true
+        default: db,functions,landing,admin,menu
+      dry_run:
+        description: "Dry run: planla ve build et; veritabanına, Supabase'e ve Cloudflare'e yazma"
+        type: boolean
+        default: false
+  repository_dispatch:
+    types: [publish-landing]
+
+permissions: {}
+
+concurrency:
+  group: deploy-tenant-${{ inputs.tenant || github.event.client_payload.tenant || 'bilinmiyor' }}
+  cancel-in-progress: false
+
+env:
+  SUPABASE_CLI_VERSION: 3.5.0
+  WRANGLER_VERSION: 4.171.0
+
+jobs:
+  plan:
+    name: Plan ve tenant şeması
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      tenant: ${{ steps.plan.outputs.tenant }}
+      dry_run: ${{ steps.plan.outputs.dry_run }}
+      targets: ${{ steps.plan.outputs.targets }}
+      db: ${{ steps.plan.outputs.db }}
+      functions: ${{ steps.plan.outputs.functions }}
+      sites: ${{ steps.plan.outputs.sites }}
+      account_id: ${{ steps.plan.outputs.account_id }}
+      landing_url: ${{ steps.plan.outputs.landing_url }}
+      admin_url: ${{ steps.plan.outputs.admin_url }}
+      menu_url: ${{ steps.plan.outputs.menu_url }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Girdiler ve payload burada doğrulanır; sonraki işler yalnızca bu çıktıları kullanır.
+      - name: Girdileri doğrula
+        id: plan
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_ACTION: ${{ github.event.action }}
+          INPUT_TENANT: ${{ inputs.tenant }}
+          INPUT_TARGETS: ${{ inputs.targets }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+          PAYLOAD_TENANT: ${{ github.event.client_payload.tenant }}
+        run: node infra/scripts/deploy-plan.ts
+      - name: tenant.json şeması ve marka dosyaları
+        env:
+          TENANT: ${{ steps.plan.outputs.tenant }}
+        run: pnpm tenant:validate --strict "$TENANT"
+
+  db:
+    name: Veritabanı (migration'lar, bucket'lar, Auth)
+    needs: plan
+    if: needs.plan.outputs.db == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: tenant-${{ needs.plan.outputs.tenant }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb # v1.7.3
+        with:
+          version: ${{ env.SUPABASE_CLI_VERSION }}
+      - name: Yalnızca bekleyen migration'lar, bucket kontrolü, Auth ayarları
+        env:
+          TENANT: ${{ needs.plan.outputs.tenant }}
+          DRY_RUN: ${{ needs.plan.outputs.dry_run }}
+          SUPABASE_BIN: supabase
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: |
+          if [ "$DRY_RUN" = true ]; then set -- --dry-run; fi
+          node infra/scripts/provision-supabase.ts --steps=migrations,storage,auth "$@"
+
+  functions:
+    name: Edge Function'lar ve secret'ları
+    needs: [plan, db]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.functions == 'true' && (needs.db.result == 'success' || needs.db.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: tenant-${{ needs.plan.outputs.tenant }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb # v1.7.3
+        with:
+          version: ${{ env.SUPABASE_CLI_VERSION }}
+      - name: Function secret'ları ve deploy
+        env:
+          TENANT: ${{ needs.plan.outputs.tenant }}
+          DRY_RUN: ${{ needs.plan.outputs.dry_run }}
+          SUPABASE_BIN: supabase
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          PUBLISH_GITHUB_TOKEN: ${{ secrets.PUBLISH_GITHUB_TOKEN }}
+          PUBLISH_GITHUB_EVENT: ${{ vars.PUBLISH_GITHUB_EVENT }}
+          LANDING_DEPLOY_HOOK_URL: ${{ secrets.LANDING_DEPLOY_HOOK_URL }}
+        run: |
+          if [ "$DRY_RUN" = true ]; then set -- --dry-run; fi
+          node infra/scripts/provision-supabase.ts --steps=secrets,functions "$@"
+
+  build:
+    name: Build
+    needs: [plan, db, functions]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.sites != '[]' && (needs.db.result == 'success' || needs.db.result == 'skipped') && (needs.functions.result == 'success' || needs.functions.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Seçilen sitelerin build'i
+        env:
+          TENANT: ${{ needs.plan.outputs.tenant }}
+          SITES: ${{ needs.plan.outputs.sites }}
+        run: |
+          filters=()
+          for site in $(jq -r '.[]' <<<"$SITES"); do filters+=("--filter=@cma/$site"); done
+          pnpm turbo run build "${filters[@]}"
+      - name: İstemci bundle'ında secret yok
+        run: pnpm check:bundle
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: sites-${{ github.run_id }}
+          path: apps/*/dist
+          retention-days: 1
+          if-no-files-found: error
+
+  deploy:
+    name: Cloudflare Pages deploy
+    needs: [plan, db, functions, build]
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.plan.outputs.dry_run != 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: tenant-${{ needs.plan.outputs.tenant }}
+    permissions: {}
+    outputs:
+      landing: ${{ steps.deploy.outputs.landing }}
+      admin: ${{ steps.deploy.outputs.admin }}
+      menu: ${{ steps.deploy.outputs.menu }}
+    steps:
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: sites-${{ github.run_id }}
+          path: sites
+      - name: wrangler pages deploy
+        id: deploy
+        env:
+          TENANT: ${{ needs.plan.outputs.tenant }}
+          SITES: ${{ needs.plan.outputs.sites }}
+          SHA: ${{ github.sha }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ needs.plan.outputs.account_id }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          WRANGLER_SEND_METRICS: "false"
+        run: |
+          set -euo pipefail
+          for site in $(jq -r '.[]' <<<"$SITES"); do
+            out="$RUNNER_TEMP/wrangler-$site.jsonl"
+            WRANGLER_OUTPUT_FILE_PATH="$out" npx --yes "wrangler@$WRANGLER_VERSION" pages deploy "sites/$site/dist" \
+              --project-name "$TENANT-$site" --branch main \
+              --commit-hash "$SHA" --commit-message "deploy-tenant ${SHA:0:7}" --commit-dirty=true
+            url=$(jq -r 'select(.type // "" | startswith("pages-deploy")) | .url // empty' "$out" 2>/dev/null | tail -n 1 || true)
+            echo "$site=$url" >> "$GITHUB_OUTPUT"
+          done
+
+  summary:
+    name: Özet
+    needs: [plan, db, functions, build, deploy]
+    if: ${{ always() && needs.plan.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Deploy özeti
+        env:
+          TENANT: ${{ needs.plan.outputs.tenant }}
+          TARGETS: ${{ needs.plan.outputs.targets }}
+          DRY_RUN: ${{ needs.plan.outputs.dry_run }}
+          EVENT_NAME: ${{ github.event_name }}
+          SHA: ${{ github.sha }}
+          REF: ${{ github.ref_name }}
+          DB: ${{ needs.db.result }}
+          FUNCTIONS: ${{ needs.functions.result }}
+          BUILD: ${{ needs.build.result }}
+          DEPLOY: ${{ needs.deploy.result }}
+          LANDING_URL: ${{ needs.plan.outputs.landing_url }}
+          ADMIN_URL: ${{ needs.plan.outputs.admin_url }}
+          MENU_URL: ${{ needs.plan.outputs.menu_url }}
+          LANDING_DEPLOYMENT: ${{ needs.deploy.outputs.landing }}
+          ADMIN_DEPLOYMENT: ${{ needs.deploy.outputs.admin }}
+          MENU_DEPLOYMENT: ${{ needs.deploy.outputs.menu }}
+        run: |
+          {
+            echo "## Deploy: $TENANT"
+            echo
+            echo "| | |"
+            echo "|---|---|"
+            echo "| Sürüm | \`$SHA\` ($REF) |"
+            echo "| Tetikleyici | $EVENT_NAME |"
+            echo "| Hedefler | $TARGETS |"
+            echo "| Dry run | $DRY_RUN |"
+            echo "| Veritabanı | $DB |"
+            echo "| Fonksiyonlar | $FUNCTIONS |"
+            echo "| Build | $BUILD |"
+            echo "| Pages deploy | $DEPLOY |"
+            echo
+            if [ "$DEPLOY" = success ]; then
+              echo "| Site | Adres | Bu deploy |"
+              echo "|---|---|---|"
+              for row in "landing|$LANDING_URL|$LANDING_DEPLOYMENT" "admin|$ADMIN_URL|$ADMIN_DEPLOYMENT" "menu|$MENU_URL|$MENU_DEPLOYMENT"; do
+                IFS='|' read -r site url deployment <<<"$row"
+                case ",$TARGETS," in *",$site,"*) echo "| $site | $url | ${deployment:-–} |" ;; esac
+              done
+            fi
+            if [ "$DB" = failure ] || [ "$FUNCTIONS" = failure ]; then
+              echo
+              echo "**Supabase adımı başarısız: build ve site deploy'u yapılmadı.**"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          case "$DB$FUNCTIONS$BUILD$DEPLOY" in *failure*) exit 1 ;; esac
