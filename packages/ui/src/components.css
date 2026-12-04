@@ -244,13 +244,17 @@
   align-items: center;
   gap: 6px;
   padding: 5px var(--space-3);
-  border-radius: var(--radius-pill);
+  /* Tek satırda hap görünür (yükseklik ≈ 26 px); kırıldığında köşeler metni kesmez. */
+  border-radius: var(--radius-sm);
   font: var(--text-caption);
   font-weight: 600;
-  white-space: nowrap;
+  /* Dar ekranda ve büyük yazı boyutunda taşmak yerine satır kırar (WCAG 1.4.10). */
+  max-width: 100%;
+  overflow-wrap: break-word;
 }
 .cma-pill__icon {
   display: inline-flex;
+  flex-shrink: 0;
 }
 .cma-pill--success {
   background: var(--tone-success-soft);
