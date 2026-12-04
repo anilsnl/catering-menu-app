@@ -36,12 +36,16 @@ insert into public.dishes (id, category_id, name_i18n) values
   ('00000000-0000-0000-0000-00000000d001', (select c_main from k), '{"tr":"Nohut"}'),
   ('00000000-0000-0000-0000-00000000d002', (select c_main from k), '{"tr":"Karnıyarık"}'),
   ('00000000-0000-0000-0000-00000000d003', (select c_soup from k), '{"tr":"Mercimek"}');
+-- Kurulum: yayındaki menüye kalem eklenir. #14'ün kapanış kilidi test saatine göre bugünü
+-- kilitleyebileceği için kurulumda atlanır (yalnızca postgres; kilidin kendisini weekly_menu.test.sql sınar).
+set local app.bypass_menu_lock = 'on';
 insert into public.weekly_menus (id, package_id, week_start, status, published_at) values
   ('00000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-00000000a001', (select mon from k), 'published', now());
 insert into public.menu_items (weekly_menu_id, day, category_id, dish_id) values
   ('00000000-0000-0000-0000-0000000000b1', (select today from k), (select c_main from k), '00000000-0000-0000-0000-00000000d001'),
   ('00000000-0000-0000-0000-0000000000b1', (select today from k), (select c_main from k), '00000000-0000-0000-0000-00000000d002'),
   ('00000000-0000-0000-0000-0000000000b1', (select today from k), (select c_soup from k), '00000000-0000-0000-0000-00000000d003');
+set local app.bypass_menu_lock = 'off';
 
 insert into public.firms (id, name, slug, package_id, quota, qr_token, is_active, cutoff_time) values
   ('00000000-0000-0000-0000-00000000f001', 'Aksoy Lojistik', 'test-aksoy', '00000000-0000-0000-0000-00000000a001', 10, 'qr-aksoy', true, '23:59:59'),

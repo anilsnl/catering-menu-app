@@ -62,6 +62,9 @@ select ok(public.is_service_day((select mon + 5 from t)), 'cumartesi takvimden a
 select ok(not public.is_service_day((select mon + 1 from t)), 'iş günü takvimden kapatılabilir');
 
 -- Menü
+-- Kurulum: yayındaki menüye kalem eklenir. #14'ün kapanış kilidi test saatine göre bugünü
+-- kilitleyebileceği için kurulumda atlanır (yalnızca postgres; kilidin kendisini weekly_menu.test.sql sınar).
+set local app.bypass_menu_lock = 'on';
 insert into public.weekly_menus (id, package_id, week_start, status)
   values ('00000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-00000000a001', (select mon from t), 'published');
 insert into public.menu_items (weekly_menu_id, day, category_id, dish_id) values
@@ -84,6 +87,7 @@ insert into public.menu_items (weekly_menu_id, day, category_id, dish_id) values
   ('00000000-0000-0000-0000-0000000000b2', (select today from t), (select c_main from t), '00000000-0000-0000-0000-00000000d001'),
   ('00000000-0000-0000-0000-0000000000b2', (select today from t), (select c_main from t), '00000000-0000-0000-0000-00000000d002'),
   ('00000000-0000-0000-0000-0000000000b2', (select today from t), (select c_soup from t), '00000000-0000-0000-0000-00000000d003');
+set local app.bypass_menu_lock = 'off';
 select lives_ok(
   $$insert into public.selections (employee_id, day, category_id, dish_id)
     values ('00000000-0000-0000-0000-00000000e001', (select today from t), (select c_main from t), '00000000-0000-0000-0000-00000000d001')$$,
