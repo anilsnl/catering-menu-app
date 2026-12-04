@@ -770,6 +770,7 @@ export type Database = {
         Args: { p_token: string; p_week_start: string }
         Returns: Json
       }
+      firm_login_info: { Args: { p_qr_token: string; p_slug: string }; Returns: Json }
       firm_participation: {
         Args: { p_day: string }
         Returns: {
