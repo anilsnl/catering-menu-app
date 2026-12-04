@@ -6,7 +6,8 @@
     "title": "Yönetim paneli"
   },
   "menu": {
-    "title": "Bugün ne yemek istersin?"
+    "title": "Bugün ne yemek istersin?",
+    "privacyNotice": "KVKK Aydınlatma Metni"
   },
   "landing": {
     "title": "Kurumsal yemek hizmeti"

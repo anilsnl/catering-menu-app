@@ -6,7 +6,8 @@
     "title": "Admin panel"
   },
   "menu": {
-    "title": "What would you like to eat today?"
+    "title": "What would you like to eat today?",
+    "privacyNotice": "Privacy notice"
   },
   "landing": {
     "title": "Corporate catering"
