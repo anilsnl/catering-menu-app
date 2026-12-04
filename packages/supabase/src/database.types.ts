@@ -754,6 +754,10 @@ export type Database = {
           selected_employees: number
         }[]
       }
+      import_employees: {
+        Args: { p_dry_run?: boolean; p_firm_id: string; p_rows: Json }
+        Returns: Json
+      }
       is_i18n: { Args: { p: Json }; Returns: boolean }
       is_service_day: { Args: { p_day: string }; Returns: boolean }
       landing_content: { Args: Record<PropertyKey, never>; Returns: Json }

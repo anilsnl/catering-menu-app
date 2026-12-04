@@ -78,3 +78,27 @@ export type EmployeeWeekResult =
 export type EmployeeSelectResult =
   | { ok: true }
   | Fail<"session_invalid" | "invalid" | "inactive" | "closed_day" | "cutoff_passed" | "not_on_menu">;
+
+/** `import_employees` satır girdisi. Telefonun yalnızca son 4 hanesi gönderilir (ADR 0002); `phone` alanı reddedilir. */
+export type EmployeeImportRow = { first_name: string; last_name: string; last4: string };
+
+export type EmployeeImportStatus =
+  "insert" | "reactivate" | "exists" | "duplicate" | "invalid" | "quota_exceeded";
+
+/** `import_employees` dönüşü: önce `p_dry_run = true` ile önizleme, onaydan sonra aynı satırlarla yazma. */
+export type EmployeeImportResult = {
+  dry_run: boolean;
+  summary: Record<EmployeeImportStatus, number>;
+  rows: {
+    row: number;
+    status: EmployeeImportStatus;
+    reason?: "login_conflict" | "first_name" | "last_name" | "last4" | "full_phone_not_allowed" | "row";
+    employee_id?: string;
+  }[];
+};
+
+/** Excel'deki telefon hücresinden son 4 haneyi ayırır; tam numara sunucuya gönderilmez. 4 haneden azsa null. */
+export function phoneLast4(value: unknown): string | null {
+  const digits = String(value ?? "").replace(/\D/g, "");
+  return digits.length >= 4 ? digits.slice(-4) : null;
+}
