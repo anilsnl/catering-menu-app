@@ -1,0 +1,213 @@
+{
+  "admin": {
+    "employees": {
+      "eyebrowFirms_one": "{{value}} company",
+      "eyebrowFirms_other": "{{value}} companies",
+      "eyebrowEmployees_one": "{{value}} active employee",
+      "eyebrowEmployees_other": "{{value}} active employees",
+      "firmSelect": "Company",
+      "noFirms": "No companies yet. Add one on the Companies screen first.",
+      "noFirm": "No company is linked to this account. Please contact the caterer.",
+      "search": {
+        "label": "Search employees",
+        "placeholder": "Name or last 4 digits"
+      },
+      "status": {
+        "label": "Status",
+        "active": "Active ({{count}})",
+        "inactive": "Inactive ({{count}})",
+        "all": "All ({{count}})"
+      },
+      "list": {
+        "title": "Employee list",
+        "count_one": "{{count}} person",
+        "count_other": "{{count}} people",
+        "empty": "This company has no employees yet.",
+        "emptyFiltered": "No employees match the search and filter.",
+        "export": "Export to Excel"
+      },
+      "row": {
+        "phone": "Last 4 digits of phone {{last4}}",
+        "key": "Sign-in key",
+        "conflict": "conflict",
+        "edit": "Edit: {{name}}",
+        "deactivate": "Deactivate: {{name}}",
+        "activate": "Activate",
+        "activateLabel": "Activate: {{name}}",
+        "inactive": "Inactive",
+        "anonymized": "Personal data erased",
+        "anonymous": "Anonymous employee"
+      },
+      "last": {
+        "today": "Chose today at {{time}}",
+        "yesterday": "Chose yesterday",
+        "earlier": "Chose on {{date}}",
+        "never": "Has not chosen yet",
+        "cannotLogin": "Cannot sign in"
+      },
+      "conflicts": {
+        "title_one": "Sign-in conflict",
+        "title_other": "{{count}} sign-in conflicts",
+        "item": "{{names}} share the same sign-in details ({{key}}). None of them can sign in until one is corrected.",
+        "fix": "Fix: {{name}}"
+      },
+      "quota": {
+        "label": "Quota",
+        "value": "{{active}} / {{quota}}",
+        "valueText": "{{active}} of {{quota}} places taken",
+        "remaining_one": "{{count}} place left",
+        "remaining_other": "{{count}} places left",
+        "full": "Quota is full.",
+        "contactFirm": "Contact {{tenant}} to increase it.",
+        "contactCatering": "The quota is changed on the Companies screen.",
+        "unknown": "Quota could not be loaded."
+      },
+      "form": {
+        "addTitle": "Add employee",
+        "editTitle": "Edit employee",
+        "firstName": "First name",
+        "lastName": "Last name",
+        "last4": "Last 4 digits of phone",
+        "last4Hint": "The full number is not stored. Employees sign in to the menu with their last name and these 4 digits.",
+        "keyLabel": "Sign-in key",
+        "twin": "This sign-in key is the same as {{names}}. If saved like this, neither can sign in.",
+        "add": "Add",
+        "save": "Save",
+        "saving": "Saving…",
+        "fullFirm": "The quota is full; no new employees can be added. Deactivate someone first or contact {{tenant}}.",
+        "fullCatering": "The quota is full; no new employees can be added. Deactivate someone first or increase the quota on the Companies screen.",
+        "errors": {
+          "firstName": "Enter the first name (up to 80 characters).",
+          "lastName": "Enter the last name (up to 80 characters).",
+          "last4": "Enter the last 4 digits of the phone number."
+        }
+      },
+      "actions": {
+        "title": "Status",
+        "isActive": "Active: can sign in to the menu and choose.",
+        "isInactive": "Inactive: cannot sign in to the menu. Past choices remain in reports.",
+        "deactivate": "Deactivate",
+        "activate": "Activate",
+        "kvkkTitle": "Personal data (KVKK)",
+        "kvkkHint": "If the employee asks to be erased, their first name, last name and last 4 digits are deleted. Choice counts remain in reports.",
+        "anonymize": "Erase personal data"
+      },
+      "confirm": {
+        "no": "Cancel",
+        "working": "Working…",
+        "deactivateTitle": "Deactivate?",
+        "deactivateBody": "{{name}} will not be able to sign in to the menu. Past choices remain in reports; you can activate them again at any time.",
+        "deactivateYes": "Deactivate",
+        "anonymizeTitle": "Erase personal data?",
+        "anonymizeBody": "The first name, last name and last 4 digits of {{name}} are permanently deleted and the employee is deactivated. Past choice counts remain in reports. This cannot be undone.",
+        "anonymizeYes": "Erase permanently"
+      },
+      "result": {
+        "added": "{{name}} added.",
+        "updated": "{{name}} updated.",
+        "deactivated": "{{name}} deactivated.",
+        "activated": "{{name}} is active again.",
+        "anonymized": "The employee's personal data was erased.",
+        "imported": "{{insert}} employees added from Excel, {{reactivate}} reactivated."
+      },
+      "errors": {
+        "load": "Employees could not be loaded.",
+        "quota_exceeded": "Quota is full: this company cannot have more active employees. Deactivate someone first to make room.",
+        "forbidden": "You are not allowed to do this.",
+        "invalid": "The details are invalid. Please check the fields.",
+        "generic": "Could not complete. Check your connection and try again."
+      },
+      "excel": {
+        "title": "Bulk add from Excel",
+        "hint": "First name, Last name, Phone columns. Only the last 4 digits of the phone are kept; the rest is not stored.",
+        "template": "Download template",
+        "choose": "Choose file",
+        "sheet": "Employees",
+        "reportSheet": "Rows not added",
+        "templateFile": "Employee template",
+        "exportFile": "{{firm}} employees {{date}}",
+        "reportFile": "{{file}} report",
+        "columns": {
+          "firstName": "First name",
+          "lastName": "Last name",
+          "phone": "Phone",
+          "last4": "Last 4 digits",
+          "status": "Status",
+          "line": "Row",
+          "reason": "Reason"
+        },
+        "aliases": {
+          "firstName": "Name|Given name|Firstname",
+          "lastName": "Surname|Family name|Lastname",
+          "phone": "Phone number|Mobile|Mobile phone|Cell|Last 4",
+          "fullName": "Full name|Name and surname"
+        },
+        "status": {
+          "active": "Active",
+          "inactive": "Inactive"
+        }
+      },
+      "import": {
+        "title": "Import from Excel",
+        "reading": "Reading file…",
+        "checking_one": "Checking {{count}} row…",
+        "checking_other": "Checking {{count}} rows…",
+        "file": "File: {{name}}",
+        "previewTitle": "Preview",
+        "doneTitle": "Result",
+        "summaryLabel": "Summary",
+        "summary": {
+          "insert": "To add: {{count}}",
+          "reactivate": "To reactivate: {{count}}",
+          "exists": "Already registered: {{count}}",
+          "duplicate": "Repeated in file: {{count}}",
+          "invalid": "Invalid: {{count}}",
+          "quota_exceeded": "Over quota: {{count}}"
+        },
+        "ready_one": "{{count}} person will be added. If you confirm, everything is written at once; other rows are left untouched.",
+        "ready_other": "{{count}} people will be added. If you confirm, everything is written at once; other rows are left untouched.",
+        "ready_zero": "Nobody to add.",
+        "writing": "Writing…",
+        "done": "{{insert}} employees added, {{reactivate}} reactivated.",
+        "conflictTitle_one": "Sign-in conflict: {{count}} row",
+        "conflictTitle_other": "Sign-in conflict: {{count}} rows",
+        "conflictBody": "These people have the same last name and last 4 digits as another active employee of the company. If added, neither can sign in; you can fix it later in the list.",
+        "sections": {
+          "quota_exceeded_one": "Row over the quota (not added): {{count}}",
+          "quota_exceeded_other": "Rows over the quota (not added): {{count}}",
+          "invalid_one": "Invalid row (skipped): {{count}}",
+          "invalid_other": "Invalid rows (skipped): {{count}}",
+          "duplicate_one": "Row repeated in the file (skipped): {{count}}",
+          "duplicate_other": "Rows repeated in the file (skipped): {{count}}",
+          "toWrite_one": "Person to add: {{count}}",
+          "toWrite_other": "People to add: {{count}}"
+        },
+        "line": "Row {{line}}",
+        "noName": "(no name)",
+        "reason": {
+          "invalid": {
+            "first_name": "First name empty or too long",
+            "last_name": "Last name empty or too long",
+            "last4": "Phone missing or shorter than 4 digits",
+            "full_phone_not_allowed": "A full phone number cannot be sent",
+            "row": "Row could not be read"
+          },
+          "duplicate": "Same person as an earlier row in the file",
+          "quota_exceeded": "Quota reached",
+          "login_conflict": "Sign-in key same as another employee"
+        },
+        "report": "Download rows not added",
+        "confirm_one": "Add {{count}} person",
+        "confirm_other": "Add {{count}} people",
+        "cancel": "Cancel",
+        "close": "Close",
+        "errors": {
+          "empty": "The file has no employee rows.",
+          "headers": "Header row not found. Use the First name, Last name and Phone columns from the template.",
+          "too_many": "File too long: at most {{max}} rows can be imported at once. Split the file.",
+          "read": "The file could not be read. Choose an Excel file in .xlsx format."
+        }
+      }
+    }
+  }
+}

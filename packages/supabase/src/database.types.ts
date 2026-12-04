@@ -731,6 +731,30 @@ export type Database = {
           },
         ]
       }
+      employee_last_selection: {
+        Row: {
+          employee_id: string | null
+          firm_id: string | null
+          last_selected_at: string | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "selections_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "selections_firm_id_fkey"
+            columns: ["firm_id"]
+            isOneToOne: false
+            referencedRelation: "firms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       employee_login_conflicts: {
         Row: {
           employee_count: number | null

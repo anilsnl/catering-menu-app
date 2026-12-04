@@ -1,0 +1,213 @@
+{
+  "admin": {
+    "employees": {
+      "eyebrowFirms_one": "{{value}} firma",
+      "eyebrowFirms_other": "{{value}} firma",
+      "eyebrowEmployees_one": "{{value}} aktif çalışan",
+      "eyebrowEmployees_other": "{{value}} aktif çalışan",
+      "firmSelect": "Firma",
+      "noFirms": "Henüz firma yok. Önce Firmalar ekranından firma ekleyin.",
+      "noFirm": "Bu hesaba bağlı firma yok. Catering firmasıyla görüşün.",
+      "search": {
+        "label": "Çalışan ara",
+        "placeholder": "Ad veya son 4 hane"
+      },
+      "status": {
+        "label": "Durum",
+        "active": "Aktif ({{count}})",
+        "inactive": "Pasif ({{count}})",
+        "all": "Tümü ({{count}})"
+      },
+      "list": {
+        "title": "Çalışan listesi",
+        "count_one": "{{count}} kişi",
+        "count_other": "{{count}} kişi",
+        "empty": "Bu firmada henüz çalışan yok.",
+        "emptyFiltered": "Aramaya ve süzgece uyan çalışan yok.",
+        "export": "Excel'e aktar"
+      },
+      "row": {
+        "phone": "Telefonun son 4 hanesi {{last4}}",
+        "key": "Giriş anahtarı",
+        "conflict": "çakışıyor",
+        "edit": "Düzenle: {{name}}",
+        "deactivate": "Pasife al: {{name}}",
+        "activate": "Aktif et",
+        "activateLabel": "Aktif et: {{name}}",
+        "inactive": "Pasif",
+        "anonymized": "Kişisel verisi silindi",
+        "anonymous": "Anonim çalışan"
+      },
+      "last": {
+        "today": "Bugün {{time}} seçti",
+        "yesterday": "Dün seçti",
+        "earlier": "{{date}} seçti",
+        "never": "Henüz seçmedi",
+        "cannotLogin": "Giriş yapamıyor"
+      },
+      "conflicts": {
+        "title_one": "Giriş çakışması",
+        "title_other": "{{count}} giriş çakışması",
+        "item": "{{names}} aynı giriş bilgisini kullanıyor ({{key}}). Biri düzeltilene kadar hiçbiri giriş yapamaz.",
+        "fix": "Düzelt: {{name}}"
+      },
+      "quota": {
+        "label": "Kontenjan",
+        "value": "{{active}} / {{quota}}",
+        "valueText": "{{quota}} kişilik kontenjanın {{active}} kişisi dolu",
+        "remaining_one": "{{count}} kişilik boş yer",
+        "remaining_other": "{{count}} kişilik boş yer",
+        "full": "Kontenjan dolu.",
+        "contactFirm": "Artırmak için {{tenant}} ile görüşün.",
+        "contactCatering": "Kontenjan Firmalar ekranından değiştirilir.",
+        "unknown": "Kontenjan bilgisi alınamadı."
+      },
+      "form": {
+        "addTitle": "Çalışan ekle",
+        "editTitle": "Çalışanı düzenle",
+        "firstName": "Ad",
+        "lastName": "Soyad",
+        "last4": "Telefonun son 4 hanesi",
+        "last4Hint": "Tam numara kaydedilmez. Çalışan menüye soyadı ve bu 4 haneyle girer.",
+        "keyLabel": "Giriş anahtarı",
+        "twin": "Bu giriş anahtarı {{names}} ile aynı. Böyle kaydedilirse ikisi de giriş yapamaz.",
+        "add": "Ekle",
+        "save": "Kaydet",
+        "saving": "Kaydediliyor…",
+        "fullFirm": "Kontenjan dolu, yeni çalışan eklenemez. Önce birini pasife alın ya da {{tenant}} ile görüşün.",
+        "fullCatering": "Kontenjan dolu, yeni çalışan eklenemez. Önce birini pasife alın ya da Firmalar ekranından kontenjanı artırın.",
+        "errors": {
+          "firstName": "Adı yazın (en çok 80 karakter).",
+          "lastName": "Soyadı yazın (en çok 80 karakter).",
+          "last4": "Telefonun son 4 hanesini rakamla yazın."
+        }
+      },
+      "actions": {
+        "title": "Durum",
+        "isActive": "Aktif: menüye girip seçim yapabilir.",
+        "isInactive": "Pasif: menüye giremez. Geçmiş seçimleri raporlarda duruyor.",
+        "deactivate": "Pasife al",
+        "activate": "Aktif et",
+        "kvkkTitle": "Kişisel veriler (KVKK)",
+        "kvkkHint": "Çalışan silinmesini isterse adı, soyadı ve son 4 hanesi silinir. Seçim sayıları raporlarda kalır.",
+        "anonymize": "Kişisel verilerini sil"
+      },
+      "confirm": {
+        "no": "Vazgeç",
+        "working": "İşleniyor…",
+        "deactivateTitle": "Pasife alınsın mı?",
+        "deactivateBody": "{{name}} menüye giriş yapamaz. Geçmiş seçimleri raporlarda kalır; istediğinizde yeniden aktif edebilirsiniz.",
+        "deactivateYes": "Pasife al",
+        "anonymizeTitle": "Kişisel veriler silinsin mi?",
+        "anonymizeBody": "{{name}} kaydının adı, soyadı ve telefonun son 4 hanesi kalıcı olarak silinir, çalışan pasife alınır. Geçmiş seçim sayıları raporlarda kalır. Bu işlem geri alınamaz.",
+        "anonymizeYes": "Kalıcı olarak sil"
+      },
+      "result": {
+        "added": "{{name}} eklendi.",
+        "updated": "{{name}} güncellendi.",
+        "deactivated": "{{name}} pasife alındı.",
+        "activated": "{{name}} yeniden aktif.",
+        "anonymized": "Çalışanın kişisel verileri silindi.",
+        "imported": "Excel'den {{insert}} çalışan eklendi, {{reactivate}} çalışan yeniden aktif edildi."
+      },
+      "errors": {
+        "load": "Çalışanlar yüklenemedi.",
+        "quota_exceeded": "Kontenjan dolu: bu firmada daha fazla aktif çalışan olamaz. Yer açmak için önce birini pasife alın.",
+        "forbidden": "Bu işlem için yetkin yok.",
+        "invalid": "Bilgiler geçersiz. Alanları kontrol edin.",
+        "generic": "İşlem tamamlanamadı. Bağlantını kontrol edip tekrar dene."
+      },
+      "excel": {
+        "title": "Excel ile toplu ekle",
+        "hint": "Ad, Soyad, Telefon sütunları. Telefonun yalnızca son 4 hanesi alınır, gerisi kaydedilmez.",
+        "template": "Şablonu indir",
+        "choose": "Dosya seç",
+        "sheet": "Çalışanlar",
+        "reportSheet": "Eklenmeyen satırlar",
+        "templateFile": "Çalışan şablonu",
+        "exportFile": "{{firm}} çalışanlar {{date}}",
+        "reportFile": "{{file}} rapor",
+        "columns": {
+          "firstName": "Ad",
+          "lastName": "Soyad",
+          "phone": "Telefon",
+          "last4": "Son 4 hane",
+          "status": "Durum",
+          "line": "Satır",
+          "reason": "Neden"
+        },
+        "aliases": {
+          "firstName": "Adı|İsim",
+          "lastName": "Soyadı|Soy ad",
+          "phone": "Telefon numarası|Cep telefonu|Cep|GSM|Telefonun son 4 hanesi",
+          "fullName": "Ad Soyad|Adı Soyadı|İsim Soyisim|Ad ve soyad"
+        },
+        "status": {
+          "active": "Aktif",
+          "inactive": "Pasif"
+        }
+      },
+      "import": {
+        "title": "Excel'den içe aktar",
+        "reading": "Dosya okunuyor…",
+        "checking_one": "{{count}} satır kontrol ediliyor…",
+        "checking_other": "{{count}} satır kontrol ediliyor…",
+        "file": "Dosya: {{name}}",
+        "previewTitle": "Önizleme",
+        "doneTitle": "Sonuç",
+        "summaryLabel": "Özet",
+        "summary": {
+          "insert": "Eklenecek: {{count}}",
+          "reactivate": "Yeniden aktif edilecek: {{count}}",
+          "exists": "Zaten kayıtlı: {{count}}",
+          "duplicate": "Dosyada tekrar: {{count}}",
+          "invalid": "Hatalı: {{count}}",
+          "quota_exceeded": "Kontenjan dışı: {{count}}"
+        },
+        "ready_one": "{{count}} kişi eklenecek. Onaylarsanız hepsi tek seferde yazılır; diğer satırlara dokunulmaz.",
+        "ready_other": "{{count}} kişi eklenecek. Onaylarsanız hepsi tek seferde yazılır; diğer satırlara dokunulmaz.",
+        "ready_zero": "Eklenecek kişi yok.",
+        "writing": "Yazılıyor…",
+        "done": "{{insert}} çalışan eklendi, {{reactivate}} çalışan yeniden aktif edildi.",
+        "conflictTitle_one": "Giriş çakışması: {{count}} satır",
+        "conflictTitle_other": "Giriş çakışması: {{count}} satır",
+        "conflictBody": "Bu kişilerin soyadı ve son 4 hanesi firmadaki başka bir aktif çalışanla aynı. Eklenirlerse ikisi de giriş yapamaz; sonra listeden düzeltebilirsiniz.",
+        "sections": {
+          "quota_exceeded_one": "Kontenjanı aşan satır (eklenmeyecek): {{count}}",
+          "quota_exceeded_other": "Kontenjanı aşan satırlar (eklenmeyecek): {{count}}",
+          "invalid_one": "Hatalı satır (atlanacak): {{count}}",
+          "invalid_other": "Hatalı satırlar (atlanacak): {{count}}",
+          "duplicate_one": "Dosyada tekrar eden satır (atlanacak): {{count}}",
+          "duplicate_other": "Dosyada tekrar eden satırlar (atlanacak): {{count}}",
+          "toWrite_one": "Eklenecek kişi: {{count}}",
+          "toWrite_other": "Eklenecek kişiler: {{count}}"
+        },
+        "line": "Satır {{line}}",
+        "noName": "(ad yok)",
+        "reason": {
+          "invalid": {
+            "first_name": "Ad boş ya da çok uzun",
+            "last_name": "Soyad boş ya da çok uzun",
+            "last4": "Telefon yok ya da 4 haneden kısa",
+            "full_phone_not_allowed": "Tam telefon numarası gönderilemez",
+            "row": "Satır okunamadı"
+          },
+          "duplicate": "Dosyada daha önceki bir satırla aynı kişi",
+          "quota_exceeded": "Kontenjan doldu",
+          "login_conflict": "Giriş anahtarı başka bir çalışanla aynı"
+        },
+        "report": "Eklenmeyen satırları indir",
+        "confirm_one": "{{count}} kişiyi ekle",
+        "confirm_other": "{{count}} kişiyi ekle",
+        "cancel": "Vazgeç",
+        "close": "Kapat",
+        "errors": {
+          "empty": "Dosyada çalışan satırı yok.",
+          "headers": "Başlık satırı bulunamadı. Şablondaki Ad, Soyad ve Telefon sütunlarını kullanın.",
+          "too_many": "Dosya çok uzun: bir seferde en çok {{max}} satır aktarılabilir. Dosyayı bölün.",
+          "read": "Dosya okunamadı. .xlsx biçiminde bir Excel dosyası seçin."
+        }
+      }
+    }
+  }
+}
