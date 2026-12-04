@@ -24,3 +24,4 @@
 - #21 #22 seçim, detay ve onay ekranları (PR): haftalık menü, iyimser seçim, detay alt sayfası, onay animasyonu (hareket azaltmaya saygılı); alerjen anahtarları kararı mimari dokümanında.
 - #64 paralel geliştirme altyapısı (PR): özellik sözlükleri (`locales/features/*.json`) ve admin sayfa kaydı (`features/<navKey>/Page.tsx`). CLAUDE.md'ye kural eklendi.
 - #65 ekran okuyucu desteği (PR): sayfa değişimi duyurusu ve h1 odağı, İçeriğe atla, canlı bölgeler (seçim sayısı, hatalar, kilit bir kez), anahtar adı/açıklama ayrımı, alerjenler liste; erişilebilirlik ağacı testleri ve 320 px. `docs/design.md` güncellendi. Gerçek cihazda VoiceOver denemesi bekleniyor.
+- Ingest: `raw/2026-12-04-yetkili-yonetimi.md`. Birden fazla catering yöneticisi ve firma yetkilisi, kişi başına birden fazla firma. `roles.md` güncellendi; issue #70 açıldı; açık sorular #17, #18. #12 PR'ından açık sorular #19, #20.
