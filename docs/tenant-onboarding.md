@@ -39,7 +39,7 @@ Gizli olmayan değerler (Supabase URL, anon key, zone adı) `tenant.json` içind
 `deploy-tenant` workflow'u (`workflow_dispatch`, girdi: `tenant`) şunları idempotent olarak yapar:
 
 1. Supabase: `db push`, Edge Function deploy, function secret'ları, storage bucket'ları, Auth ayarları.
-   - Function secret'ları `tenant.json`'dan: `ADMIN_URL` (`https://admin.<root>`), `TENANT_NAME`, `DEFAULT_LOCALE`, `LOCALES`.
+   - Function secret'ları `tenant.json`'dan: `ADMIN_URL` (`https://admin.<root>`), `TENANT_NAME`, `DEFAULT_LOCALE`, `LOCALES`. Cloudflare provizyonundan: `LANDING_DEPLOY_HOOK_URL` (landing Pages projesinin deploy hook'u).
    - Auth: yeni kayıt kapalı; site URL `https://admin.<root>`; yönlendirme adresleri `https://admin.<root>/**`; davet ve şifre sıfırlama şablonları `supabase/templates/` (konu satırları tenant adı ve varsayılan dille); özel SMTP (#31).
 2. Cloudflare: `<slug>-landing`, `<slug>-admin`, `<slug>-menu` Pages projeleri; custom domain'ler (`domain.com`, `www`, `admin.`, `menu.`); DNS kayıtları; landing deploy hook'u (URL'si Supabase function secret'ına yazılır).
 3. Üç sitenin build ve deploy'u.
