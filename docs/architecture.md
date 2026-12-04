@@ -9,12 +9,17 @@ Bu bir SaaS değil. Her müşteri kendi kurulumunu alır:
 - **Kod** bu repoda ortak. Müşteriye özel ayarlar `tenants/<slug>/tenant.json` içinde. Gizli bilgiler GitHub'da tenant başına ayrı **Environment** (`tenant-<slug>`) secret'larında tutulur.
 
 ```
-GitHub Actions (workflow_dispatch: tenant=aroma-yemek)
-   │  Environment: tenant-aroma-yemek  (SUPABASE_*, CLOUDFLARE_*)
-   ├─► supabase db push + functions deploy        → müşterinin Supabase projesi
-   └─► landing / admin / menu build + deploy       → müşterinin Cloudflare Pages projeleri
-                                                      domain.com · admin.domain.com · menu.domain.com
+GitHub Actions › Tenant deploy (workflow_dispatch: tenant, targets, dry_run | repository_dispatch: publish-landing)
+   plan (girdi + tenant.json doğrulama, secret yok)
+   │  Environment: tenant-<slug>  (SUPABASE_*, CLOUDFLARE_API_TOKEN, PUBLISH_GITHUB_TOKEN)
+   ├─► db: bekleyen migration'lar, bucket kontrolü, Auth      → müşterinin Supabase projesi
+   ├─► functions: secret'lar + deploy                          → müşterinin Supabase projesi
+   ├─► build (TENANT=<slug>, secret yok) → wrangler pages deploy → müşterinin Cloudflare Pages projeleri
+   │                                                             domain.com · admin.domain.com · menu.domain.com
+   └─► özet: sürüm (git sha), iş sonuçları, adresler
 ```
+
+`.github/workflows/deploy-tenant.yml` (#32): bir iş başarısızsa sonrakiler çalışmaz (başarısız migration'da site deploy'u yok); secret'lar yalnızca environment'lı işlerde ve yalnızca kullanan adımın `env`'inde; aksiyonlar commit SHA'sına, Supabase CLI ve wrangler sürüme sabit; `permissions` iş başına en dar; girdiler betiğe değil `env`'e yazılır ve `infra/scripts/deploy-plan.ts` ile doğrulanır; deploy yalnızca `main`'den. Kurulum script'leri: `infra/scripts/provision-*.ts` (aşağıda).
 
 ## Alan adları
 
