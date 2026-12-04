@@ -1,0 +1,12 @@
+<!-- #6 Şifre sıfırlama. {{ .Data.* }} davet sırasında user_metadata'ya yazılır. -->
+{{ if eq .Data.locale "en" }}
+<h2>{{ .Data.tenant_name }}: reset your password</h2>
+<p>We received a request to reset the password for {{ .Email }}. Use the link below to choose a new one.</p>
+<p><a href="{{ .ConfirmationURL }}">Reset my password</a></p>
+<p>If you did not request this, you can ignore this email; your password stays the same.</p>
+{{ else }}
+<h2>{{ .Data.tenant_name }}: şifre sıfırlama</h2>
+<p>{{ .Email }} hesabı için şifre sıfırlama isteği aldık. Yeni şifrenizi aşağıdaki bağlantıdan belirleyin.</p>
+<p><a href="{{ .ConfirmationURL }}">Şifremi sıfırla</a></p>
+<p>Bu isteği siz yapmadıysanız e-postayı yok sayabilirsiniz; şifreniz değişmez.</p>
+{{ end }}

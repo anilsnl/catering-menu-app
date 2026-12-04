@@ -16,3 +16,6 @@
 - Ingest: `raw/2026-12-04-kapanis-firma-bazli.md`. Kapanış firma bazında elle girilir (sabit 60 dk kuralı yok); paketleme listesi tek sütun kalır. Açık soru 11 kapandı, 12 eklenip kapandı.
 - #1 monorepo iskeleti (PR): pnpm + Turbo; Vite/React 19 admin ve menü, Astro landing; @cma/ui, @cma/i18n, @cma/config (zod), @cma/supabase; Supabase CLI v3 `config.jsonc`. CLAUDE.md komutları güncellendi.
 - #5 veri modeli (PR): şema Aroma Yemek Supabase projesine (aroma app, eu-west-1) uygulandı; 22 pgTAP testi gerçek veritabanında geçti; mimari dokümandaki veri modeli koda göre güncellendi.
+
+## 2026-12-04
+- #6 roller ve RLS (PR): politikalar Aroma Yemek projesine uygulandı; 29 RLS testi gerçek veritabanında geçti (geri alınan işlemde). `invite-user` Edge Function'ı deploy edildi. roles.md, mimari ve tenant kurulum dokümanı güncellendi.

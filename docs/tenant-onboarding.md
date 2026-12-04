@@ -37,13 +37,15 @@ Gizli olmayan değerler (Supabase URL, anon key, zone adı) `tenant.json` içind
 
 `deploy-tenant` workflow'u (`workflow_dispatch`, girdi: `tenant`) şunları idempotent olarak yapar:
 
-1. Supabase: `db push`, Edge Function deploy, function secret'ları, storage bucket'ları, Auth ayarları (site URL, yönlendirme adresleri).
+1. Supabase: `db push`, Edge Function deploy, function secret'ları, storage bucket'ları, Auth ayarları.
+   - Function secret'ları `tenant.json`'dan: `ADMIN_URL` (`https://admin.<root>`), `TENANT_NAME`, `DEFAULT_LOCALE`, `LOCALES`.
+   - Auth: yeni kayıt kapalı; site URL `https://admin.<root>`; yönlendirme adresleri `https://admin.<root>/**`; davet ve şifre sıfırlama şablonları `supabase/templates/` (konu satırları tenant adı ve varsayılan dille); özel SMTP (#31).
 2. Cloudflare: `<slug>-landing`, `<slug>-admin`, `<slug>-menu` Pages projeleri; custom domain'ler (`domain.com`, `www`, `admin.`, `menu.`); DNS kayıtları; landing deploy hook'u (URL'si Supabase function secret'ına yazılır).
 3. Üç sitenin build ve deploy'u.
 
 ## 5. İlk veri [Manuel + Script]
 
-- [ ] İlk `catering_admin` kullanıcısını davet et (script: `infra/scripts/invite-admin`).
+- [ ] İlk `catering_admin` kullanıcısını davet et: `SUPABASE_SERVICE_ROLE_KEY=… node infra/scripts/invite-admin.mjs <slug> <e-posta> "<Ad Soyad>"`. Sonraki kullanıcılar admin panelinden davet edilir.
 - [ ] Yemekleri ve fotoğrafları gir; firmaları, paketleri ve çalışanları Excel ile içe aktar.
 - [ ] Firma QR afişlerini yazdır.
 

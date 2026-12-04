@@ -729,6 +729,7 @@ export type Database = {
       }
       is_i18n: { Args: { p: Json }; Returns: boolean }
       is_service_day: { Args: { p_day: string }; Returns: boolean }
+      landing_content: { Args: Record<PropertyKey, never>; Returns: Json }
       monthly_reconciliation: {
         Args: { p_firm_id: string; p_month: string }
         Returns: {
