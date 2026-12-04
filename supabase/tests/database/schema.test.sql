@@ -3,12 +3,14 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(22);
+select plan(23);
 
 -- Sabit kimliklerle test verisi
 create temp table t as
 select
   date_trunc('week', now() at time zone 'Europe/Istanbul')::date + 14 as mon,
+  (now() at time zone 'Europe/Istanbul')::date as today,
+  date_trunc('week', now() at time zone 'Europe/Istanbul')::date as this_mon,
   date_trunc('week', now() at time zone 'Europe/Istanbul')::date - 7 as past_mon,
   (select id from public.categories where key = 'soup') as c_soup,
   (select id from public.categories where key = 'main') as c_main;
@@ -60,6 +62,9 @@ select ok(public.is_service_day((select mon + 5 from t)), 'cumartesi takvimden a
 select ok(not public.is_service_day((select mon + 1 from t)), 'iş günü takvimden kapatılabilir');
 
 -- Menü
+-- Kurulum: yayındaki menüye kalem eklenir. #14'ün kapanış kilidi test saatine göre bugünü
+-- kilitleyebileceği için kurulumda atlanır (yalnızca postgres; kilidin kendisini weekly_menu.test.sql sınar).
+set local app.bypass_menu_lock = 'on';
 insert into public.weekly_menus (id, package_id, week_start, status)
   values ('00000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-00000000a001', (select mon from t), 'published');
 insert into public.menu_items (weekly_menu_id, day, category_id, dish_id) values
@@ -72,40 +77,59 @@ select throws_ok(
     values ('00000000-0000-0000-0000-0000000000b1', (select mon + 9 from t), (select c_soup from t), '00000000-0000-0000-0000-00000000d003')$$,
   'P0001', null, 'menü satırı hafta dışında olamaz');
 
--- Seçimler
+-- Seçimler: bugün, bu haftanın menüsünden. Kapanış gün sonuna alınır ki test saatten bağımsız olsun.
+update public.firms set cutoff_time = '23:59:59' where id = '00000000-0000-0000-0000-00000000f001';
+insert into public.service_days values ((select today from t), true, 'Test')
+  on conflict (day) do update set is_open = true;
+insert into public.weekly_menus (id, package_id, week_start, status)
+  values ('00000000-0000-0000-0000-0000000000b2', '00000000-0000-0000-0000-00000000a001', (select this_mon from t), 'published');
+insert into public.menu_items (weekly_menu_id, day, category_id, dish_id) values
+  ('00000000-0000-0000-0000-0000000000b2', (select today from t), (select c_main from t), '00000000-0000-0000-0000-00000000d001'),
+  ('00000000-0000-0000-0000-0000000000b2', (select today from t), (select c_main from t), '00000000-0000-0000-0000-00000000d002'),
+  ('00000000-0000-0000-0000-0000000000b2', (select today from t), (select c_soup from t), '00000000-0000-0000-0000-00000000d003');
+set local app.bypass_menu_lock = 'off';
 select lives_ok(
   $$insert into public.selections (employee_id, day, category_id, dish_id)
-    values ('00000000-0000-0000-0000-00000000e001', (select mon from t), (select c_main from t), '00000000-0000-0000-0000-00000000d001')$$,
+    values ('00000000-0000-0000-0000-00000000e001', (select today from t), (select c_main from t), '00000000-0000-0000-0000-00000000d001')$$,
   'yayındaki menüden seçim yapılır');
 select is((select firm_id from public.selections where employee_id = '00000000-0000-0000-0000-00000000e001'),
   '00000000-0000-0000-0000-00000000f001'::uuid, 'seçimin firması çalışandan doldurulur');
 select throws_ok(
   $$insert into public.selections (employee_id, day, category_id, dish_id)
-    values ('00000000-0000-0000-0000-00000000e001', (select mon from t), (select c_main from t), '00000000-0000-0000-0000-00000000d002')$$,
+    values ('00000000-0000-0000-0000-00000000e001', (select today from t), (select c_main from t), '00000000-0000-0000-0000-00000000d002')$$,
   '23505', null, 'aynı gün aynı kategoride ikinci seçim yok');
 select lives_ok(
   $$insert into public.selections (employee_id, day, category_id, dish_id)
-    values ('00000000-0000-0000-0000-00000000e001', (select mon from t), (select c_main from t), '00000000-0000-0000-0000-00000000d002')
+    values ('00000000-0000-0000-0000-00000000e001', (select today from t), (select c_main from t), '00000000-0000-0000-0000-00000000d002')
     on conflict (employee_id, day, category_id) do update set dish_id = excluded.dish_id$$,
   'seçim upsert ile değiştirilir');
 select throws_ok(
   $$insert into public.selections (employee_id, day, category_id, dish_id)
-    values ('00000000-0000-0000-0000-00000000e001', (select mon from t), (select c_main from t), '00000000-0000-0000-0000-00000000d004')
+    values ('00000000-0000-0000-0000-00000000e001', (select today from t), (select c_main from t), '00000000-0000-0000-0000-00000000d004')
     on conflict (employee_id, day, category_id) do update set dish_id = excluded.dish_id$$,
   'P0001', null, 'menüde olmayan yemek seçilemez');
+-- mon: iki hafta sonrası, servis günü, yayınlanmış menüde; yine de seçilemez
 select throws_ok(
   $$insert into public.selections (employee_id, day, category_id, dish_id)
-    values ('00000000-0000-0000-0000-00000000e001', (select mon + 1 from t), (select c_soup from t), '00000000-0000-0000-0000-00000000d003')$$,
-  'P0001', null, 'kapalı günde seçim yapılamaz');
+    values ('00000000-0000-0000-0000-00000000e001', (select mon from t), (select c_main from t), '00000000-0000-0000-0000-00000000d001')$$,
+  'P0001', 'Bu haftanın seçimi henüz açılmadı', 'sonraki haftanın günü seçilemez (yalnızca önizleme)');
 select throws_ok(
   $$insert into public.selections (employee_id, day, category_id, dish_id)
-    values ('00000000-0000-0000-0000-00000000e002', (select mon from t), (select c_soup from t), '00000000-0000-0000-0000-00000000d003')$$,
+    values ('00000000-0000-0000-0000-00000000e002', (select today from t), (select c_soup from t), '00000000-0000-0000-0000-00000000d003')$$,
   'P0001', null, 'pasif çalışan seçim yapamaz');
+update public.service_days set is_open = false where day = (select today from t);
+select throws_ok(
+  $$insert into public.selections (employee_id, day, category_id, dish_id)
+    values ('00000000-0000-0000-0000-00000000e001', (select today from t), (select c_soup from t), '00000000-0000-0000-0000-00000000d003')$$,
+  'P0001', 'Bu gün servis günü değil', 'kapalı günde seçim yapılamaz');
 
--- Raporlar
+-- Raporlar (seçim kuralları burada konu değil; bakım atlatmasıyla eklenir)
+set local app.bypass_selection_rules = 'on';
 insert into public.selections (employee_id, day, category_id, dish_id) values
+  ('00000000-0000-0000-0000-00000000e001', (select mon from t), (select c_main from t), '00000000-0000-0000-0000-00000000d002'),
   ('00000000-0000-0000-0000-00000000e003', (select mon from t), (select c_main from t), '00000000-0000-0000-0000-00000000d002'),
   ('00000000-0000-0000-0000-00000000e003', (select mon from t), (select c_soup from t), '00000000-0000-0000-0000-00000000d003');
+reset app.bypass_selection_rules;
 select is(
   (select portions::int from public.daily_portions((select mon from t)) where dish_id = '00000000-0000-0000-0000-00000000d002'),
   2, 'daily_portions yemek bazında sayar');

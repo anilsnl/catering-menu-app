@@ -31,3 +31,4 @@
 - #26 mutabakat veri tarafı (PR): `monthly_reconciliation`'a aktif/seçmeyen/kapanış ve açık yetki kontrolü; 8 pgTAP testi.
 - #10 KVKK (PR): saklama süreleri ve anonimleştirme (ADR 0004), `docs/kvkk/veri-envanteri.md`; açık sorular #13 ve #14 eklendi.
 - #34 kurulum dokümanı (PR): elle kurulum yolu gerçek komutlarla, müşteri/geliştirici ayrımı, sorun giderme. Deploy hook kısıtı bulundu, açık soru #15.
+- Ingest: `raw/2026-12-04-secim-haftasi.md`. Açık soru #16 karara bağlandı: seçim penceresi içinde bulunulan hafta. `validate_selection` sunucuda uyguluyor (`not_open_yet`); glossary ve overview güncellendi.

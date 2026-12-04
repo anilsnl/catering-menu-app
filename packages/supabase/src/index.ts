@@ -13,6 +13,7 @@ export const dbErrorHints = [
   "closed_day",
   "cutoff_passed",
   "not_on_menu",
+  "not_open_yet",
 ] as const;
 export type DbErrorHint = (typeof dbErrorHints)[number];
 
@@ -26,6 +27,7 @@ export const employeeErrors = [
   "closed_day",
   "cutoff_passed",
   "not_on_menu",
+  "not_open_yet",
 ] as const;
 export type EmployeeError = (typeof employeeErrors)[number];
 
@@ -77,7 +79,15 @@ export type EmployeeWeekResult =
 /** `employee_select` dönüşü. */
 export type EmployeeSelectResult =
   | { ok: true }
-  | Fail<"session_invalid" | "invalid" | "inactive" | "closed_day" | "cutoff_passed" | "not_on_menu">;
+  | Fail<
+      | "session_invalid"
+      | "invalid"
+      | "inactive"
+      | "closed_day"
+      | "cutoff_passed"
+      | "not_on_menu"
+      | "not_open_yet"
+    >;
 
 /** `import_employees` satır girdisi. Telefonun yalnızca son 4 hanesi gönderilir (ADR 0002); `phone` alanı reddedilir. */
 export type EmployeeImportRow = { first_name: string; last_name: string; last4: string };
