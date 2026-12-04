@@ -51,3 +51,4 @@
 - Ingest: `raw/2026-12-04-kararlar-roller-menu-pwa.md`. Açık sorular 17–20 karara bağlandı; 21–25 eklendi (21–23 karar, 24 karar + iş, 25 açık). PWA isteği #24'e işlenecek.
 - Ingest: `raw/2026-12-05-firma-qr-afisi.md`. Firma yetkilisi QR afişi ve QR okutamayan cihazlar için firma kodu: issue #77 (#15 ile birlikte).
 - #79 haftalık menü ekranı varsayılan olarak bu haftayla açılıyor (karar, open-questions 23); `defaultWeek` + birim ve e2e testi.
+- #80 pasif yemek veri tarafı (PR): `dish_future_usage` önizleme ve `deactivate_dish` (bırak / gelecek menülerden çıkar, kilitli güne dokunmaz); 16 pgTAP testi.
