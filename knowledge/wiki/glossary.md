@@ -6,7 +6,7 @@
 | **Abone firma** | Catering'in yemek verdiği şirket (örn. Aksoy Lojistik). Tek bir pakete bağlıdır. |
 | **Paket** | Bir firmanın alabileceği menü türü (Standart, Premium, Diyet). Kategori başına kaç seçenek sunulacağını belirler. |
 | **Kategori** | Çorba, Ana yemek, Yardımcı, Tatlı/meyve. Çalışan her kategoriden 1 seçim yapar. |
-| **Yemek kütüphanesi** | Fotoğraf, etiket ve alerjen bilgisiyle kayıtlı tüm yemekler; menüler buradan kurulur. |
+| **Yemek kütüphanesi** | Fotoğraf, etiket ve alerjen bilgisiyle kayıtlı tüm yemekler; menüler buradan kurulur. Yemek silinmez, **pasife alınır**: pasif yemek yeni menüye eklenemez (veritabanı kuralı) ama geçmiş menülerde görünmeye devam eder. |
 | **Haftalık menü** | Bir paket için Pazartesi–Cuma günlerine atanmış yemekler. Taslak ya da yayında olur. |
 | **Servis günü** | Menü sunulan ve seçim yapılan gün. Varsayılan iş günlerinden gelir; admin takvimden herhangi bir günü açıp kapatabilir (hafta sonu dahil). |
 | **Kapanış saati** | Günlük seçimin kilitlendiği saat. Firma bazında ayarlanabilir; boşsa tenant varsayılanı (10:30). Sunucuda uygulanır. |

@@ -111,10 +111,10 @@ Kaynak: `supabase/migrations/` (ilk şema: `20261204142112_init_schema.sql`). Ti
 - **Kontenjan:** Aktif çalışan sayısı `firms.quota`'yı aşamaz; kontenjan aktif sayının altına indirilemez.
 - **Teslim ve kapanış:** Her firmanın teslim saati ve kapanış saati ayrı girilir; sabit bir fark kuralı yoktur. Kapanış boşsa tenant varsayılanı. Firmalar farklı saatlerde kapandığı için mutfak dökümü ve etiketler dalga dalga basılır; sıra teslim saatine göredir.
 - **Seçim:** Yalnızca aktif çalışan, servis gününde, firmanın kapanış saatinden önce ve yayındaki menüde olan yemeği seçebilir. Bakım için `app.bypass_selection_rules` ayarıyla, yalnızca postgres/service_role atlayabilir.
-- **Menü satırı:** Haftanın içinde olmalı, yemeğin kategorisiyle aynı kategoride durmalı.
+- **Menü satırı:** Haftanın içinde olmalı, yemeğin kategorisiyle aynı kategoride durmalı; pasif yemek menüye eklenemez (`dish_inactive`). Pasife alma silme değildir: geçmiş menü satırları ve seçimler kalır, çalışan geçmiş menüde yemeği görmeye devam eder.
 - **Yardımcılar:** `effective_cutoff(firm)`, `is_service_day(day)`, `selection_deadline(firm, day)`, `normalize_name(text)`. Soyad karşılaştırma anahtarı Türkçe karakterden bağımsız.
-- **Raporlar** (security invoker, RLS'e tabi): `daily_portions(day)`, `firm_participation(day)`, `monthly_reconciliation(firm, month)`; görünüm: `employee_login_conflicts`.
-- Hata ipuçları (`hint`): `quota_exceeded`, `quota_below_active`, `day_outside_week`, `category_mismatch`, `inactive`, `closed_day`, `cutoff_passed`, `not_on_menu`. Arayüz bunları çeviri anahtarına eşler.
+- **Raporlar** (security invoker, RLS'e tabi): `daily_portions(day)`, `firm_participation(day)`, `monthly_reconciliation(firm, month)`; görünümler: `employee_login_conflicts`, `dish_last_used` (yemeğin menüde olduğu en son gün; yemek kütüphanesi kartları).
+- Hata ipuçları (`hint`): `quota_exceeded`, `quota_below_active`, `day_outside_week`, `category_mismatch`, `dish_inactive`, `inactive`, `closed_day`, `cutoff_passed`, `not_on_menu`. Arayüz bunları çeviri anahtarına eşler.
 
 Tüm tablolarda RLS açık; politikalar yukarıda, Roller › Uygulama bölümünde. `login_attempts` hiçbir API rolüne açık değildir.
 
