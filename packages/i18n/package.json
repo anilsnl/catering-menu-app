@@ -4,7 +4,9 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./react": "./src/react.ts"
+    "./react": "./src/react.ts",
+    "./features/admin": "./src/features/admin.ts",
+    "./features/menu": "./src/features/menu.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"
