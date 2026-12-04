@@ -82,7 +82,8 @@ export type EmployeeSelectResult =
 /** `import_employees` satır girdisi. Telefonun yalnızca son 4 hanesi gönderilir (ADR 0002); `phone` alanı reddedilir. */
 export type EmployeeImportRow = { first_name: string; last_name: string; last4: string };
 
-export type EmployeeImportStatus = "insert" | "reactivate" | "exists" | "duplicate" | "invalid" | "quota_exceeded";
+export type EmployeeImportStatus =
+  "insert" | "reactivate" | "exists" | "duplicate" | "invalid" | "quota_exceeded";
 
 /** `import_employees` dönüşü: önce `p_dry_run = true` ile önizleme, onaydan sonra aynı satırlarla yazma. */
 export type EmployeeImportResult = {
