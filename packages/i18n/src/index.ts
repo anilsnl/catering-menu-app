@@ -6,16 +6,16 @@ import { buildResources, type Dict } from "./resources.ts";
 /**
  * Arayüz metinleri ve biçimlendirme. Anahtarlar `ad-alanı.anahtar` biçiminde
  * (`common`, `format`, `admin`, `menu`, `landing`); `tr.json` kaynak, `en.json` çeviri.
- * Ekrana özel metinler `locales/features/<özellik>.<dil>.json` dosyalarında; ana sözlüğe birleştirilir.
+ * Ekrana özel metinler `locales/features/<uygulama>-<özellik>.<dil>.json` dosyalarında; her uygulama yalnızca
+ * kendi sözlüklerini (`@cma/i18n/features/admin` | `menu`) `createI18n`'e verir, ana sözlüğe birleştirilir.
  * Hangi dillerin yükleneceğini tenant belirler (`tenant.json › i18n`).
  */
 export const supportedLocales = ["tr", "en"] as const;
 export type Locale = (typeof supportedLocales)[number];
 export const defaultLocale: Locale = "tr";
 
-/** Özellik sözlükleri: `locales/features/<özellik>.<dil>.json` (ör. `admin-dishes.tr.json`). */
-const featureFiles = import.meta.glob<Dict>("./locales/features/*.json", { eager: true, import: "default" });
-export const resources: Record<Locale, Dict> = buildResources<Locale>({ tr, en }, featureFiles);
+/** Ana sözlükler. Özellik sözlükleri burada değil, uygulamanın `createI18n` çağrısında eklenir (#75). */
+export const resources: Record<Locale, Dict> = { tr, en };
 
 /** Kullanıcı dil tercihinin saklandığı `localStorage` anahtarı. Her uygulama kendi alan adında olduğundan tenant'a göre ayrışır. */
 export const LOCALE_STORAGE_KEY = "cma.locale";
@@ -80,6 +80,11 @@ export type CreateI18nOptions = TenantLocales & {
   storage?: LocaleStorage;
   /** Varsayılan: `navigator.languages` */
   browser?: readonly string[];
+  /**
+   * Uygulamanın özellik sözlükleri: `import features from "@cma/i18n/features/admin"`.
+   * Yalnızca verilen dosyalar pakete girer; anahtar ana sözlüğü ezemez.
+   */
+  features?: Record<string, Dict>;
 };
 
 /**
@@ -98,9 +103,10 @@ export function createI18n(options: CreateI18nOptions): I18n {
   }
   const lng = detectLocale({ locales, defaultLocale: fallback, stored, browser });
 
+  const dicts = options.features ? buildResources<Locale>(resources, options.features) : resources;
   const instance = createInstance();
   void instance.init({
-    resources: Object.fromEntries(locales.map((l) => [l, { translation: resources[l] }])),
+    resources: Object.fromEntries(locales.map((l) => [l, { translation: dicts[l] }])),
     lng,
     fallbackLng: fallback,
     supportedLngs: [...locales],

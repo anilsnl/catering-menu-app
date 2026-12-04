@@ -71,6 +71,18 @@ describe("createI18n", () => {
     expect(i18n.hasResourceBundle("en", "translation")).toBe(false);
   });
 
+  it("uygulamanın verdiği özellik sözlüklerini ana sözlüğe ekler; vermezse yüklemez", () => {
+    const base = { locales: ["tr"] as const, defaultLocale: "tr" as const, browser: [] };
+    const features = { "./locales/features/admin-ornek.tr.json": { admin: { ornek: { baslik: "Örnek" } } } };
+    expect(createI18n({ ...base, storage: memoryStorage(), features }).t("admin.ornek.baslik")).toBe("Örnek");
+    expect(createI18n({ ...base, storage: memoryStorage() }).t("admin.ornek.baslik")).toBe(
+      "admin.ornek.baslik",
+    );
+    expect(createI18n({ ...base, storage: memoryStorage(), features }).t("admin.title")).toBe(
+      "Yönetim paneli",
+    );
+  });
+
   it("dil değişimi anında uygulanır ve kalıcıdır", async () => {
     const storage = memoryStorage();
     const opts = { locales: ["tr", "en"] as const, defaultLocale: "tr" as const, storage, browser: [] };

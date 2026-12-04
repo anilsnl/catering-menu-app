@@ -20,7 +20,7 @@ Catering firmaları için tenant başına kurulan menü seçim sistemi. Önce `R
 
 - Varsayılan `tr`, ikinci dil `en`. Desteklenen diller `tenant.json › i18n.locales`.
 - Arayüzde sabit metin yazılmaz; her metin `packages/i18n` sözlüklerinden gelir (`tr.json` kaynak, `en.json` çeviri).
-- Ekrana özel metinler `packages/i18n/src/locales/features/<özellik>.<dil>.json` dosyalarına yazılır (ana sözlüğe birleşir, anahtar ezemez); böylece ekranlar paralel geliştirilir.
+- Ekrana özel metinler `packages/i18n/src/locales/features/<uygulama>-<özellik>.<dil>.json` dosyalarına yazılır (`admin-dishes.tr.json`, `menu-…`); ana sözlüğe birleşir, anahtar ezemez; böylece ekranlar paralel geliştirilir. Önek dosyanın hangi uygulamanın paketine gireceğini belirler: admin metinleri telefondaki menü paketine girmez.
 - Çevrilebilir içerik (yemek adı/açıklaması, paket adı, landing metinleri) `jsonb` `*_i18n` kolonlarında tutulur ve varsayılan dile düşer.
 - Tarih, saat ve sayılar `Intl` ile tenant'ın `timezone` değerine göre biçimlenir.
 
