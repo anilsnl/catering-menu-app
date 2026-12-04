@@ -4,7 +4,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(36);
+select plan(38);
 
 -- ---------------------------------------------------------------------------
 -- Test verisi (postgres olarak)
@@ -275,6 +275,24 @@ set local role anon;
 select throws_ok(
   $$select * from public.menu_day_deadlines('00000000-0000-0000-0000-00000000a001', (select far_mon from k))$$,
   '42501', null, 'anon kapanış hesabını çağıramaz');
+
+-- ---------------------------------------------------------------------------
+-- Firması olmayan paket silinince (#13) yayındaki geçmiş haftası kilide takılmaz
+-- ---------------------------------------------------------------------------
+reset role;
+insert into public.weekly_menus (id, package_id, week_start, status) values
+  ('00000000-0000-0000-0000-0000000000b9', '00000000-0000-0000-0000-00000000a003', (select past_mon from k), 'draft');
+insert into public.menu_items (weekly_menu_id, day, category_id, dish_id) values
+  ('00000000-0000-0000-0000-0000000000b9', (select past_mon from k), (select c_main from k), '00000000-0000-0000-0000-00000000d001');
+update public.weekly_menus set status = 'published' where id = '00000000-0000-0000-0000-0000000000b9';
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
+select lives_ok(
+  $$delete from public.packages where id = '00000000-0000-0000-0000-00000000a003'$$,
+  'firması olmayan paket, yayındaki geçmiş haftasıyla birlikte silinebilir');
+select is(
+  (select count(*)::int from public.weekly_menus where id = '00000000-0000-0000-0000-0000000000b9'),
+  0, 'paketin haftası da silindi (cascade)');
 
 reset role;
 select * from finish();

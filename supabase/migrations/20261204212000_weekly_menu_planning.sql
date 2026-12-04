@@ -127,6 +127,13 @@ begin
     end if;
   end if;
 
+  -- Paket silinirken gelen cascade kilide takılmaz: paket ancak hiçbir firma ona bağlı değilken
+  -- silinebilir (firms.package_id on delete restrict), yani menüyü gören çalışan yoktur. Cascade
+  -- anında paket satırı artık görünmez. Seçimler menüye değil firma/gün/yemeğe bağlı (#13).
+  if tg_op = 'DELETE' and not exists (select 1 from public.packages where id = old.package_id) then
+    return old;
+  end if;
+
   if tg_op <> 'INSERT'
      and old.status = 'published'
      and not app.menu_lock_bypassed()
