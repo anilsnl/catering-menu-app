@@ -99,7 +99,7 @@ Catering firmasının birden fazla yöneticisi, her firmanın birden fazla yetki
 
 ## Haftalık menü (#14)
 
-- `/haftalik-menu?hafta=<pazartesi>&paket=<id>`; varsayılan gelecek hafta ve ilk aktif paket. Kolonlar haftanın servis günleri: varsayılan iş günleri her zaman (kapatılmışsa soluk "Kapalı"), diğer günler yalnızca açıldıysa. Gün başlığındaki menüden `service_days` yazılır.
+- `/haftalik-menu?hafta=<pazartesi>&paket=<id>`; varsayılan bu hafta (#79) ve ilk aktif paket. Kolonlar haftanın servis günleri: varsayılan iş günleri her zaman (kapatılmışsa soluk "Kapalı"), diğer günler yalnızca açıldıysa. Gün başlığındaki menüden `service_days` yazılır.
 - Kategoriler ve boş yuvalar paket kuralından (`package_rules.option_count`); eksik/fazla uyarıları gün ve kategori adıyla, uyarı varken yayın onay ister. Sürükle-bırak yok; her satırda klavyeyle kullanılabilen işlem menüsü (yukarı/aşağı, başka güne taşı, çıkar).
 - **Menü kapanışı** `menu_edit_deadline(paket, gün)`: paketi kullanan aktif firmaların en erken kapanışı ile tenant varsayılanının küçüğü. Yayındaki haftada bu an geçmiş günün `menu_items` satırı eklenemez, değiştirilemez, silinemez; kilitli günü olan yayındaki hafta taslağa alınamaz, silinemez (`menu_locked`). Taslak serbest. Yayın zamanı (`published_at`) trigger'da yazılır. Bakım: `app.bypass_menu_lock` (yalnızca postgres/service_role).
 - **Önceki haftayı kopyala** `copy_week(paket, kaynak, hedef)`: yalnızca catering admin, tek işlem; hedef taslak ve boş olmalı (`menu_published`, `week_not_empty`, `source_empty`); pasif yemekleri ve hedefte kapalı günleri atlar.
