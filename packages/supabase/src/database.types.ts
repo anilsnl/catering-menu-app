@@ -770,6 +770,20 @@ export type Database = {
         Args: { p_day: string; p_firm_id: string }
         Returns: string
       }
+      set_firm_logo: {
+        Args: { p_firm_id: string; p_key: string }
+        Returns: undefined
+      }
+      unused_images: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          bucket_id: string
+          bytes: number
+          image_key: string
+          last_created: string
+          objects: number
+        }[]
+      }
     }
     Enums: {
       [_ in never]: never
