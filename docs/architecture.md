@@ -70,6 +70,8 @@ Catering firmasının birden fazla yöneticisi, her firmanın birden fazla yetki
 - Davet ve şifre sıfırlama bağlantıları `/auth/set-password`'e döner. Şifre en az 10 karakter: arayüz ve Supabase Auth `minimum_password_length` (yerelde `supabase/config.jsonc`, uzakta Dashboard › Authentication).
 - "Şifremi unuttum" hesabın var olup olmadığını söylemez.
 - Telefon genişliğinde kenar menü yerine üst çubuk ve alttan açılan menü.
+- Birden fazla firması olan firma yetkilisi (#70): kenar menüde (telefonda menü sayfasında) firma seçici; tek firması olana gösterilmez. Seçim adreste `?firma=<id>`; bölüm bağlantıları seçimi taşır, yoksa ya da geçersiz/yetkisizse adres ilk firmaya düzeltilir. Ekranlar seçili firmayı `useSelectedFirm()` (`apps/admin/src/layout/useSelectedFirm.ts`) ile okur. Yetki yine RLS'de.
+- Yöneticiler (`/yoneticiler`, #70, yalnızca catering yöneticisi): ekleme önce `grant_admin`; `invite_required` ise `invite-user`; davet 409 `user_exists` dönerse `grant_admin` bir kez daha. `?firma=<id>` firma yetkililerini süzer (firma detayı #15 buraya bu filtreyle bağlanacak). Hata ipuçları `admin.admins.errors.<hint>` metnine eşlenir. Veri kuralları: › Yönetici yönetimi (#72).
 
 ## Menü girişi (#20)
 

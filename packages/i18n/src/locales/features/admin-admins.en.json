@@ -1,0 +1,93 @@
+{
+  "admin": {
+    "admins": {
+      "eyebrow": "People who use the panel and their company access",
+      "tabs": {
+        "label": "User type",
+        "catering": "Catering admins",
+        "firm": "Company admins"
+      },
+      "count_one": "{{count}} person",
+      "count_other": "{{count}} people",
+      "addCatering": "Add admin",
+      "addFirm": "Add company admin",
+      "filter": {
+        "label": "Company",
+        "all": "All companies"
+      },
+      "empty": "No one here yet.",
+      "emptyFiltered": "This company has no admins.",
+      "you": "You",
+      "pending": "Invitation pending",
+      "lastSignIn": "Last sign-in: {{date}}",
+      "noFirm": "No company",
+      "form": {
+        "titleCatering": "Add catering admin",
+        "titleFirm": "Add company admin",
+        "intro": "People who already have an account are added without an invitation. Otherwise they get an invitation email to set their password.",
+        "email": "Email",
+        "fullName": "Full name",
+        "fullNameHint": "Shown in the invitation email and in the list.",
+        "firm": "Company",
+        "firmPlaceholder": "Choose a company",
+        "submit": "Add",
+        "sending": "Adding…",
+        "errors": {
+          "email": "Enter a valid email address.",
+          "fullName": "Full name must be 2–120 characters.",
+          "firm": "Choose a company."
+        }
+      },
+      "result": {
+        "linked": "{{name}} already had an account and was added to {{firm}}. No invitation email was sent.",
+        "restored": "{{name}} already had an account; access was restored. They can sign in with their old password.",
+        "invited": "Invitation sent to {{email}}. They can sign in after setting a password from the link.",
+        "firmAdded": "{{name}} was added to {{firm}}.",
+        "revoked": "{{name}} was removed from {{firm}}.",
+        "removed": "{{name}} can no longer sign in to the panel. The account remains and can be added again with the same email."
+      },
+      "detail": {
+        "firms": "Companies",
+        "noFirms": "Not linked to any company.",
+        "revoke": "Remove",
+        "revokeLabel": "Remove from {{firm}}",
+        "addToFirm": "Add to company",
+        "addToFirmSubmit": "Add",
+        "allFirms": "Admin of every company.",
+        "access": "Panel access",
+        "remove": "Revoke access",
+        "removeNote": "The account is not deleted; it can be added again with the same email.",
+        "selfNote": "You can't revoke your own access. Another catering admin can.",
+        "lastNote": "The last catering admin can't be removed. Add another admin first."
+      },
+      "confirm": {
+        "revokeTitle": "Remove from company?",
+        "revokeBody": "{{name}} will no longer see the employees and reconciliation of {{firm}}. Their other companies and the company's other admins are not affected.",
+        "revokeYes": "Remove from company",
+        "removeTitle": "Revoke access?",
+        "removeBody": "{{name}} will no longer be able to sign in and all company links are removed. The account remains and can be added again with the same email.",
+        "removeYes": "Revoke access",
+        "no": "Cancel",
+        "working": "Working…"
+      },
+      "errors": {
+        "load": "The list could not be loaded.",
+        "generic": "Something went wrong. Please try again shortly.",
+        "forbidden": "You don't have permission for this.",
+        "invalid": "The details are invalid. Check the email and name.",
+        "invalid_email": "Enter a valid email address.",
+        "invalid_full_name": "Full name must be 2–120 characters.",
+        "invite_failed": "The invitation email could not be sent. Please try again shortly.",
+        "not_found": "Person not found; the list was refreshed.",
+        "firm_not_found": "Company not found. Reload the page and try again.",
+        "already_member": "This person already has this access.",
+        "is_catering_admin": "This person is a catering admin and already sees every company; they can't be added to one.",
+        "role_conflict": "This person is a company admin. To make them a catering admin, revoke their access first, then add them again.",
+        "not_member": "This person is no longer an admin of this company; the list was refreshed.",
+        "not_firm_admin": "Only company admins can be linked to a company.",
+        "self": "You can't revoke your own access. Another catering admin can.",
+        "last_catering_admin": "The last catering admin can't be removed. Add another admin first."
+      }
+    }
+  }
+}

@@ -1,0 +1,93 @@
+{
+  "admin": {
+    "admins": {
+      "eyebrow": "Panele giren kişiler ve firma yetkileri",
+      "tabs": {
+        "label": "Kullanıcı türü",
+        "catering": "Catering yöneticileri",
+        "firm": "Firma yetkilileri"
+      },
+      "count_one": "{{count}} kişi",
+      "count_other": "{{count}} kişi",
+      "addCatering": "Yönetici ekle",
+      "addFirm": "Yetkili ekle",
+      "filter": {
+        "label": "Firma",
+        "all": "Tüm firmalar"
+      },
+      "empty": "Henüz kimse yok.",
+      "emptyFiltered": "Bu firmanın yetkilisi yok.",
+      "you": "Sen",
+      "pending": "Davet bekliyor",
+      "lastSignIn": "Son giriş: {{date}}",
+      "noFirm": "Firması yok",
+      "form": {
+        "titleCatering": "Catering yöneticisi ekle",
+        "titleFirm": "Firma yetkilisi ekle",
+        "intro": "Hesabı olan kişi davetsiz eklenir. Hesabı yoksa şifresini belirlemesi için davet e-postası gider.",
+        "email": "E-posta",
+        "fullName": "Ad soyad",
+        "fullNameHint": "Davet e-postasında ve listede görünür.",
+        "firm": "Firma",
+        "firmPlaceholder": "Firma seç",
+        "submit": "Ekle",
+        "sending": "Ekleniyor…",
+        "errors": {
+          "email": "Geçerli bir e-posta adresi yaz.",
+          "fullName": "Ad soyad 2–120 karakter olmalı.",
+          "firm": "Bir firma seç."
+        }
+      },
+      "result": {
+        "linked": "{{name}} hesabı zaten vardı; {{firm}} firmasına eklendi. Davet e-postası gönderilmedi.",
+        "restored": "{{name}} hesabı zaten vardı; yetkisi yeniden açıldı. Eski şifresiyle giriş yapabilir.",
+        "invited": "Davet gönderildi: {{email}}. Bağlantıdan şifresini belirleyince giriş yapabilir.",
+        "firmAdded": "{{name}}, {{firm}} firmasına eklendi.",
+        "revoked": "{{name}}, {{firm}} firmasından çıkarıldı.",
+        "removed": "{{name}} artık panele giremez. Hesabı durur; aynı e-postayla yeniden eklenebilir."
+      },
+      "detail": {
+        "firms": "Firmaları",
+        "noFirms": "Hiçbir firmaya bağlı değil.",
+        "revoke": "Çıkar",
+        "revokeLabel": "{{firm}} firmasından çıkar",
+        "addToFirm": "Firmaya ekle",
+        "addToFirmSubmit": "Ekle",
+        "allFirms": "Bütün firmalarda yetkili.",
+        "access": "Panel yetkisi",
+        "remove": "Yetkiyi kaldır",
+        "removeNote": "Hesap silinmez; aynı e-postayla yeniden eklenebilir.",
+        "selfNote": "Kendi yetkini kaldıramazsın. Başka bir catering yöneticisi kaldırabilir.",
+        "lastNote": "Son catering yöneticisi kaldırılamaz. Önce başka bir yönetici ekle."
+      },
+      "confirm": {
+        "revokeTitle": "Firmadan çıkarılsın mı?",
+        "revokeBody": "{{name}}, {{firm}} firmasının çalışanlarını ve mutabakatını artık göremez. Diğer firmaları ve o firmanın diğer yetkilileri etkilenmez.",
+        "revokeYes": "Firmadan çıkar",
+        "removeTitle": "Yetki kaldırılsın mı?",
+        "removeBody": "{{name}} panele giremez ve bütün firma bağları silinir. Hesabı durur; aynı e-postayla yeniden eklenebilir.",
+        "removeYes": "Yetkiyi kaldır",
+        "no": "Vazgeç",
+        "working": "İşleniyor…"
+      },
+      "errors": {
+        "load": "Liste yüklenemedi.",
+        "generic": "Bir sorun oluştu. Biraz sonra tekrar dene.",
+        "forbidden": "Bu işlem için yetkin yok.",
+        "invalid": "Bilgiler geçersiz. E-postayı ve adı kontrol et.",
+        "invalid_email": "Geçerli bir e-posta adresi yaz.",
+        "invalid_full_name": "Ad soyad 2–120 karakter olmalı.",
+        "invite_failed": "Davet e-postası gönderilemedi. Biraz sonra tekrar dene.",
+        "not_found": "Kişi bulunamadı; liste yenilendi.",
+        "firm_not_found": "Firma bulunamadı. Sayfayı yenileyip tekrar dene.",
+        "already_member": "Bu kişinin bu yetkisi zaten var.",
+        "is_catering_admin": "Bu kişi catering yöneticisi; bütün firmaları zaten görür, firmaya eklenmez.",
+        "role_conflict": "Bu kişi firma yetkilisi. Catering yöneticisi yapmak için önce yetkisini kaldır, sonra yeniden ekle.",
+        "not_member": "Kişi bu firmada zaten yetkili değil; liste yenilendi.",
+        "not_firm_admin": "Firmaya yalnızca firma yetkilisi bağlanabilir.",
+        "self": "Kendi yetkini kaldıramazsın. Başka bir catering yöneticisi kaldırabilir.",
+        "last_catering_admin": "Son catering yöneticisi kaldırılamaz. Önce başka bir yönetici ekle."
+      }
+    }
+  }
+}

@@ -28,12 +28,16 @@
       "selections": "Günlük Seçimler",
       "landing": "Landing",
       "settings": "Ayarlar",
+      "admins": "Yöneticiler",
       "myEmployees": "Çalışanlarım",
       "reconciliation": "Günlük mutabakat"
     },
     "role": {
       "catering_admin": "Catering yöneticisi",
       "firm_admin": "Firma yetkilisi"
+    },
+    "firmSwitcher": {
+      "label": "Firma"
     },
     "auth": {
       "title": "Yönetim paneline giriş",

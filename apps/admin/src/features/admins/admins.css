@@ -1,0 +1,257 @@
+/* Yöneticiler (#70). Renk ve ölçüler @cma/ui token'larından; ham renk yazılmaz. */
+
+/* ---------- Sayfa duyurusu ---------- */
+.adm-notice {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--tone-success-soft);
+  color: var(--tone-success);
+  font: var(--text-subhead);
+}
+/* Boşken yer kaplamaz ama canlı bölge erişilebilirlik ağacında kalır */
+.adm-notice:empty {
+  margin-block-end: calc(-1 * var(--space-5));
+  padding: 0;
+  background: none;
+}
+
+/* ---------- Sekmeler ---------- */
+.adm-tabs {
+  align-self: flex-start;
+}
+.adm-tabs.cma-segmented--fill {
+  align-self: stretch;
+}
+.adm-tabs .cma-segmented__option {
+  text-align: center;
+  white-space: normal;
+}
+
+/* ---------- Liste ---------- */
+.adm-list-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-5) var(--space-5) var(--space-4);
+  border-bottom: 1px solid var(--separator);
+}
+.adm-list-head__text {
+  min-width: 0;
+}
+.adm-list-head__title {
+  margin: 0;
+  font: var(--text-title);
+}
+.adm-list-head__count {
+  margin: 2px 0 0;
+  font: var(--text-subhead);
+}
+.adm-filter {
+  flex: 1 1 200px;
+  max-width: 280px;
+}
+
+.adm-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.adm-list > li + li {
+  border-top: 1px solid var(--separator);
+}
+
+.cma-row.adm-row {
+  display: grid;
+  grid-template-areas: "avatar text status chevron";
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  column-gap: 14px;
+  row-gap: var(--space-2);
+  min-height: 72px;
+  padding: var(--space-3) var(--space-4);
+}
+.cma-row.adm-row:focus-visible {
+  outline-offset: calc(-1 * var(--space-1));
+}
+.adm-row > .cma-avatar {
+  grid-area: avatar;
+}
+.adm-row__text {
+  display: flex;
+  flex-direction: column;
+  grid-area: text;
+  gap: 2px;
+  min-width: 0;
+}
+.adm-row__name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  font: var(--text-body-strong);
+  overflow-wrap: anywhere;
+}
+.adm-row__email {
+  color: var(--label-secondary);
+  font: var(--text-subhead);
+  overflow-wrap: anywhere;
+}
+.adm-row__firms {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin-top: var(--space-1);
+}
+.adm-row__nofirm {
+  color: var(--label-secondary);
+  font: var(--text-caption);
+}
+.adm-row__status {
+  grid-area: status;
+  justify-self: end;
+  color: var(--label-secondary);
+  font: var(--text-subhead);
+  text-align: right;
+}
+.adm-row__chevron {
+  display: inline-flex;
+  grid-area: chevron;
+  color: var(--label-secondary);
+}
+
+.adm-empty {
+  margin: 0;
+  padding: var(--space-5);
+}
+
+/* ---------- Ekleme formu ---------- */
+.adm-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.adm-form__intro {
+  margin: 0;
+  font: var(--text-subhead);
+}
+.adm-error {
+  margin: 0;
+  color: var(--tone-danger);
+  font: var(--text-subhead);
+}
+
+/* ---------- Kişi detayı ---------- */
+.adm-detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+.adm-detail__meta {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.adm-detail__email {
+  margin: 0;
+  color: var(--label-secondary);
+  overflow-wrap: anywhere;
+}
+.adm-detail__pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.adm-detail__seen {
+  font: var(--text-subhead);
+}
+.adm-detail__notice {
+  margin: 0;
+  color: var(--tone-success);
+  font: var(--text-subhead);
+}
+.adm-detail__notice:empty {
+  margin-block-end: calc(-1 * var(--space-5));
+}
+.adm-detail__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.adm-detail__title {
+  margin: 0;
+  font: var(--text-headline);
+}
+.adm-detail__empty {
+  margin: 0;
+  font: var(--text-subhead);
+}
+.adm-detail__remove {
+  align-self: flex-start;
+}
+
+.adm-firm-list {
+  margin: 0;
+  padding: 0;
+  border-radius: var(--radius-md);
+  background: var(--fill-subtle);
+  list-style: none;
+}
+.adm-firm-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 56px;
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+}
+.adm-firm-list li + li {
+  border-top: 1px solid var(--separator);
+}
+.adm-firm-list__name {
+  min-width: 0;
+  font: var(--text-body-strong);
+  overflow-wrap: anywhere;
+}
+.adm-add-firm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+.adm-add-firm .cma-field {
+  flex: 1 1 180px;
+}
+
+/* ---------- Onay penceresi: masaüstünde ortada, telefonda alt sayfa ---------- */
+.adm-confirm__body {
+  margin: 0;
+}
+@media (min-width: 721px) {
+  .cma-panel.adm-confirm {
+    width: min(460px, calc(100vw - 2 * var(--space-4)));
+    height: fit-content;
+    max-height: calc(100dvh - 2 * var(--space-4));
+    margin: auto;
+    padding: 0;
+  }
+}
+
+/* ---------- Telefon ---------- */
+@media (max-width: 720px) {
+  .cma-row.adm-row {
+    grid-template-areas:
+      "avatar text chevron"
+      ". status chevron";
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .adm-row__status {
+    justify-self: start;
+    text-align: left;
+  }
+  .adm-filter {
+    max-width: none;
+  }
+}
