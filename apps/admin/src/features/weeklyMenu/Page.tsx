@@ -15,16 +15,7 @@ import { groupOf, moveToDay, moveWithin } from "./order.ts";
 import { PickerPanel, type PickerTarget } from "./PickerPanel.tsx";
 import { useText } from "./useText.ts";
 import { menuWarnings, type MenuWarning } from "./warnings.ts";
-import {
-  addDays,
-  hiddenDays,
-  isMonday,
-  isoWeek,
-  mondayOf,
-  todayIn,
-  weekColumns,
-  type IsoDate,
-} from "./week.ts";
+import { addDays, defaultWeek, hiddenDays, isoWeek, todayIn, weekColumns, type IsoDate } from "./week.ts";
 import "./weeklyMenu.css";
 
 const WARNINGS_SHOWN = 4;
@@ -53,10 +44,9 @@ export default function WeeklyMenuPage() {
   const categories = useMemo(() => (base.status === "ready" ? base.data.categories : []), [base]);
   const workdays = useMemo(() => (base.status === "ready" ? base.data.settings.workdays : []), [base]);
 
-  // Adres: ?hafta=<pazartesi>&paket=<id>. Varsayılan: gelecek hafta (planlama), ilk aktif paket.
+  // Adres: ?hafta=<pazartesi>&paket=<id>. Varsayılan: bu hafta (#79), ilk aktif paket.
   const [today] = useState(() => todayIn(tenant.timezone));
-  const weekParam = params.get("hafta") ?? "";
-  const monday = isMonday(weekParam) ? weekParam : addDays(mondayOf(today), 7);
+  const monday = defaultWeek(params.get("hafta") ?? "", today);
   const packageParam = params.get("paket");
   const packageId = packages.find((p) => p.id === packageParam)?.id ?? packages[0]?.id ?? null;
   const setQuery = (next: { hafta?: string; paket?: string }) =>

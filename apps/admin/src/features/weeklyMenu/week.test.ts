@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  defaultWeek,
   addDays,
   hiddenDays,
   isMonday,
@@ -54,6 +55,20 @@ describe("tarih yardımcıları", () => {
       "2026-12-12",
       "2026-12-13",
     ]);
+  });
+});
+
+describe("varsayılan hafta (#79)", () => {
+  it("adres verilmezse içinde bulunulan hafta (pazar dahil)", () => {
+    expect(defaultWeek("", "2026-12-05")).toBe("2026-11-30"); // Cumartesi
+    expect(defaultWeek("", "2026-12-06")).toBe("2026-11-30"); // Pazar
+    expect(defaultWeek("", "2026-12-07")).toBe("2026-12-07"); // Pazartesi
+  });
+
+  it("adresteki pazartesi önceliklidir; geçersiz değer yok sayılır", () => {
+    expect(defaultWeek("2026-12-14", "2026-12-05")).toBe("2026-12-14");
+    expect(defaultWeek("2026-12-15", "2026-12-05")).toBe("2026-11-30");
+    expect(defaultWeek("abc", "2026-12-05")).toBe("2026-11-30");
   });
 });
 
