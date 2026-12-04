@@ -28,12 +28,16 @@
       "selections": "Daily selections",
       "landing": "Landing",
       "settings": "Settings",
+      "admins": "Admins",
       "myEmployees": "My employees",
       "reconciliation": "Daily reconciliation"
     },
     "role": {
       "catering_admin": "Catering admin",
       "firm_admin": "Company admin"
+    },
+    "firmSwitcher": {
+      "label": "Company"
     },
     "auth": {
       "title": "Sign in to the admin panel",

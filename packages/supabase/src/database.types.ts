@@ -712,6 +712,19 @@ export type Database = {
       }
     }
     Functions: {
+      admin_users: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          created_at: string
+          email: string
+          firm_ids: string[]
+          full_name: string | null
+          last_sign_in_at: string | null
+          pending: boolean
+          role: string
+          user_id: string
+        }[]
+      }
       daily_portions: {
         Args: { p_day: string }
         Returns: {
@@ -754,6 +767,10 @@ export type Database = {
           selected_employees: number
         }[]
       }
+      grant_admin: {
+        Args: { p_email: string; p_firm_id?: string; p_full_name?: string; p_role: string }
+        Returns: Json
+      }
       is_i18n: { Args: { p: Json }; Returns: boolean }
       is_service_day: { Args: { p_day: string }; Returns: boolean }
       landing_content: { Args: Record<PropertyKey, never>; Returns: Json }
@@ -766,6 +783,18 @@ export type Database = {
         }[]
       }
       normalize_name: { Args: { p: string }; Returns: string }
+      register_invited_admin: {
+        Args: {
+          p_actor: string
+          p_firm_id: string | null
+          p_full_name: string
+          p_role: string
+          p_user_id: string
+        }
+        Returns: undefined
+      }
+      remove_admin: { Args: { p_user_id: string }; Returns: undefined }
+      revoke_firm_admin: { Args: { p_firm_id: string; p_user_id: string }; Returns: undefined }
       selection_deadline: {
         Args: { p_day: string; p_firm_id: string }
         Returns: string

@@ -1,5 +1,5 @@
 import { axe, axeSummary, hasHorizontalScroll } from "@cma/ui/e2e/axe";
-import { PASSWORD, STORAGE_KEY, expect, signInAs, test } from "./fixtures.ts";
+import { PASSWORD, STORAGE_KEY, SUPABASE, expect, signInAs, test } from "./fixtures.ts";
 
 const CATERING_NAV = [
   "Haftalık Menü",
@@ -10,6 +10,7 @@ const CATERING_NAV = [
   "Günlük Seçimler",
   "Landing",
   "Ayarlar",
+  "Yöneticiler",
 ];
 
 test.beforeEach(async ({ page }) => {
@@ -49,7 +50,7 @@ test("yanlış şifre hata verir; doğru şifreyle rol ana sayfasına girilir", 
   await expect(page.getByRole("heading", { level: 1, name: "Haftalık Menü" })).toBeVisible();
 });
 
-test("catering admin sekiz bölümü görür", async ({ page }) => {
+test("catering admin dokuz bölümü görür", async ({ page }) => {
   await signInAs(page, "admin");
   await page.goto("/");
   await expect(page).toHaveURL(/\/haftalik-menu$/);
@@ -67,6 +68,76 @@ test("firma yetkilisi yalnızca kendi iki bölümünü, firma adını ve rol roz
   await expect(nav.getByRole("link")).toHaveText(["Çalışanlarım", "Günlük mutabakat"]);
   await expect(nav.getByText("Aksoy Lojistik")).toBeVisible();
   await expect(nav.getByText("Firma yetkilisi")).toBeVisible();
+  // Tek firması olana firma seçici gösterilmez, adres firma taşımaz
+  await expect(nav.getByRole("combobox", { name: "Firma" })).toHaveCount(0);
+  await expect(nav.getByRole("link", { name: "Günlük mutabakat" })).toHaveAttribute("href", "/mutabakat");
+  await expect(page.locator("#icerik")).toContainText("Aksoy Lojistik");
+});
+
+// Birden fazla firması olan firma yetkilisi (#70). RLS kişinin firmalarını döner; burada taklit edilir.
+const AKSOY = "00000000-0000-0000-0000-00000000f001";
+const NOVA = "00000000-0000-0000-0000-00000000f002";
+async function twoFirms(page: import("@playwright/test").Page) {
+  await page.route(`${SUPABASE}/rest/v1/firms*`, (route) =>
+    route.fulfill({
+      json: [
+        { id: AKSOY, name: "Aksoy Lojistik" },
+        { id: NOVA, name: "Nova Yazılım" },
+      ],
+    }),
+  );
+}
+
+test("iki firmalı yetkili firma değiştirir; seçim adreste ve bölümler arası korunur", async ({
+  page,
+}, info) => {
+  await twoFirms(page);
+  await signInAs(page, "yetkili");
+  await page.goto("/");
+  // Adres her zaman gösterilen firmayı söyler: ilk firma
+  await expect(page).toHaveURL(new RegExp(`/calisanlarim\\?firma=${AKSOY}$`));
+  await expect(page.locator("#icerik")).toContainText("Aksoy Lojistik");
+
+  let nav = await openNav(page);
+  const firm = nav.getByRole("combobox", { name: "Firma" });
+  await expect(firm).toHaveValue(AKSOY);
+  await expect(firm.getByRole("option")).toHaveText(["Aksoy Lojistik", "Nova Yazılım"]);
+  expect(axeSummary(await axe(page))).toEqual([]);
+  expect(await hasHorizontalScroll(page)).toBe(false);
+
+  await firm.focus();
+  await firm.selectOption({ label: "Nova Yazılım" });
+  await expect(page).toHaveURL(new RegExp(`/calisanlarim\\?firma=${NOVA}$`));
+  await expect(page.locator("#icerik")).toContainText("Nova Yazılım");
+  await expect(firm).toBeFocused();
+
+  // Başka bölüme geçince seçim korunur
+  await nav.getByRole("link", { name: "Günlük mutabakat" }).click();
+  await expect(page).toHaveURL(new RegExp(`/mutabakat\\?firma=${NOVA}$`));
+  await expect(page.getByRole("heading", { level: 1, name: "Günlük mutabakat" })).toBeVisible();
+  await expect(page.locator("#icerik")).toContainText("Nova Yazılım");
+  nav = await openNav(page);
+  await expect(nav.getByRole("combobox", { name: "Firma" })).toHaveValue(NOVA);
+  await expect(nav.getByRole("link", { name: "Çalışanlarım" })).toHaveAttribute(
+    "href",
+    `/calisanlarim?firma=${NOVA}`,
+  );
+  await page.screenshot({ path: info.outputPath("iki-firma.png"), animations: "disabled" });
+
+  // Yenilemede de aynı firma
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1, name: "Günlük mutabakat" })).toBeVisible();
+  await expect(page.locator("#icerik")).toContainText("Nova Yazılım");
+});
+
+test("yetkisiz ya da geçersiz firma id'si ilk firmaya düşer", async ({ page }) => {
+  await twoFirms(page);
+  await signInAs(page, "yetkili");
+  await page.goto("/mutabakat?firma=00000000-0000-0000-0000-0000000000ff");
+  await expect(page).toHaveURL(new RegExp(`/mutabakat\\?firma=${AKSOY}$`));
+  await expect(page.locator("#icerik")).toContainText("Aksoy Lojistik");
+  const nav = await openNav(page);
+  await expect(nav.getByRole("combobox", { name: "Firma" })).toHaveValue(AKSOY);
 });
 
 test("firma yetkilisi /yemekler adresinde 403 görür ve veri isteği gitmez", async ({ page, mock }) => {

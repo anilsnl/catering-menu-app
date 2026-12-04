@@ -15,8 +15,23 @@ export const dbErrorHints = [
   "cutoff_passed",
   "not_on_menu",
   "not_open_yet",
+  // #70 yönetici yönetimi
+  "invalid",
+  "not_found",
+  "firm_not_found",
+  "already_member",
+  "is_catering_admin",
+  "role_conflict",
+  "not_member",
+  "not_firm_admin",
+  "self",
+  "last_catering_admin",
 ] as const;
 export type DbErrorHint = (typeof dbErrorHints)[number];
+
+/** `grant_admin` dönüşü: hesabı yoksa davet Edge Function'ından gönderilir (#70). */
+export type GrantAdminResult =
+  { status: "linked" | "restored"; user_id: string } | { status: "invite_required" };
 
 /** Çalışan RPC'lerinin hata kodları (`{ ok: false, error }`). ADR 0003. */
 export const employeeErrors = [

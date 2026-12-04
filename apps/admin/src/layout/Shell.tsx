@@ -9,13 +9,16 @@ import {
   StatusPill,
   type SidebarLinkProps,
 } from "@cma/ui";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, Navigate, Outlet, useLocation } from "react-router-dom";
 import tenant from "virtual:tenant";
 import { useAuth } from "../auth/AuthProvider.tsx";
 import { AUTH_PATHS, canAccess, navFor, routeFor } from "../navigation.ts";
 import { ForbiddenPage } from "../pages/ForbiddenPage.tsx";
 import { Brand } from "./Brand.tsx";
+import { withFirm } from "./firmSelection.ts";
+import { FirmSwitcher } from "./FirmSwitcher.tsx";
+import { useSelectedFirm } from "./useSelectedFirm.ts";
 
 function RouterLink({ href, children, ...rest }: SidebarLinkProps) {
   return (
@@ -53,6 +56,13 @@ export function Shell() {
   // Mobil menü açıldığı adreste açık kalır; bir bölüme geçilince kendiliğinden kapanır
   const [menuOpenAt, setMenuOpenAt] = useState<string | null>(null);
   const menuOpen = menuOpenAt === pathname;
+  // Birden fazla firması olan yetkili: seçili firma adreste (`?firma=`) ve bölümler arası korunur (#70)
+  const selection = useSelectedFirm();
+  const { firm, multiple, requested, select } = selection;
+  useEffect(() => {
+    // Adres her zaman gösterilen firmayı söylesin: yoksa ya da geçersiz/yetkisizse ilk firmaya düzelt
+    if (multiple && firm && requested !== firm.id) select(firm.id, { replace: true });
+  }, [multiple, firm, requested, select]);
 
   if (auth.status === "loading") return <p className="admin-loading">{t("common.loading")}</p>;
   if (auth.status !== "ready") return <Navigate to={AUTH_PATHS.login} replace state={{ from: pathname }} />;
@@ -61,7 +71,7 @@ export function Shell() {
   const items = navFor(auth.role).map((r) => ({
     id: r.key,
     label: t(`admin.nav.${r.key}`),
-    href: r.path,
+    href: withFirm(r.path, multiple ? firm?.id : null),
     color: r.color,
     current: routeFor(pathname)?.key === r.key,
   }));
@@ -72,9 +82,11 @@ export function Shell() {
       {auth.role === "firm_admin" ? (
         <div className="admin-account__firm">
           <StatusPill tone="role">{t("admin.role.firm_admin")}</StatusPill>
-          {auth.firms.map((f) => (
-            <span key={f.id}>{f.name}</span>
-          ))}
+          {multiple ? (
+            <FirmSwitcher selection={selection} />
+          ) : (
+            auth.firms.map((f) => <span key={f.id}>{f.name}</span>)
+          )}
         </div>
       ) : (
         <StatusPill tone="info">{t("admin.role.catering_admin")}</StatusPill>
