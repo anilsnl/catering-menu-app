@@ -40,6 +40,14 @@ Kurallar:
 - Tasarım tuvalinde 34–40 px olan kontroller kodda 44 px'tir.
 - Avatar baş harf rengi zemine göre siyah ya da beyaz seçilir (açık renklerde beyaz 4.5:1'i geçmiyor).
 
+## Ekran okuyucu (VoiceOver, TalkBack, NVDA)
+
+- **Sayfa değişimi:** `RouteAnnouncer` (`@cma/ui`) yeni belge başlığını canlı bölgeden duyurur ve odağı sayfanın h1'ine taşır. Yalnızca yol değişince; gün ve detay gibi arama parametreleri sayfa değişimi sayılmaz. Açık diyalog varsa odağa dokunmaz.
+- **Dinamik sonuçlar:** sayılar ve durumlar `role="status"`, hatalar `role="alert"`. Saniyede bir değişen sayaçlar canlı bölgeye konmaz: kilit mesajı bir kez okunur, görünen sayaç `aria-hidden`.
+- **Adlar:** görünen metin erişilebilir adın parçasıdır (WCAG 2.5.3, sesli kontrol). Kısa görünen etiketin yanında tam ad gerekiyorsa (`Pzt 30` → "30 Kasım Pazartesi") görünen etiket `aria-hidden` olur. Anahtar ve alanların açıklaması addan ayrı, `aria-describedby` ile.
+- **Yapı:** her ekranda tek h1, bölümler başlıklı `section` (region), listeler gerçek `ul`. Admin'de ilk Tab "İçeriğe atla".
+- **Testler:** kritik ekranların erişilebilirlik ağacı Playwright `toMatchAriaSnapshot` ile sabitlenir (`e2e/screen-reader.spec.ts`); %400 yakınlaştırmaya denk 320 px'te yatay kaydırma yok.
+
 ## Tema
 
 Üç katman (`packages/ui/src/tokens.css`):

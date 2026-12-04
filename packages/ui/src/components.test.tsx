@@ -14,6 +14,7 @@ import {
   ListRow,
   ProgressBar,
   QuotaRing,
+  RouteAnnouncer,
   SearchField,
   SegmentedControl,
   Select,
@@ -180,6 +181,19 @@ describe("işaretleme ve erişilebilirlik", () => {
     expect(out).toMatch(/color:#(000000|FFFFFF)/);
   });
 
+  it("RouteAnnouncer canlı bölge; ilk yüklemede boş", () => {
+    const out = html(<RouteAnnouncer routeKey="/a" />);
+    expect(out).toContain('role="status"');
+    expect(out).toContain('aria-live="polite"');
+    expect(out).toMatch(/aria-atomic="true"[^>]*><\/div>$/);
+  });
+
+  it("form hatası ekran okuyucuya hemen duyurulur", () => {
+    expect(html(<TextField label="Soyad" error="Zorunlu" />)).toMatch(
+      /<p[^>]*role="alert"[^>]*>Zorunlu<\/p>/,
+    );
+  });
+
   it("Sidebar aktif bağlantıyı aria-current ile işaretler", () => {
     const out = html(
       <Sidebar
@@ -256,7 +270,7 @@ describe("paket kuralları", () => {
     const tokens = readFileSync(join(import.meta.dirname, "tokens.css"), "utf8");
     const css = readFileSync(join(import.meta.dirname, "components.css"), "utf8");
     const fallback = tokens.match(/@supports not \(\(backdrop-filter[^{]+\{([\s\S]*?)\n\}/)?.[1] ?? "";
-    for (const v of ["--glass-bg", "--glass-bg-strong", "--glass-bg-bar"]) {
+    for (const v of ["--glass-bg", "--glass-bg-strong", "--glass-bg-bar", "--glass-bg-panel"]) {
       expect(fallback, v).toMatch(new RegExp(`${v}:\\s*#[0-9a-f]{6};`, "i"));
     }
     // Her cam kuralı bulanıklığı ve zemini değişkenden alır

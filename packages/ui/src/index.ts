@@ -18,6 +18,12 @@ export { LanguageSwitcher, type LanguageSwitcherProps } from "./components/Langu
 export { ListRow, type ListRowProps } from "./components/ListRow.tsx";
 export { ProgressBar, type ProgressBarProps } from "./components/ProgressBar.tsx";
 export { QuotaRing, type QuotaRingProps } from "./components/QuotaRing.tsx";
+export {
+  RouteAnnouncer,
+  SkipLink,
+  type RouteAnnouncerProps,
+  type SkipLinkProps,
+} from "./components/RouteAnnouncer.tsx";
 export { SearchField, type SearchFieldProps } from "./components/SearchField.tsx";
 export {
   SegmentedControl,

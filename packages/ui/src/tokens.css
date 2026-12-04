@@ -85,6 +85,8 @@
   --glass-bg: rgb(44 44 46 / 0.45);
   --glass-bg-strong: rgb(44 44 46 / 0.62);
   --glass-bg-bar: rgb(40 40 40 / 0.55);
+  /* Diyalog/alt sayfa: arkadaki içerik okunmasın, metin karışmasın */
+  --glass-bg-panel: rgb(30 30 32 / 0.9);
   --glass-blur: blur(40px) saturate(180%);
   --glass-blur-bar: blur(24px) saturate(180%);
   --glass-border: 1px solid rgb(255 255 255 / 0.1);
@@ -195,6 +197,7 @@
     --glass-bg: #1c1c1e;
     --glass-bg-strong: #2c2c2e;
     --glass-bg-bar: #232325;
+    --glass-bg-panel: #1e1e20;
   }
 }
 

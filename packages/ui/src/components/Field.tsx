@@ -42,7 +42,7 @@ export function FieldMessagesView({
         </p>
       ) : null}
       {error ? (
-        <p id={errorId} className="cma-field__error">
+        <p id={errorId} className="cma-field__error" role="alert">
           {error}
         </p>
       ) : null}

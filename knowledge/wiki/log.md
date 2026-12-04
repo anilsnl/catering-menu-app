@@ -23,3 +23,4 @@
 - #20 menü giriş ekranı (PR): QR → firma rozeti → soyad + 4 hane; ince RPC istemcisi (supabase-js yok), oturum deposu, kilit geri sayımı, JS boyut bütçesi (CI). Veri tarafı `firm_login_info` ayrı PR.
 - #21 #22 seçim, detay ve onay ekranları (PR): haftalık menü, iyimser seçim, detay alt sayfası, onay animasyonu (hareket azaltmaya saygılı); alerjen anahtarları kararı mimari dokümanında.
 - #64 paralel geliştirme altyapısı (PR): özellik sözlükleri (`locales/features/*.json`) ve admin sayfa kaydı (`features/<navKey>/Page.tsx`). CLAUDE.md'ye kural eklendi.
+- #65 ekran okuyucu desteği (PR): sayfa değişimi duyurusu ve h1 odağı, İçeriğe atla, canlı bölgeler (seçim sayısı, hatalar, kilit bir kez), anahtar adı/açıklama ayrımı, alerjenler liste; erişilebilirlik ağacı testleri ve 320 px. `docs/design.md` güncellendi. Gerçek cihazda VoiceOver denemesi bekleniyor.

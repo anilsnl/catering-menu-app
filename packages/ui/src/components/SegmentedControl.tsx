@@ -51,7 +51,10 @@ export function SegmentedControl<T extends string>({
               aria-label={o.ariaLabel}
               onChange={() => onChange(o.value)}
             />
-            <span lang={o.lang}>{o.label}</span>
+            {/* Ayrı erişilebilir ad varsa görünen kısa etiket ekran okuyucuda tekrar okunmaz */}
+            <span lang={o.lang} aria-hidden={o.ariaLabel ? true : undefined}>
+              {o.label}
+            </span>
           </label>
         ))}
       </div>

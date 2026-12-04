@@ -121,7 +121,7 @@ test("şifremi unuttum: hesap var mı söylemeden aynı mesajı gösterir", asyn
   await page.getByRole("button", { name: "Şifremi unuttum" }).click();
   await page.getByLabel("E-posta").fill("biri@test.local");
   await page.getByRole("button", { name: "Bağlantıyı gönder" }).click();
-  await expect(page.getByRole("status")).toHaveText(/Bu adres kayıtlıysa/);
+  await expect(page.getByRole("status").filter({ hasText: "Bu adres kayıtlıysa" })).toBeVisible();
 });
 
 test("şifre belirleme bağlantısı oturumsuz açılırsa geçersiz bağlantı mesajı", async ({ page }) => {

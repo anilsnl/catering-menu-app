@@ -26,7 +26,8 @@ export default defineConfig({
     command: `vite build --logLevel warn && vite preview --port ${PORT} --strictPort --host 127.0.0.1`,
     url: `http://127.0.0.1:${PORT}`,
     env: { TENANT: process.env.TENANT ?? "aroma-yemek" },
-    reuseExistingServer: !process.env.CI,
+    // Önceki çalıştırmanın sunucusu eski build'i sunmasın: her seferinde yeniden build
+    reuseExistingServer: false,
     timeout: 120_000,
   },
 });

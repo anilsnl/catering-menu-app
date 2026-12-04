@@ -225,7 +225,9 @@ export function MenuPage() {
             );
           })}
         </span>
-        <span className="menu-bar__count">{t("menu.week.count", { n: picked, total })}</span>
+        <span className="menu-bar__count" role="status">
+          {t("menu.week.count", { n: picked, total })}
+        </span>
         {open && picked === total ? (
           <Link className="cma-btn cma-btn--primary cma-btn--md" to={`onay?gun=${day.day}`}>
             {t("menu.week.confirm")}
