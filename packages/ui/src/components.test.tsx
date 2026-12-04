@@ -165,6 +165,15 @@ describe("işaretleme ve erişilebilirlik", () => {
     expect(out).toContain("cma-dish--placeholder");
   });
 
+  it("DishImage srcset ile küçük boyutu yükler, tembel yüklenir", () => {
+    const out = html(
+      <DishImage alt="Nohut" src="/a/400.webp" srcSet="/a/400.webp 400w, /a/800.webp 800w" sizes="200px" />,
+    );
+    expect(out).toContain('srcSet="/a/400.webp 400w, /a/800.webp 800w"');
+    expect(out).toContain('sizes="200px"');
+    expect(out).toContain('loading="lazy"');
+  });
+
   it("Avatar baş harfleri ve okunur yazı rengini kullanır", () => {
     const out = html(<Avatar name="Ayşe Yılmaz" locale="tr" />);
     expect(out).toContain(">AY<");

@@ -94,9 +94,72 @@
       "network": "Couldn't connect. Check your internet and try again.",
       "privacy": "Privacy notice"
     },
-    "welcome": {
-      "title": "Welcome, {{name}}",
-      "body": "The weekly menu screen is coming here very soon."
+    "week": {
+      "today": "Today",
+      "days": "Days of the week",
+      "closesIn": "Selection closes at {{time}} · {{left}} left",
+      "closesInShort": "Closes at {{time}}",
+      "left": {
+        "hm": "{{h}} h {{m}} min",
+        "m": "{{m}} min"
+      },
+      "closed": "Selection for this day is closed",
+      "noMenu": "No menu has been published for this week yet. It will appear here once the caterer publishes it.",
+      "noDayMenu": "No menu for this day.",
+      "picked": "Selected",
+      "pick": "Pick one",
+      "details": "{{dish}} details",
+      "count": "{{n}} / {{total}} selected",
+      "confirm": "Confirm",
+      "account": "Account: {{name}}",
+      "selected": "Selected"
+    },
+    "detail": {
+      "back": "Back",
+      "position": "{{category}} · {{index}}/{{total}}",
+      "others": "Other options today",
+      "choose": "Choose this",
+      "chosen": "This is your pick",
+      "photo": "Photo of {{dish}}"
+    },
+    "confirm": {
+      "title": "Enjoy your meal!",
+      "saved": "Your selection for {{day}} is saved.",
+      "until": "You can change it until {{time}}; after that it goes to the kitchen.",
+      "change": "Change selection",
+      "week": "See this week's menu",
+      "incomplete": "This day's selection isn't complete yet."
+    },
+    "errors": {
+      "cutoff_passed": "Selection for this day is closed. Your last saved choice stands.",
+      "closed_day": "There is no service on this day.",
+      "not_on_menu": "This dish is no longer on the menu. The menu has been refreshed.",
+      "not_open_yet": "Selection for this day hasn't opened yet.",
+      "inactive": "Your account can't make selections right now. Contact your company admin.",
+      "invalid": "Couldn't save your selection. Please try again.",
+      "network": "Couldn't connect; your selection wasn't saved. Please try again."
+    },
+    "tags": {
+      "vegetarian": "Vegetarian",
+      "vegan": "Vegan",
+      "gluten_free": "Gluten-free",
+      "spicy": "Spicy"
+    },
+    "allergens": {
+      "gluten": "Contains gluten",
+      "crustaceans": "Crustaceans",
+      "eggs": "Contains eggs",
+      "fish": "Contains fish",
+      "peanuts": "Contains peanuts",
+      "soy": "Contains soy",
+      "milk": "Contains milk",
+      "nuts": "Contains nuts",
+      "celery": "Contains celery",
+      "mustard": "Contains mustard",
+      "sesame": "Contains sesame",
+      "sulphites": "Contains sulphites",
+      "lupin": "Contains lupin",
+      "molluscs": "Contains molluscs"
     }
   },
   "landing": {

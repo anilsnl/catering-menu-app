@@ -76,7 +76,7 @@ test("yanlış bilgi tek mesaj; doğru bilgiyle menüye geçilir ve oturum sekme
   await page.getByLabel("Telefonunun son 4 hanesi").fill("4521");
   await submit.click();
   await expect(page).toHaveURL(new RegExp(`/${FIRM.slug}/menu$`));
-  await expect(page.getByRole("heading", { name: "Hoş geldin, Ayşe" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Bugün" })).toBeVisible();
   // "Beni hatırla" kapalı: sekme deposu
   expect(
     await page.evaluate(
@@ -97,6 +97,7 @@ test("beni hatırla: oturum kalıcı depoda; çıkış sunucuda ve cihazda siler
   expect(mock.calls.find((c) => c.fn === "employee_login")?.args.p_remember).toBe(true);
   expect(await page.evaluate((s) => localStorage.getItem(`cma.session.${s}`) !== null, FIRM.slug)).toBe(true);
 
+  await page.getByRole("button", { name: "Hesap: Ayşe" }).click();
   await page.getByRole("button", { name: "Çıkış yap" }).click();
   await expect(page).toHaveURL(new RegExp(`/${FIRM.slug}$`));
   expect(mock.calls.some((c) => c.fn === "employee_logout" && c.args.p_token === "oturum-token")).toBe(true);

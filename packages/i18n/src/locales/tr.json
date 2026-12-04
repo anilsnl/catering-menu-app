@@ -94,9 +94,72 @@
       "network": "Bağlantı kurulamadı. İnternetini kontrol edip tekrar dene.",
       "privacy": "KVKK Aydınlatma Metni"
     },
-    "welcome": {
-      "title": "Hoş geldin, {{name}}",
-      "body": "Haftalık menü ekranı çok yakında burada olacak."
+    "week": {
+      "today": "Bugün",
+      "days": "Hafta günleri",
+      "closesIn": "Seçim {{time}}'da kapanır · {{left}} kaldı",
+      "closesInShort": "{{time}}'da kapanır",
+      "left": {
+        "hm": "{{h}} sa {{m}} dk",
+        "m": "{{m}} dk"
+      },
+      "closed": "Bu günün seçimi kapandı",
+      "noMenu": "Bu hafta için yayınlanmış menü yok. Catering firması menüyü yayınlayınca burada görünecek.",
+      "noDayMenu": "Bu gün için menü yok.",
+      "picked": "Seçildi",
+      "pick": "Birini seç",
+      "details": "{{dish}} detayı",
+      "count": "{{n}} / {{total}} seçildi",
+      "confirm": "Onayla",
+      "account": "Hesap: {{name}}",
+      "selected": "Seçili"
+    },
+    "detail": {
+      "back": "Geri",
+      "position": "{{category}} · {{index}}/{{total}}",
+      "others": "Bugünün diğer seçenekleri",
+      "choose": "Bunu seç",
+      "chosen": "Seçimin bu",
+      "photo": "{{dish}} fotoğrafı"
+    },
+    "confirm": {
+      "title": "Afiyet olsun!",
+      "saved": "{{day}} seçimin kaydedildi.",
+      "until": "{{time}}'a kadar değiştirebilirsin, sonra mutfağa iletilir.",
+      "change": "Seçimi değiştir",
+      "week": "Haftanın menüsüne bak",
+      "incomplete": "Bu günün seçimi henüz tamamlanmadı."
+    },
+    "errors": {
+      "cutoff_passed": "Bu günün seçimi kapandı. Son kaydedilen seçimin geçerli.",
+      "closed_day": "Bu gün servis yok.",
+      "not_on_menu": "Bu yemek artık menüde değil. Menü yenilendi.",
+      "not_open_yet": "Bu günün seçimi henüz açılmadı.",
+      "inactive": "Hesabın şu an seçim yapamıyor. Firmandaki yetkiliye başvur.",
+      "invalid": "Seçim kaydedilemedi. Tekrar dene.",
+      "network": "Bağlantı kurulamadı; seçimin kaydedilmedi. Tekrar dene."
+    },
+    "tags": {
+      "vegetarian": "Vejetaryen",
+      "vegan": "Vegan",
+      "gluten_free": "Glutensiz",
+      "spicy": "Acı"
+    },
+    "allergens": {
+      "gluten": "Gluten içerir",
+      "crustaceans": "Kabuklu deniz ürünü",
+      "eggs": "Yumurta içerir",
+      "fish": "Balık içerir",
+      "peanuts": "Yer fıstığı içerir",
+      "soy": "Soya içerir",
+      "milk": "Süt içerir",
+      "nuts": "Kuruyemiş içerir",
+      "celery": "Kereviz içerir",
+      "mustard": "Hardal içerir",
+      "sesame": "Susam içerir",
+      "sulphites": "Sülfit içerir",
+      "lupin": "Acı bakla içerir",
+      "molluscs": "Yumuşakça içerir"
     }
   },
   "landing": {
