@@ -128,6 +128,24 @@ test("yan panel: odak içeri girer, Esc kapatır, odak tetikleyiciye döner", as
   await expect(trigger).toBeFocused();
 });
 
+test("yan panel: kapanırken odak bilerek başka yere taşındıysa geri alınmaz (sayfa geçişi)", async ({
+  page,
+}) => {
+  // Mobil menüden bağlantıya basınca panel kapanır ve sayfa duyurucusu odağı yeni başlığa taşır.
+  // close olayı bir sonraki görevde gelir; odağı tetikleyiciye geri çekmemeli.
+  await page.getByRole("button", { name: "Paneli aç" }).click();
+  const dialog = page.getByRole("dialog", { name: "Çalışan ekle" });
+  await expect(dialog).toBeVisible();
+  await page.evaluate(() => {
+    document.querySelector<HTMLDialogElement>("dialog[open]")!.close();
+    const h1 = document.querySelector<HTMLElement>("h1")!;
+    h1.tabIndex = -1;
+    h1.focus();
+  });
+  await expect(dialog).toBeHidden();
+  await expect(page.locator("h1").first()).toBeFocused();
+});
+
 test("ekran görüntüleri (gözle kontrol için): varsayılan, başka tema, açık panel", async ({ page }, info) => {
   await page.screenshot({ path: info.outputPath("onizleme.png"), fullPage: true });
   await page.getByRole("radio", { name: "Lacivert" }).check();

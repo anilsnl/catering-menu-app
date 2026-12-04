@@ -18,7 +18,8 @@ export type GlassPanelProps = {
 
 /**
  * Yan panel / alt sayfa. Yerel `<dialog>` + `showModal()`: odak hapsi, Esc ile kapanma ve arka
- * planın `inert` olması tarayıcıdan gelir. Kapanınca odak paneli açan öğeye döner.
+ * planın `inert` olması tarayıcıdan gelir. Kapanınca odak paneli açan öğeye döner; kapanırken odak
+ * bilerek başka yere taşındıysa (sayfa geçişi) ona dokunulmaz.
  */
 export function GlassPanel({
   open,
@@ -51,7 +52,13 @@ export function GlassPanel({
       aria-labelledby={titleId}
       className={cx("cma-panel", `cma-panel--${variant}`, className)}
       onClose={() => {
-        opener.current?.focus();
+        // close olayı bir sonraki görevde gelir. Bu arada odak bilerek başka yere taşındıysa
+        // (ör. sayfa geçişinde yeni başlığa) geri çekme; yalnızca odak kaybolduysa ya da hâlâ
+        // panelin içindeyse açan öğeye dön.
+        const active = document.activeElement;
+        if (!active || active === document.body || ref.current?.contains(active)) {
+          opener.current?.focus();
+        }
         opener.current = null;
         onClose();
       }}
