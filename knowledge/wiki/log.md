@@ -22,3 +22,4 @@
 - #11 admin kabuğu (PR): giriş, davet/şifre belirleme, rol bazlı menü, 403/404, mobil menü; build'de CSP ve güvenlik başlıkları (`_headers`, `_redirects`); tarayıcı testleri Supabase taklidiyle ve CSP uygulanarak; mimari dokümanı güncellendi.
 - #20 menü giriş ekranı (PR): QR → firma rozeti → soyad + 4 hane; ince RPC istemcisi (supabase-js yok), oturum deposu, kilit geri sayımı, JS boyut bütçesi (CI). Veri tarafı `firm_login_info` ayrı PR.
 - #21 #22 seçim, detay ve onay ekranları (PR): haftalık menü, iyimser seçim, detay alt sayfası, onay animasyonu (hareket azaltmaya saygılı); alerjen anahtarları kararı mimari dokümanında.
+- #64 paralel geliştirme altyapısı (PR): özellik sözlükleri (`locales/features/*.json`) ve admin sayfa kaydı (`features/<navKey>/Page.tsx`). CLAUDE.md'ye kural eklendi.

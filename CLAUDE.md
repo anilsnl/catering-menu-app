@@ -20,8 +20,13 @@ Catering firmaları için tenant başına kurulan menü seçim sistemi. Önce `R
 
 - Varsayılan `tr`, ikinci dil `en`. Desteklenen diller `tenant.json › i18n.locales`.
 - Arayüzde sabit metin yazılmaz; her metin `packages/i18n` sözlüklerinden gelir (`tr.json` kaynak, `en.json` çeviri).
+- Ekrana özel metinler `packages/i18n/src/locales/features/<özellik>.<dil>.json` dosyalarına yazılır (ana sözlüğe birleşir, anahtar ezemez); böylece ekranlar paralel geliştirilir.
 - Çevrilebilir içerik (yemek adı/açıklaması, paket adı, landing metinleri) `jsonb` `*_i18n` kolonlarında tutulur ve varsayılan dile düşer.
 - Tarih, saat ve sayılar `Intl` ile tenant'ın `timezone` değerine göre biçimlenir.
+
+## Yeni admin ekranı
+
+`apps/admin/src/features/<navKey>/Page.tsx` (varsayılan dışa aktarım) eklenince `navigation.ts`'teki bölümün sayfası olur; `App.tsx`'e dokunulmaz. Ekrana özel bileşenler aynı klasörde; birden fazla ekranda gerekirse `packages/ui`'ya taşınır. Tarayıcı testleri `apps/admin/e2e/<navKey>.spec.ts`; Supabase taklidi testin kendi `page.route` kayıtlarıyla genişletilir (sonra kaydedilen önce eşleşir).
 
 ## Tasarım
 
