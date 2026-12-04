@@ -244,13 +244,17 @@
   align-items: center;
   gap: 6px;
   padding: 5px var(--space-3);
-  border-radius: var(--radius-pill);
+  /* Tek satırda hap görünür (yükseklik ≈ 26 px); kırıldığında köşeler metni kesmez. */
+  border-radius: var(--radius-sm);
   font: var(--text-caption);
   font-weight: 600;
-  white-space: nowrap;
+  /* Dar ekranda ve büyük yazı boyutunda taşmak yerine satır kırar (WCAG 1.4.10). */
+  max-width: 100%;
+  overflow-wrap: break-word;
 }
 .cma-pill__icon {
   display: inline-flex;
+  flex-shrink: 0;
 }
 .cma-pill--success {
   background: var(--tone-success-soft);
@@ -807,7 +811,7 @@
   overflow: auto;
   border: var(--glass-border);
   border-radius: var(--radius-xl);
-  background: var(--glass-bg-strong);
+  background: var(--glass-bg-panel);
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
   box-shadow: var(--glass-highlight), var(--glass-shadow);
@@ -840,4 +844,28 @@
   gap: var(--space-3);
   padding: var(--space-4) var(--space-5) var(--space-5);
   border-top: 1px solid var(--separator);
+}
+
+/* ---------- İçeriğe atla ---------- */
+.cma-skip-link {
+  position: absolute;
+  top: var(--space-2);
+  left: var(--space-2);
+  z-index: 100;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  color: var(--on-accent);
+  font: var(--text-body-strong);
+  text-decoration: none;
+  transform: translateY(-200%);
+}
+.cma-skip-link:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+  transform: none;
+}
+/* Programatik odaklanan başlık (sayfa değişimi): halka gösterilmez, tıklanamaz öğe */
+h1[tabindex="-1"]:focus {
+  outline: none;
 }

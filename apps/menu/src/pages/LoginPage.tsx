@@ -44,6 +44,8 @@ export function LoginPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<LoginError>(null);
   const [lockedUntil, setLockedUntil] = useState<number | null>(null);
+  /** Kilidin başladığı andaki süre (saniye): ekran okuyucuya bir kez okunur. */
+  const [lockedFor, setLockedFor] = useState<number | null>(null);
   const [now, setNow] = useState(() => Date.now());
 
   const firmKey = `${slug}|${qr}|${attempt}`;
@@ -92,6 +94,7 @@ export function LoginPage() {
       }
       if (r.error === "locked") {
         setLockedUntil(Date.now() + r.retry_after * 1000);
+        setLockedFor(r.retry_after);
         setNow(Date.now());
       } else {
         setError("invalid");
@@ -139,8 +142,11 @@ export function LoginPage() {
 
   const ready = lastName.trim().length >= 2 && digits.length === 4 && !locked && !busy;
   const kvkk = safeUrl(info.kvkk_url);
+  // Kilitte ekran okuyucuya bir kez, kilidin başındaki süreyle duyurulur; görünen sayaç saniyede
+  // bir güncellenir ama canlı bölgede değildir (her saniye okunmasın).
+  const lockMessage = (seconds: number) => t("menu.login.locked", { time: formatCountdown(seconds) });
   const message = locked
-    ? t("menu.login.locked", { time: formatCountdown(remaining) })
+    ? null
     : error === "invalid"
       ? t("menu.login.invalid")
       : error === "network"
@@ -170,7 +176,14 @@ export function LoginPage() {
             checked={remember}
             onChange={setRemember}
           />
-          {message ? (
+          {locked && lockedFor ? (
+            <div className="menu-error">
+              <p className="visually-hidden" role="alert">
+                {lockMessage(lockedFor)}
+              </p>
+              <p aria-hidden="true">{lockMessage(remaining)}</p>
+            </div>
+          ) : message ? (
             <p className="menu-error" role="alert">
               {message}
             </p>

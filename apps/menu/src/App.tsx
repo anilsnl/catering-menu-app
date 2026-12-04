@@ -1,6 +1,7 @@
 import { useTranslation } from "@cma/i18n/react";
 import { lazy, Suspense } from "react";
-import { Route, Routes } from "react-router-dom";
+import { RouteAnnouncer } from "@cma/ui";
+import { Route, Routes, useLocation } from "react-router-dom";
 import { loadMenu } from "./menu/load.ts";
 import { LoginPage } from "./pages/LoginPage.tsx";
 import { ScanPage } from "./pages/ScanPage.tsx";
@@ -19,6 +20,17 @@ function Loading() {
 }
 
 export function App() {
+  const { pathname } = useLocation();
+  return (
+    <>
+      <AppRoutes />
+      {/* Sayfa değişimini ekran okuyucuya duyurur, odağı h1'e taşır (#65). Gün ve detay (?gun, ?yemek) sayfa değişimi sayılmaz. */}
+      <RouteAnnouncer routeKey={pathname} />
+    </>
+  );
+}
+
+function AppRoutes() {
   return (
     <Suspense fallback={<Loading />}>
       <Routes>

@@ -13,10 +13,13 @@ export type SwitchProps = {
 /** Aç/kapa anahtarı: yerel checkbox + `role="switch"`. Space ile değişir; tüm satır tıklanabilir. */
 export function Switch({ label, description, checked, onChange, disabled, className }: SwitchProps) {
   const descId = useId();
+  const labelId = useId();
   return (
     <label className={cx("cma-switch", disabled && "cma-switch--disabled", className)}>
       <span className="cma-switch__text">
-        <span className="cma-switch__label">{label}</span>
+        <span id={labelId} className="cma-switch__label">
+          {label}
+        </span>
         {description ? (
           <span id={descId} className="cma-field__hint">
             {description}
@@ -26,6 +29,8 @@ export function Switch({ label, description, checked, onChange, disabled, classN
       <input
         type="checkbox"
         role="switch"
+        // Ad yalnızca etiket; açıklama ayrıca okunur (etiket öğesi ikisini de sarıyor)
+        aria-labelledby={labelId}
         checked={checked}
         disabled={disabled}
         aria-describedby={description ? descId : undefined}

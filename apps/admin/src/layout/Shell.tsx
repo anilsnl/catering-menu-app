@@ -5,6 +5,7 @@ import {
   IconButton,
   LanguageSwitcher,
   Sidebar,
+  SkipLink,
   StatusPill,
   type SidebarLinkProps,
 } from "@cma/ui";
@@ -93,6 +94,7 @@ export function Shell() {
 
   return (
     <div className="admin-shell">
+      <SkipLink href="#icerik">{t("common.skipToContent")}</SkipLink>
       <Sidebar
         className="admin-sidebar"
         label={t("admin.nav.label")}
@@ -127,7 +129,7 @@ export function Shell() {
         />
       </GlassPanel>
 
-      <main className="admin-main" id="icerik">
+      <main className="admin-main" id="icerik" tabIndex={-1}>
         {forbidden ? <ForbiddenPage /> : <Outlet />}
       </main>
     </div>

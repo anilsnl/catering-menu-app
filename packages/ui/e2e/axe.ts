@@ -32,7 +32,21 @@ export const axeSummary = (v: AxeViolation[]) =>
       `${x.id}: ${x.help}\n  ${x.nodes.map((n) => `${n.target.join(" ")} — ${n.failureSummary ?? ""}`).join("\n  ")}`,
   );
 
-/** Sayfa yatay kaydırma gerektiriyor mu (390 px kabul kriteri). */
+/**
+ * Sayfa yatay kaydırma gerektiriyor mu (390 px ve 320 px kabul kriterleri).
+ * Ölçüm geniş bir yazı tipiyle yapılır: yerelde Inter, CI'da DejaVu Sans'a düşen metin
+ * farklı genişlikte olduğu için sonuç makineye göre değişmesin. Yazı tipi CSSOM ile
+ * eklenir (CSP satır içi stile izin vermez) ve ölçümden sonra kaldırılır.
+ */
 export async function hasHorizontalScroll(page: Page): Promise<boolean> {
-  return page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
+  return page.evaluate(() => {
+    const wide = new CSSStyleSheet();
+    wide.replaceSync('*{font-family:"DejaVu Sans",Verdana,sans-serif !important}');
+    const before = document.adoptedStyleSheets;
+    document.adoptedStyleSheets = [...before, wide];
+    const root = document.documentElement;
+    const overflow = root.scrollWidth > root.clientWidth;
+    document.adoptedStyleSheets = before;
+    return overflow;
+  });
 }

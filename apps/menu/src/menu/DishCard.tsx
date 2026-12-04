@@ -48,6 +48,7 @@ export function DishCard({
   const name = text(dish.name_i18n);
   return (
     <li className="menu-dish" data-selected={selected || undefined}>
+      {/* Ad görünen metnin tamamı (WCAG 2.5.3, sesli kontrol): "Mercimek çorbası Vejetaryen" */}
       <button
         type="button"
         className="menu-dish__pick"

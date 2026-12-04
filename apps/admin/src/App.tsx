@@ -1,6 +1,7 @@
 import { useTranslation } from "@cma/i18n/react";
 import { Suspense } from "react";
-import { Navigate, Route, Routes } from "react-router-dom";
+import { RouteAnnouncer } from "@cma/ui";
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { useAuth } from "./auth/AuthProvider.tsx";
 import { featurePages } from "./features/registry.ts";
 import { Shell } from "./layout/Shell.tsx";
@@ -31,6 +32,17 @@ function Home() {
 }
 
 export function App() {
+  const { pathname } = useLocation();
+  return (
+    <>
+      <AppRoutes />
+      {/* Sayfa değişimini ekran okuyucuya duyurur, odağı h1'e taşır (#65) */}
+      <RouteAnnouncer routeKey={pathname} />
+    </>
+  );
+}
+
+function AppRoutes() {
   return (
     <Routes>
       <Route path={AUTH_PATHS.login} element={<LoginPage />} />

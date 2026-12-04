@@ -9,7 +9,8 @@
     "loading": "Loading…",
     "backHome": "Back to home",
     "comingSoon": "This screen is coming soon.",
-    "retry": "Try again"
+    "retry": "Try again",
+    "skipToContent": "Skip to content"
   },
   "format": {
     "dayLabel": "{{weekday}}, {{day}} {{month}}"
@@ -120,7 +121,8 @@
       "others": "Other options today",
       "choose": "Choose this",
       "chosen": "This is your pick",
-      "photo": "Photo of {{dish}}"
+      "photo": "Photo of {{dish}}",
+      "info": "Dietary information"
     },
     "confirm": {
       "title": "Enjoy your meal!",

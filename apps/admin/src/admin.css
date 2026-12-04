@@ -25,6 +25,10 @@
   padding: var(--space-2) var(--space-2) var(--space-6);
 }
 
+.admin-main:focus {
+  outline: none; /* "İçeriğe atla" hedefi; odak içerikte kalır */
+}
+
 .admin-topbar {
   display: none;
 }

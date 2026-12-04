@@ -9,7 +9,8 @@
     "loading": "Yükleniyor…",
     "backHome": "Ana sayfaya dön",
     "comingSoon": "Bu ekran yakında burada olacak.",
-    "retry": "Tekrar dene"
+    "retry": "Tekrar dene",
+    "skipToContent": "İçeriğe atla"
   },
   "format": {
     "dayLabel": "{{day}} {{month}} {{weekday}}"
@@ -120,7 +121,8 @@
       "others": "Bugünün diğer seçenekleri",
       "choose": "Bunu seç",
       "chosen": "Seçimin bu",
-      "photo": "{{dish}} fotoğrafı"
+      "photo": "{{dish}} fotoğrafı",
+      "info": "İçerik bilgisi"
     },
     "confirm": {
       "title": "Afiyet olsun!",

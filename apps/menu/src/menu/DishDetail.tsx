@@ -74,18 +74,18 @@ export function DishDetail({
         <p className="menu-detail__description">{text(dish.description_i18n)}</p>
       ) : null}
       {dish.tags.length + dish.allergens.length > 0 ? (
-        <div className="menu-detail__pills">
+        <ul className="menu-detail__pills" aria-label={t("menu.detail.info")}>
           {dish.tags.map((tag) => (
-            <StatusPill key={tag} tone="success">
-              {t(`menu.tags.${tag}`, { defaultValue: tag })}
-            </StatusPill>
+            <li key={tag}>
+              <StatusPill tone="success">{t(`menu.tags.${tag}`, { defaultValue: tag })}</StatusPill>
+            </li>
           ))}
           {dish.allergens.map((a) => (
-            <StatusPill key={a} tone="warning">
-              {t(`menu.allergens.${a}`, { defaultValue: a })}
-            </StatusPill>
+            <li key={a}>
+              <StatusPill tone="warning">{t(`menu.allergens.${a}`, { defaultValue: a })}</StatusPill>
+            </li>
           ))}
-        </div>
+        </ul>
       ) : null}
       {options.length > 1 ? (
         <section className="menu-detail__others" aria-labelledby="menu-detail-others">

@@ -110,10 +110,13 @@ test("kilitte kalan süre geri sayılır, düğme kilitli kalır", async ({ page
   await page.getByLabel("Soyad").fill("Yılmaz");
   await page.getByLabel("Telefonunun son 4 hanesi").fill("0000");
   await page.getByRole("button", { name: "Devam et" }).click();
+  // Ekran okuyucuya bir kez duyurulur; görünen sayaç azalır ama canlı bölgede değildir
   const alert = page.getByRole("alert");
   await expect(alert).toHaveText("Çok fazla deneme yapıldı. 0:05 sonra tekrar dene.");
+  const visible = page.locator(".menu-error p[aria-hidden='true']");
   await expect(page.getByRole("button", { name: "Devam et" })).toBeDisabled();
-  await expect(alert).toHaveText(/0:0[0-3] sonra/, { timeout: 4000 });
+  await expect(visible).toHaveText(/0:0[0-3] sonra/, { timeout: 4000 });
+  await expect(alert).toHaveText("Çok fazla deneme yapıldı. 0:05 sonra tekrar dene.");
   await expect(page.getByRole("button", { name: "Devam et" })).toBeEnabled({ timeout: 6000 });
 });
 
