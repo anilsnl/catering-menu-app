@@ -88,7 +88,26 @@ Varsayılan `tr`, ikinci dil `en`; tenant bazında `tenant.json › i18n.locales
 
 ## Görseller
 
-Supabase Storage bucket'ları: `dishes`, `landing`, `brand`. Görseller yüklenmeden önce tarayıcıda WebP'ye küçültülür (~1200 px ana görsel, ~400 px küçük görsel) ve uzun `Cache-Control` ile sunulur. Ücretsiz plandaki 5 GB aylık çıkış trafiği asıl dar boğaz. Sınıra yaklaşılırsa görseller Cloudflare R2'ye taşınır.
+Supabase Storage, herkese açık bucket'lar (#8): `dishes`, `packages`, `landing`, `brand`, `firm-logos`. Okuma public URL ve Smart CDN üzerinden yapılır.
+
+- **Yazma:** Yalnızca catering admin yazar. Firma yetkilisi yalnızca `firm-logos/<kendi firma id>/...` altına yükler ve logoyu `set_firm_logo(firma, anahtar)` ile seçer.
+- **Sınırlar:** Boyut ve tür sınırı bucket'ta. Yalnızca WebP; `brand`'de PNG/SVG, `firm-logos`'ta PNG da kabul edilir. Firma logosunda SVG yok, çünkü SVG betik taşıyabilir.
+- **Anahtar:** Görsel anahtarı bir klasördür: `dishes/<içerik hash'i>/{400,800,1200}.webp`. `*_path` kolonları yalnızca anahtarı tutar (`<hash>`). İçerik değişirse hash, dolayısıyla anahtar da değişir; bu yüzden `Cache-Control: public, max-age=31536000, immutable` güvenlidir.
+- **Yükleme:** Tarayıcıda kırpılır ve WebP'ye çevrilir. Üç boyut yüklenir: 400 px küçük (≤ 30 KB), 800 px telefon detayı (≤ 100 KB), 1200 px landing/admin (≤ 250 KB). `srcset` ile ekrana uygun olan istenir.
+- **Temizlik:** `unused_images()` hiçbir kayıttan başvurulmayan anahtarları listeler. Dosyalar Storage API ile silinir; `storage.objects`'ten doğrudan silmeyi Supabase engeller.
+
+### Trafik tahmini (ücretsiz plan: 5 GB önbelleksiz + 5 GB önbellekli / ay)
+
+Varsayım: 600 aktif çalışan, 22 iş günü, günde 9 seçenek (3 ana + 3 kategori × 2). Ayda yaklaşık 60 farklı yemek dönüyor. Çalışan günde bir yemeğin detayını açıyor.
+
+| Senaryo | Hesap | Aylık |
+|---|---|---|
+| Önbellek yok (en kötü) | 600 × 22 × (9 × 30 KB + 1 × 100 KB) | ~4,9 GB |
+| Tarayıcı önbelleği (immutable) | cihaz başına (60 × 30 KB + 22 × 100 KB) ≈ 4 MB × 600 | ~2,4 GB |
+| Bunun önbelleksiz kısmı | CDN'e ilk istek: ~100 görsel × ~130 KB × birkaç edge | < 0,1 GB |
+| Veritabanı (RPC JSON) | `employee_week` ~8 KB × 2/gün × 600 × 22 | ~0,2 GB |
+
+Sonuç: yaklaşık 2,4 GB önbellekli + 0,3 GB önbelleksiz trafik; ikisi de kotanın içinde. Risk telefonların önbelleği silmesi; o durumda en kötü satıra yaklaşılır. Önlemler, sırayla: küçük görseli 320 px'e indirmek, menüde yalnızca seçili kategorinin görselini yüklemek, gerekirse görselleri Cloudflare R2'ye taşımak (çıkış ücretsiz).
 
 ## Ücretsiz plan riskleri ve önlemler
 
@@ -96,5 +115,5 @@ Supabase Storage bucket'ları: `dishes`, `landing`, `brand`. Görseller yüklenm
 |---|---|
 | Supabase ücretsiz projesi 7 gün düşük aktivitede duraklar | Günlük keep-alive cron'u (GitHub Actions) |
 | Ücretsiz planda otomatik yedek yok | Günlük `pg_dump` → R2 veya özel artifact |
-| Görsel trafiği 5 GB/ay | WebP + küçük görsel + uzun cache; gerekirse R2 |
+| Görsel trafiği 5 + 5 GB/ay | WebP, üç boyut, içerik hash'li immutable cache, Smart CDN; tahmin ~2,7 GB (bkz. Görseller); gerekirse R2 |
 | Cloudflare Workers ücretsiz: 10 ms CPU / 3 MB | SSR yok; siteler statik/SPA (bkz. ADR 0001) |

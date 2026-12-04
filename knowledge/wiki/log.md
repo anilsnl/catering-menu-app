@@ -22,3 +22,4 @@
 - #7 çalışan girişi (PR): özel JWT yerine token'lı security definer RPC'ler (ADR 0003). Migration Aroma Yemek projesine uygulandı. Mimari, roles ve index güncellendi.
 - #43 firma teslim saati (PR): `firms.delivery_time`, kapanış teslimden önce kuralı; 5 pgTAP testi gerçek veritabanında geçti. Mimari güncellendi.
 - #9 CI (PR): lint/format/tip/test/build ve yerel Supabase'de pgTAP. Testler seed'den bağımsız hale getirildi (slug'lar `test-*`, çakışma sayımı test firmasıyla sınırlı).
+- #8 görsel depolama (PR): beş public bucket, storage.objects politikaları, `set_firm_logo`, `unused_images`; 12 pgTAP testi. Trafik tahmini mimariye eklendi (~2,7 GB/ay).
