@@ -20,11 +20,13 @@ GitHub Actions (workflow_dispatch: tenant=aroma-yemek)
 
 | Host | Pages projesi | Not |
 |---|---|---|
-| `domain.com` (+ `www`) | `<slug>-landing` | Statik; içerik admin'den "Yayınla" ile deploy hook üzerinden yeniden build edilir |
+| `domain.com` (+ `www` → 301 kök) | `<slug>-landing` | Statik; içerik admin'den "Yayınla" ile yeniden build edilir (GitHub `repository_dispatch` → `deploy-tenant`, yalnızca landing) |
 | `admin.domain.com` | `<slug>-admin` | SPA (`/* /index.html 200`) |
 | `menu.domain.com` | `<slug>-menu` | SPA; `/:firmSlug` QR'ın gösterdiği adres |
 
 Alt alan adı önekleri `tenant.json` içinden değiştirilebilir; varsayılanlar `admin` ve `menu`.
+
+Kurulum `infra/scripts/provision-cloudflare.ts` (#30): Pages projeleri (direct upload), custom domain'ler, proxied CNAME'ler, `www` için proxied A + Single Redirect kuralı, zone ayarları (Always Use HTTPS, min TLS 1.2, HSTS). Idempotent; çakışan DNS kaydında hiçbir şey yapmadan durur; token'da eksik yetkiyi adıyla söyler. Direct Upload projelerinde deploy hook olmadığı için "Yayınla" GitHub üzerinden gider (open-questions 15).
 
 ## Roller
 
@@ -151,7 +153,7 @@ Kaynak: `supabase/migrations/` (ilk şema: `20261204142112_init_schema.sql`). Ti
 - **Raporlar** (security invoker, RLS'e tabi): `daily_portions(day)`, `firm_participation(day)`, `monthly_reconciliation(firm, month)` (#26: servis günü başına seçen = teslim edilen porsiyon, aktif, seçmeyen, kapandı mı; catering admin her firma, yetkili yalnızca kendi firması); görünümler: `employee_login_conflicts`, `dish_last_used` (yemeğin menüde olduğu en son gün; yemek kütüphanesi kartları).
 - **Çalışan içe aktarma** (#17): Excel tarayıcıda okunur. Telefonun son 4 hanesi istemcide ayrılır (`phoneLast4`); tam numara sunucuya hiç gitmez ve `phone` alanı içeren satır reddedilir. `import_employees(firma, satırlar, dry_run)` önce rapor döner (insert / reactivate / exists / duplicate / invalid / quota_exceeded, gerekirse login_conflict uyarısı). Onaydan sonra aynı satırlar tek çağrıda, tek transaction'da yazılır. Catering admin her firmaya, firma yetkilisi yalnızca kendi firmasına aktarır.
 - **Ayarlar** (#19): `service_calendar(ay)` ayın her günü için açık/kapalı durumunu, kaynağını (varsayılan iş günü ya da gün bazında istisna) ve notu döner; `is_service_day` ile aynı kuralı kullanır. `tenant_settings`, `service_days` ve firmaların ayar kolonlarındaki her değişiklik `settings_audit`'e yazılır: kim, ne zaman, hangi kolon eski/yeni. Kayıt yalnızca catering admin'e okunur, elle yazılamaz. QR token değeri kayda girmez.
-- **Landing yayını** (#28): Landing tablolarındaki her değişiklik, silme dahil, trigger ile `landing_settings.content_changed_at`'i günceller. Öne çıkan yemeğin adı ya da görseli değişince de güncellenir. `landing_status()` son yayın zamanını ve yayınlanmamış değişiklik olup olmadığını döner. Yayınla düğmesi Edge Function `publish-landing`'i çağırır: catering admin kontrolü, en az 60 sn ara, Cloudflare Pages deploy hook'u (yalnızca function secret'ı), ardından `mark_landing_published()` (yalnızca service role).
+- **Landing yayını** (#28): Landing tablolarındaki her değişiklik, silme dahil, trigger ile `landing_settings.content_changed_at`'i günceller. Öne çıkan yemeğin adı ya da görseli değişince de güncellenir. `landing_status()` son yayın zamanını ve yayınlanmamış değişiklik olup olmadığını döner. Yayınla düğmesi Edge Function `publish-landing`'i çağırır: catering admin kontrolü, en az 60 sn ara, build tetikleme (`trigger.ts`: GitHub `repository_dispatch` `publish-landing`; `PUBLISH_GITHUB_EVENT=workflow_dispatch` ile daha dar izinli yol; Git'e bağlı projede deploy hook; token ve URL yalnızca function secret'ı), ardından `mark_landing_published()` (yalnızca service role).
 - **Çıktılar** (#18, #41; yalnızca catering admin): `print_firms(day)` teslim sırası, kapanış durumu ve kutu sayısı; `print_portions(day, firmalar)` mutfak dökümü için yemek × firma; `print_selections(day, firmalar)` paketleme listesi ve kutu etiketi için kişi başına bir satır. Sıra: teslim saati → soyad (Türk alfabesi, `tr-x-icu`). `firmalar` dalga dalga basım içindir; null ise tümü.
 - Hata ipuçları (`hint`): `quota_exceeded`, `quota_below_active`, `day_outside_week`, `category_mismatch`, `dish_inactive`, `inactive`, `closed_day`, `cutoff_passed`, `not_on_menu`, `menu_locked`, `menu_published`, `week_not_empty`, `source_empty`. Arayüz bunları çeviri anahtarına eşler.
 

@@ -8,7 +8,8 @@
 - **Aroma Yemek marka dosyaları** henüz repoda yok (#35); build uyarıyla geçer, favicon ve logo eklenmez.
 - **Alan adları:** kök = landing; `admin.` ve `menu.` önekleri tenant.json'dan değiştirilebilir.
 - **Deploy:** Hedef `deploy-tenant` workflow'u (workflow_dispatch, girdi: tenant; #30–#32). O gelene kadar kurulum elle, `docs/tenant-onboarding.md`'deki komutlarla.
-- **Landing yayını:** Cloudflare deploy hook'u Direct Upload projelerinde yok; yol açık soru #15.
+- **Cloudflare provizyonu (#30):** `pnpm provision:cloudflare <slug>` Pages projelerini, alan adlarını, DNS'i, `www` → kök yönlendirmesini ve zone güvenlik ayarlarını kurar; idempotent, `--dry-run`, eksik yetkiyi ve DNS çakışmasını raporlar. İki Cloudflare token'ı: provizyon (geniş, bir kez) ve deploy (yalnızca Pages Edit, GitHub Environment'ta).
+- **Landing yayını:** Direct Upload projelerinde deploy hook yok. Karar (open-questions 15): `publish-landing` → GitHub `repository_dispatch` → `deploy-tenant` yalnızca landing. Token izni notu ve daha dar `workflow_dispatch` seçeneği aynı satırda.
 - **İşletim:** Günlük keep-alive + `pg_dump` yedeği; Supabase ücretsiz planı 7 gün düşük aktivitede projeyi duraklatıyor ve otomatik yedek vermiyor.
 
 Ayrıntı: `docs/architecture.md`, `docs/tenant-onboarding.md`.
