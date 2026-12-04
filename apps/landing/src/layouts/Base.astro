@@ -7,6 +7,10 @@ interface Props {
   title: string;
 }
 const { lang, title } = Astro.props;
+
+/** Dilin kök yolu: varsayılan dil `/`, diğerleri `/<dil>/`. */
+const pathFor = (l: string) => (l === tenant.i18n.defaultLocale ? "/" : `/${l}/`);
+const href = (path: string) => (Astro.site ? new URL(path, Astro.site).href : path);
 ---
 
 <html lang={lang}>
@@ -15,6 +19,11 @@ const { lang, title } = Astro.props;
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="dark" />
     <title>{title} · {tenant.name}</title>
+    <link rel="canonical" href={href(pathFor(lang))} />
+    {
+      tenant.i18n.locales.length > 1 &&
+        tenant.i18n.locales.map((l) => <link rel="alternate" hreflang={l} href={href(pathFor(l))} />)
+    }
     {tenant.brand.favicon && <link rel="icon" href={tenant.brand.favicon} />}
     {tenant.brand.ogImage && <meta property="og:image" content={tenant.brand.ogImage} />}
     <style is:inline set:html={accentStyle} />

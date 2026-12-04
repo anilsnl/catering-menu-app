@@ -1,6 +1,11 @@
 {
   "common": {
-    "scaffoldNote": "İskelet hazır. Ekranlar M1–M4 milestone'larında gelecek."
+    "scaffoldNote": "İskelet hazır. Ekranlar M1–M4 milestone'larında gelecek.",
+    "language": "Dil",
+    "today": "Bugün: {{date}}"
+  },
+  "format": {
+    "dayLabel": "{{day}} {{month}} {{weekday}}"
   },
   "admin": {
     "title": "Yönetim paneli"

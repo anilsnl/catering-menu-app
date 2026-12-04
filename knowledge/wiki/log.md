@@ -17,3 +17,4 @@
 - #9 CI (PR): lint/format/tip/test/build ve yerel Supabase'de pgTAP. Testler seed'den bağımsız hale getirildi (slug'lar `test-*`, çakışma sayımı test firmasıyla sınırlı).
 - #8 görsel depolama (PR): beş public bucket, storage.objects politikaları, `set_firm_logo`, `unused_images`; 12 pgTAP testi. Trafik tahmini mimariye eklendi (~2,7 GB/ay).
 - #2 tenant yapılandırması (PR): `TENANT=<slug>` ile build/dev, `virtual:tenant` (yalnızca public alanlar), marka dosyaları ve `--accent`, Astro i18n tenant'tan; `pnpm tenant:validate`, `pnpm check:bundle`, kodda tenant değeri ve bundle'da secret kontrolleri. tenancy.md ve tenant kurulum dokümanı güncellendi.
+- #3 çok dil (PR): i18next + react-i18next, dil tespiti (kayıtlı → tarayıcı → tenant varsayılanı), yalnızca tenant dilleri, `localized()`, `Intl` biçimleyicileri (tenant saat dilimi), admin ve menüde dil seçici, landing'de `[...locale]` yönlendirmesi ve hreflang. i18n.md koda göre güncellendi.

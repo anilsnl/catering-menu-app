@@ -1,6 +1,11 @@
 {
   "common": {
-    "scaffoldNote": "Scaffold is ready. Screens arrive in milestones M1–M4."
+    "scaffoldNote": "Scaffold is ready. Screens arrive in milestones M1–M4.",
+    "language": "Language",
+    "today": "Today: {{date}}"
+  },
+  "format": {
+    "dayLabel": "{{weekday}}, {{day}} {{month}}"
   },
   "admin": {
     "title": "Admin panel"
