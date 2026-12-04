@@ -1,5 +1,12 @@
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
-  test: { include: ["packages/**/*.test.{ts,tsx}", "apps/**/*.test.{ts,tsx}"] },
+  test: {
+    include: [
+      "packages/**/*.test.{ts,tsx}",
+      "apps/**/*.test.{ts,tsx}",
+      "infra/**/*.test.ts",
+      "supabase/functions/**/*.test.ts",
+    ],
+  },
 });
