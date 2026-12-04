@@ -35,6 +35,11 @@ export function isoWeek(iso: IsoDate): number {
 }
 
 /** Verilen andaki takvim günü, tenant saat diliminde. */
+/** Ekranın haftası: adresteki pazartesi; yoksa içinde bulunulan hafta (karar, open-questions 23). */
+export function defaultWeek(param: string, today: IsoDate): IsoDate {
+  return isMonday(param) ? param : mondayOf(today);
+}
+
 export function todayIn(timeZone: string, now: Date = new Date()): IsoDate {
   return new Intl.DateTimeFormat("en-CA", {
     timeZone,
