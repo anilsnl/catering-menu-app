@@ -712,6 +712,10 @@ export type Database = {
       }
     }
     Functions: {
+      copy_week: {
+        Args: { p_from_week: string; p_package_id: string; p_to_week: string }
+        Returns: Json
+      }
       daily_portions: {
         Args: { p_day: string }
         Returns: {
@@ -757,6 +761,17 @@ export type Database = {
       is_i18n: { Args: { p: Json }; Returns: boolean }
       is_service_day: { Args: { p_day: string }; Returns: boolean }
       landing_content: { Args: Record<PropertyKey, never>; Returns: Json }
+      menu_day_deadlines: {
+        Args: { p_package_id: string; p_week_start: string }
+        Returns: {
+          day: string
+          deadline: string
+        }[]
+      }
+      menu_edit_deadline: {
+        Args: { p_day: string; p_package_id: string }
+        Returns: string
+      }
       monthly_reconciliation: {
         Args: { p_firm_id: string; p_month: string }
         Returns: {

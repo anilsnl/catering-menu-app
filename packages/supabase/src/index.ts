@@ -15,6 +15,11 @@ export const dbErrorHints = [
   "cutoff_passed",
   "not_on_menu",
   "not_open_yet",
+  // #14 haftalık menü
+  "menu_locked",
+  "menu_published",
+  "week_not_empty",
+  "source_empty",
 ] as const;
 export type DbErrorHint = (typeof dbErrorHints)[number];
 
