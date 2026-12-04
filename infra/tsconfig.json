@@ -1,0 +1,17 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    // Script'leri Node doğrudan çalıştırır (tip ayıklama): yalnızca silinebilir TS sözdizimi.
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
+    "lib": ["ES2023", "DOM"],
+    "types": ["node"],
+    // Kökte @types/node yok; @cma/config'in kopyası kullanılır.
+    "typeRoots": ["../packages/config/node_modules/@types"]
+  },
+  "include": [
+    "scripts",
+    "../supabase/functions/publish-landing/trigger.ts",
+    "../supabase/functions/publish-landing/trigger.test.ts"
+  ]
+}
