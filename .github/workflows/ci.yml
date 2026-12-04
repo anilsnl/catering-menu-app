@@ -40,6 +40,18 @@ jobs:
       - run: pnpm build
         env:
           TENANT: aroma-yemek
+      # Bileşen erişilebilirliği (#4): axe WCAG 2.1 AA, 44 px dokunma alanı, odak halkası, klavye.
+      # Runner'da kurulu Google Chrome kullanılır; tarayıcı indirilmez.
+      - name: UI erişilebilirlik testleri (Playwright + axe)
+        run: pnpm test:ui
+      - name: UI ekran görüntüleri
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-onizleme
+          path: packages/ui/test-results
+          retention-days: 7
+          if-no-files-found: ignore
       - name: İstemci bundle'ında secret yok
         run: |
           if grep -rEl "service_role|SERVICE_ROLE|sb_secret_" apps/*/dist; then

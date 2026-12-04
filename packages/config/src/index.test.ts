@@ -125,8 +125,12 @@ describe("toPublicTenant", () => {
 });
 
 describe("accentCss", () => {
-  it("vurgu rengini ve okunur bir --on-accent değerini yazar", () => {
-    expect(accentCss("#FFFFFF")).toBe("html:root{--accent:#FFFFFF;--on-accent:#000000}");
-    expect(accentCss("#000080")).toBe("html:root{--accent:#000080;--on-accent:#FFFFFF}");
+  it("vurgu rengini, okunur --on-accent ve koyu zeminde okunur --accent-text yazar", () => {
+    expect(accentCss("#FFFFFF")).toBe(
+      "html:root{--accent:#FFFFFF;--on-accent:#000000;--accent-text:#FFFFFF;--accent-graphic:#FFFFFF}",
+    );
+    expect(accentCss("#000080")).toMatch(
+      /^html:root\{--accent:#000080;--on-accent:#FFFFFF;--accent-text:#[0-9A-F]{6};--accent-graphic:#[0-9A-F]{6}\}$/,
+    );
   });
 });

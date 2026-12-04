@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { z } from "zod";
+export { accentCss } from "./color.ts";
 import { findSecrets } from "./secrets.ts";
 
 export { findSecrets, scanDirForSecrets } from "./secrets.ts";
@@ -227,19 +228,4 @@ export function missingBrandFiles(t: TenantConfig, repoRoot: string): string[] {
   return brandFiles(t)
     .map((p) => `tenants/${t.slug}/${p}`)
     .filter((p) => !existsSync(join(repoRoot, p)) || !statSync(join(repoRoot, p)).isFile());
-}
-
-function luminance(hex: string): number {
-  const [r, g, b] = [1, 3, 5].map((i) => {
-    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
-    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  }) as [number, number, number];
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-}
-
-/** `--accent` ve vurgu üstündeki metin için siyah ya da beyazdan kontrastı yüksek olanı. */
-export function accentCss(accent: string): string {
-  const l = luminance(accent);
-  const onAccent = (l + 0.05) / 0.05 >= 1.05 / (l + 0.05) ? "#000000" : "#FFFFFF";
-  return `html:root{--accent:${accent};--on-accent:${onAccent}}`;
 }

@@ -1,4 +1,5 @@
 import "@cma/ui/tokens.css";
+import "@cma/ui/components.css";
 import { I18nextProvider } from "@cma/i18n/react";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";

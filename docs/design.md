@@ -22,9 +22,48 @@ Font yığını: `-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, syste
 | Subhead | 13 / 500 |
 | Caption | 12 / 500 |
 
-## Bileşenler
+## Bileşenler (`@cma/ui`)
 
-Glass kart, kapsül buton (birincil: turuncu dolgu, koyu metin), cam ikincil buton, segment kontrol, liste satırı (avatar + iki satır metin + aksesuar), yüzen alt çubuk (mobil), kenar menü (admin, renkli kare ikonlar), tabak/fotoğraf görseli, kontenjan halkası, durum kapsülü.
+Uygulamalar `@cma/ui/tokens.css` ve `@cma/ui/components.css`'i içe aktarır, bileşenleri `@cma/ui`'dan alır. Önizleme: `pnpm ui:preview` (http://localhost:6106), tüm bileşenler ve durumları (hover, seçili, devre dışı, hata) tek sayfada.
+
+| Grup | Bileşenler |
+|---|---|
+| Yüzey | `GlassCard`, `GlassPanel` (yan panel / alt sayfa, yerel `<dialog>`), `Sidebar`, `FloatingBar` |
+| Eylem | `Button` (primary, secondary, destructive, plain), `IconButton`, `SegmentedControl`, `LanguageSwitcher`, `Chip`, `StatusPill` |
+| Form | `TextField`, `Select`, `Switch`, `Stepper`, `DigitInput`, `SearchField` |
+| Liste | `ListRow`, `Avatar` |
+| Görsel / veri | `DishImage` (fotoğraf yoksa tabak), `QuotaRing`, `ProgressBar`, `BarChart` |
+
+Kurallar:
+- Paket içinde sabit metin yok; her etiket ve erişilebilir ad prop olarak sözlükten gelir.
+- Mümkün olan her yerde yerel öğe: radio grubu, `role="switch"` checkbox, `<dialog>`, `type="search"`. Klavye ve ekran okuyucu davranışı tarayıcıdan gelir.
+- Tasarım tuvalinde 34–40 px olan kontroller kodda 44 px'tir.
+- Avatar baş harf rengi zemine göre siyah ya da beyaz seçilir (açık renklerde beyaz 4.5:1'i geçmiyor).
+
+## Tema
+
+Üç katman (`packages/ui/src/tokens.css`):
+
+1. **Palet** `--palette-*`: ham renkler. Bileşenler doğrudan kullanmaz.
+2. **Tema**: `--accent`, `--label`, `--glass-*`, `--tone-*`, boşluk, yarıçap, tipografi. Bileşenler yalnızca bunları kullanır.
+3. **Bileşen stilleri** `components.css`: ham renk, `rgba()`, `color-mix()` ve font ailesi yazılmaz (test denetler).
+
+Tenant vurgusu `tenant.json › brand.accent`'ten build'de `accentCss()` (`@cma/config/color`) ile yazılır:
+
+| Değişken | Ne | Kural |
+|---|---|---|
+| `--accent` | Dolgu (birincil buton) | Tenant rengi |
+| `--on-accent` | Vurgu üstündeki metin | Siyah ya da beyaz, kontrastı yüksek olan |
+| `--accent-text` | Koyu yüzeyde vurgu renkli metin | ≥ 4.5:1, gerekirse açılır |
+| `--accent-graphic` | Halka, çubuk, odak halkası | ≥ 3:1 (WCAG 1.4.11), gerekirse açılır |
+
+Vurgunun yumuşak tonları (`--accent-soft`, parlama) `tokens.css`'te bunlardan türetilir. Uyarı tonu her temada turuncudur, tenant vurgusuna bağlı değildir. Başka bir tema (ör. açık mod) yalnızca tema katmanını ezen bir dosyayla eklenir; bileşen CSS'i değişmez.
+
+## Kalite kapıları
+
+- `pnpm test`: işaretleme, ARIA, sabit metin taraması, token kuralları, cam düşüşü, renk hesapları.
+- `pnpm test:ui` (CI'da da): önizleme sayfasında gerçek Chrome ile axe WCAG 2.1 AA (gradyan zeminde, iki düz "en kötü" zeminde ve üç farklı tenant vurgusuyla), her etkileşimli öğe ≥ 44 × 44 px, Tab ile gezilen her öğede ≥ 2 px odak halkası, klavye davranışları. Ekran görüntüleri CI artifact'ı `ui-onizleme`.
+- ESLint `jsx-a11y` (strict).
 
 ## Marka
 

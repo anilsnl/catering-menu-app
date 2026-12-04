@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { SegmentedControl } from "./SegmentedControl.tsx";
 
 export type LanguageSwitcherProps = {
   /** Erişilebilir grup adı, sözlükten (ör. `common.language`). */
@@ -19,28 +19,16 @@ function nativeName(locale: string): string {
   }
 }
 
-/**
- * Segment görünümlü dil seçici. Yerel radio düğmeleri sayesinde klavye (ok tuşları)
- * ve ekran okuyucu desteği yerleşiktir. Segmentler en az 44 px (`--touch-target`).
- */
+/** Dil seçici: SegmentedControl üstünde, cam zeminli. */
 export function LanguageSwitcher({ label, locales, value, onChange }: LanguageSwitcherProps) {
-  const name = useId();
   if (locales.length < 2) return null;
   return (
-    <fieldset className="lang-switcher glass">
-      <legend className="visually-hidden">{label}</legend>
-      {locales.map((locale) => (
-        <label key={locale} className="lang-switcher__option">
-          <input
-            type="radio"
-            name={name}
-            value={locale}
-            checked={locale === value}
-            onChange={() => onChange(locale)}
-          />
-          <span lang={locale}>{nativeName(locale)}</span>
-        </label>
-      ))}
-    </fieldset>
+    <SegmentedControl
+      className="cma-segmented--glass"
+      label={label}
+      value={value}
+      onChange={onChange}
+      options={locales.map((l) => ({ value: l, label: nativeName(l), lang: l }))}
+    />
   );
 }

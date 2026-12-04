@@ -15,11 +15,14 @@
     "test": "vitest run",
     "format:check": "prettier --check .",
     "tenant:validate": "node packages/config/src/cli/validate.ts",
-    "check:bundle": "node packages/config/src/cli/check-bundle.ts"
+    "check:bundle": "node packages/config/src/cli/check-bundle.ts",
+    "test:ui": "pnpm --filter @cma/ui test:e2e",
+    "ui:preview": "pnpm --filter @cma/ui preview"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "eslint": "^10.16.0",
+    "eslint-plugin-jsx-a11y": "^6.10.2",
     "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.0.0",
     "prettier": "^3.6.0",
