@@ -4,7 +4,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(12);
+select plan(14);
 
 insert into auth.users (id, email, aud, role) values
   ('00000000-0000-0000-0000-0000000000a1', 'admin@test.local', 'authenticated', 'authenticated'),
@@ -20,7 +20,8 @@ insert into public.firms (id, name, slug, package_id, quota) values
 insert into public.firm_admins (user_id, firm_id) values
   ('00000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-00000000f001');
 insert into public.employees (id, firm_id, first_name, last_name, phone_last4) values
-  ('00000000-0000-0000-0000-00000000e001', '00000000-0000-0000-0000-00000000f001', 'Mehmet', 'Kaya', '0873');
+  ('00000000-0000-0000-0000-00000000e001', '00000000-0000-0000-0000-00000000f001', 'Mehmet', 'Kaya', '0873'),
+  ('00000000-0000-0000-0000-00000000e002', '00000000-0000-0000-0000-00000000f001', 'Ayşe', 'Demir', '1204');
 update public.tenant_settings set selection_retention_months = 24, kvkk_url = 'https://aromayemek.com/kvkk' where id;
 
 set local app.bypass_selection_rules = 'on';
@@ -67,6 +68,16 @@ select is((select count(*)::int from public.selections where employee_id = '0000
   'seçim geçmişi korunur (raporlardaki sayılar değişmez)');
 select is((select count(*)::int from app.employee_sessions where employee_id = '00000000-0000-0000-0000-00000000e001'), 0,
   'oturumlar silinir');
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000b1","role":"authenticated"}';
+select throws_ok(
+  $$update public.employees set first_name = 'Mehmet', is_active = true where id = '00000000-0000-0000-0000-00000000e001'$$,
+  '42501', null, 'anonim çalışan geri getirilemez');
+select throws_ok(
+  $$update public.employees set anonymized_at = now() where id = '00000000-0000-0000-0000-00000000e002'$$,
+  '42501', null, 'anonimleştirme doğrudan UPDATE ile yapılamaz');
+reset role;
 
 -- Aydınlatma metni bağlantısı (giriş ekranında, oturum yokken)
 set local role anon;

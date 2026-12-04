@@ -72,6 +72,28 @@ begin
 end;
 $$;
 revoke execute on function public.anonymize_employee(uuid) from public, anon;
+
+-- Anonim satır dondurulur: firma yetkilisi RLS ile kendi çalışanını güncelleyebildiği için
+-- anonimleştirmeyi geri alamaması ve kendisi "anonim" işaretleyememesi gerekir.
+create function app.guard_anonymized_employee()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if old.anonymized_at is not null then
+    raise exception 'Anonimleştirilmiş çalışan değiştirilemez' using errcode = '42501';
+  end if;
+  if new.anonymized_at is not null and current_user not in ('postgres', 'supabase_admin') then
+    raise exception 'Anonimleştirme yalnızca anonymize_employee ile yapılır' using errcode = '42501';
+  end if;
+  return new;
+end;
+$$;
+revoke execute on function app.guard_anonymized_employee() from public, anon, authenticated;
+create trigger employees_anonymized_guard
+  before update on public.employees
+  for each row execute function app.guard_anonymized_employee();
 grant execute on function public.anonymize_employee(uuid) to authenticated, service_role;
 
 -- ---------------------------------------------------------------------------
