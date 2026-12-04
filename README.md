@@ -37,6 +37,8 @@ Her PR ve `main` push'unda `.github/workflows/ci.yml` iki iş çalıştırır. S
 
 Önerilen branch koruması (`Settings › Branches › main`): PR zorunlu, iki CI işi de zorunlu kontrol, doğrudan push kapalı.
 
+Deploy: `.github/workflows/deploy-tenant.yml` (*Actions › Tenant deploy*), tenant seçerek veritabanı, Edge Function'lar ve üç site; secret'lar GitHub Environment `tenant-<slug>`'da. Kurulum ve ayrıntı: [Tenant kurulumu](docs/tenant-onboarding.md).
+
 ## Dokümanlar
 
 - [Mimari](docs/architecture.md)
