@@ -42,6 +42,8 @@ insert into public.employees (firm_id, first_name, last_name, phone_last4) value
   ('33333333-0000-0000-0000-000000000002', 'Can', 'Yıldız', '5180');
 
 -- Bu hafta ve gelecek hafta, her paket için yayında menü (Pzt–Cum).
+-- Bu haftanın geçmiş günleri kilitli (#14); örnek veri bakım ayarıyla yazılır.
+set app.bypass_menu_lock = 'on';
 with weeks as (
   select date_trunc('week', now() at time zone 'Europe/Istanbul')::date + w * 7 as week_start
   from generate_series(0, 1) w
@@ -60,3 +62,4 @@ join public.dishes dsh on true
 join public.categories c on c.id = dsh.category_id
 where (c.key = 'main' and (abs(hashtext(dsh.id::text || d)) % 4) < 3)
    or (c.key <> 'main' and (abs(hashtext(dsh.id::text || d)) % 3) < 2);
+reset app.bypass_menu_lock;

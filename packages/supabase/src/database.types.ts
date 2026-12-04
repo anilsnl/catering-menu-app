@@ -766,6 +766,10 @@ export type Database = {
         }[]
       }
       anonymize_employee: { Args: { p_employee_id: string }; Returns: undefined }
+      copy_week: {
+        Args: { p_from_week: string; p_package_id: string; p_to_week: string }
+        Returns: Json
+      }
       daily_portions: {
         Args: { p_day: string }
         Returns: {
@@ -822,6 +826,17 @@ export type Database = {
       landing_content: { Args: Record<PropertyKey, never>; Returns: Json }
       landing_status: { Args: Record<PropertyKey, never>; Returns: Json }
       mark_landing_published: { Args: Record<PropertyKey, never>; Returns: string }
+      menu_day_deadlines: {
+        Args: { p_package_id: string; p_week_start: string }
+        Returns: {
+          day: string
+          deadline: string
+        }[]
+      }
+      menu_edit_deadline: {
+        Args: { p_day: string; p_package_id: string }
+        Returns: string
+      }
       monthly_reconciliation: {
         Args: { p_firm_id: string; p_month: string }
         Returns: {

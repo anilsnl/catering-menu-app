@@ -26,6 +26,13 @@ export const dbErrorHints = [
   "not_firm_admin",
   "self",
   "last_catering_admin",
+  // #14 haftalık menü
+  "menu_locked",
+  "menu_published",
+  "week_not_empty",
+  "source_empty",
+  // #12 yemek kütüphanesi
+  "dish_inactive",
 ] as const;
 export type DbErrorHint = (typeof dbErrorHints)[number];
 

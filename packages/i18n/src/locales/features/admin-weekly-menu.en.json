@@ -1,0 +1,106 @@
+{
+  "admin": {
+    "weeklyMenu": {
+      "eyebrow": "Week {{week}} · {{status}}",
+      "status": {
+        "draft": "Draft",
+        "published": "Published"
+      },
+      "publishedAt": "Published · {{date}}",
+      "week": {
+        "label": "Week",
+        "prev": "Previous week",
+        "next": "Next week",
+        "current": "Selected week: {{range}}"
+      },
+      "package": "Package",
+      "noPackages": "There are no active packages yet. Create one in Packages first.",
+      "noRules": "This package has no rules; all categories are shown and no warnings are calculated.",
+      "copy": "Copy previous week",
+      "publish": "Publish",
+      "publishedNotice": "This menu is published. Changes reach employees immediately; days past their cutoff cannot be changed.",
+      "day": {
+        "menu": "{{day}}: day actions",
+        "close": "Close day",
+        "open": "Open day",
+        "closed": "Closed",
+        "closedNote": "No service on this day; employees cannot choose.",
+        "locked": "Locked",
+        "lockedNote": "The cutoff has passed; this day's menu cannot be changed.",
+        "deadline": "Cutoff {{time}}",
+        "addDay": "Open a day",
+        "openDay": "Open {{day}}"
+      },
+      "slot": {
+        "add": "Choose from library",
+        "addAria": "{{day}}, {{category}}: choose from library",
+        "count": "{{count}}/{{expected}}"
+      },
+      "item": {
+        "actions": "{{dish}}: actions",
+        "up": "Move up",
+        "down": "Move down",
+        "moveTo": "Move to {{day}}",
+        "remove": "Remove from menu"
+      },
+      "tagShort": {
+        "vegetarian": "V",
+        "vegan": "Vg",
+        "gluten_free": "GF",
+        "spicy": "S"
+      },
+      "picker": {
+        "title": "Choose from library",
+        "target": "{{day}} · {{category}}",
+        "progress": "{{category}}: {{count}}/{{expected}}",
+        "search": "Search dishes",
+        "category": "Category",
+        "all": "All",
+        "added": "Added",
+        "results_one": "{{count}} dish",
+        "results_other": "{{count}} dishes",
+        "empty": "No active dish matches the search.",
+        "done": "Done"
+      },
+      "warnings": {
+        "title": "Package rule warnings",
+        "missing": "{{day}}: {{category}} missing ({{count}}/{{expected}})",
+        "extra": "{{day}}: too many {{category}} ({{count}}/{{expected}})",
+        "more": "Show all ({{count}})",
+        "less": "Show less"
+      },
+      "confirm": {
+        "title": "Publish with warnings?",
+        "body": "The menu does not meet the package rule. If you publish anyway, employees will see it as it is.",
+        "publish": "Publish anyway",
+        "cancel": "Cancel"
+      },
+      "announce": {
+        "added": "{{dish}} added.",
+        "removed": "{{dish}} removed from the menu.",
+        "moved": "{{dish}} moved to {{day}}.",
+        "reordered": "{{dish}} moved.",
+        "copied_one": "{{count}} dish copied.",
+        "copied_other": "{{count}} dishes copied.",
+        "skipped": "Skipped: {{inactive}} inactive dishes, {{closed}} on closed days.",
+        "published": "Menu published.",
+        "dayClosed": "{{day}} closed.",
+        "dayOpened": "{{day}} opened."
+      },
+      "errors": {
+        "load": "The menu could not be loaded.",
+        "generic": "The action could not be completed. Try again.",
+        "forbidden": "You are not allowed to do this.",
+        "menu_locked": "This day's cutoff has passed; the published menu cannot be changed.",
+        "week_not_empty": "This week is not empty. The week's menu must be empty to copy.",
+        "menu_published": "This week is published; it cannot be copied over.",
+        "source_empty": "The previous week has no menu to copy.",
+        "category_mismatch": "The dish's category does not fit this slot.",
+        "day_outside_week": "The day is outside this week.",
+        "dish_inactive": "This dish is inactive and can't be added to the menu. You can reactivate it in the dish library.",
+        "invalid": "Invalid week.",
+        "duplicate": "This dish is already on that day."
+      }
+    }
+  }
+}

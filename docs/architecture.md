@@ -95,6 +95,13 @@ Catering firmasının birden fazla yöneticisi, her firmanın birden fazla yetki
 - **Silme:** `firms.package_id on delete restrict` → firması olan paket sunucuda silinemez (23503, sözlükte `admin.packages.errors.inUse`). Firması kalmayan paket silinince haftalık menüleri ve kuralları gider; seçimler menüye değil firma/gün/yemeğe bağlı olduğundan mutabakat ve porsiyon raporları değişmez (`supabase/tests/database/packages.test.sql`).
 - **Kapak:** tarayıcıda 4:3 kırpılır, `canvas` ile 400/800/1200 WebP (boyut sınırına göre kalite), anahtar kaynak dosyanın SHA-256 özetinin ilk 32 hanesi; `packages/<anahtar>/<boyut>.webp`. WebP üretemeyen tarayıcıda (Safari) anlaşılır hata verilir.
 
+## Haftalık menü (#14)
+
+- `/haftalik-menu?hafta=<pazartesi>&paket=<id>`; varsayılan gelecek hafta ve ilk aktif paket. Kolonlar haftanın servis günleri: varsayılan iş günleri her zaman (kapatılmışsa soluk "Kapalı"), diğer günler yalnızca açıldıysa. Gün başlığındaki menüden `service_days` yazılır.
+- Kategoriler ve boş yuvalar paket kuralından (`package_rules.option_count`); eksik/fazla uyarıları gün ve kategori adıyla, uyarı varken yayın onay ister. Sürükle-bırak yok; her satırda klavyeyle kullanılabilen işlem menüsü (yukarı/aşağı, başka güne taşı, çıkar).
+- **Menü kapanışı** `menu_edit_deadline(paket, gün)`: paketi kullanan aktif firmaların en erken kapanışı ile tenant varsayılanının küçüğü. Yayındaki haftada bu an geçmiş günün `menu_items` satırı eklenemez, değiştirilemez, silinemez; kilitli günü olan yayındaki hafta taslağa alınamaz, silinemez (`menu_locked`). Taslak serbest. Yayın zamanı (`published_at`) trigger'da yazılır. Bakım: `app.bypass_menu_lock` (yalnızca postgres/service_role).
+- **Önceki haftayı kopyala** `copy_week(paket, kaynak, hedef)`: yalnızca catering admin, tek işlem; hedef taslak ve boş olmalı (`menu_published`, `week_not_empty`, `source_empty`); pasif yemekleri ve hedefte kapalı günleri atlar.
+
 ## Güvenlik başlıkları
 
 Vite SPA'larının build'i Cloudflare Pages için `_headers` ve `_redirects` yazar (`@cma/config/headers`, `tenantPlugin`):
@@ -143,7 +150,7 @@ Kaynak: `supabase/migrations/` (ilk şema: `20261204142112_init_schema.sql`). Ti
 - **Ayarlar** (#19): `service_calendar(ay)` ayın her günü için açık/kapalı durumunu, kaynağını (varsayılan iş günü ya da gün bazında istisna) ve notu döner; `is_service_day` ile aynı kuralı kullanır. `tenant_settings`, `service_days` ve firmaların ayar kolonlarındaki her değişiklik `settings_audit`'e yazılır: kim, ne zaman, hangi kolon eski/yeni. Kayıt yalnızca catering admin'e okunur, elle yazılamaz. QR token değeri kayda girmez.
 - **Landing yayını** (#28): Landing tablolarındaki her değişiklik, silme dahil, trigger ile `landing_settings.content_changed_at`'i günceller. Öne çıkan yemeğin adı ya da görseli değişince de güncellenir. `landing_status()` son yayın zamanını ve yayınlanmamış değişiklik olup olmadığını döner. Yayınla düğmesi Edge Function `publish-landing`'i çağırır: catering admin kontrolü, en az 60 sn ara, Cloudflare Pages deploy hook'u (yalnızca function secret'ı), ardından `mark_landing_published()` (yalnızca service role).
 - **Çıktılar** (#18, #41; yalnızca catering admin): `print_firms(day)` teslim sırası, kapanış durumu ve kutu sayısı; `print_portions(day, firmalar)` mutfak dökümü için yemek × firma; `print_selections(day, firmalar)` paketleme listesi ve kutu etiketi için kişi başına bir satır. Sıra: teslim saati → soyad (Türk alfabesi, `tr-x-icu`). `firmalar` dalga dalga basım içindir; null ise tümü.
-- Hata ipuçları (`hint`): `quota_exceeded`, `quota_below_active`, `day_outside_week`, `category_mismatch`, `dish_inactive`, `inactive`, `closed_day`, `cutoff_passed`, `not_on_menu`. Arayüz bunları çeviri anahtarına eşler.
+- Hata ipuçları (`hint`): `quota_exceeded`, `quota_below_active`, `day_outside_week`, `category_mismatch`, `dish_inactive`, `inactive`, `closed_day`, `cutoff_passed`, `not_on_menu`, `menu_locked`, `menu_published`, `week_not_empty`, `source_empty`. Arayüz bunları çeviri anahtarına eşler.
 
 Tüm tablolarda RLS açık; politikalar yukarıda, Roller › Uygulama bölümünde. `login_attempts` hiçbir API rolüne açık değildir.
 
