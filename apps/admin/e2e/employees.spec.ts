@@ -449,6 +449,33 @@ test("Excel hataları: başlık yok, boş dosya; anlaşılır mesaj, hiçbir ist
   expect(m.calls.rpc).toEqual([]);
 });
 
+test("pencere kapanır kapanmaz yeni dosya seçilirse yeni önizleme açık kalır (geç gelen kapanış olayı)", async ({
+  page,
+}) => {
+  await mockEmployees(page, seed());
+  await page.goto(`/calisanlar?firma=${F.aksoy}`);
+  const input = page.getByLabel("Dosya seç");
+  await input.setInputFiles(await xlsx([["Ayşe", "Yılmaz"]], ["İsim", "Soy"]));
+  const dialog = page.getByRole("dialog", { name: "Excel'den içe aktar" });
+  await expect(dialog.getByRole("alert")).toContainText("Başlık satırı bulunamadı.");
+  // "Kapat" ve yeni dosya aynı görevde: yerel `close` olayı yeniden açılıştan sonra gelir
+  await page.evaluate(async () => {
+    const close = [...document.querySelectorAll<HTMLButtonElement>("dialog.emp-import button")].at(-1);
+    close?.click();
+    await new Promise((r) => queueMicrotask(() => r(null)));
+    const file = document.querySelector<HTMLInputElement>('input[type="file"]');
+    const dt = new DataTransfer();
+    dt.items.add(new File(["x"], "bos.xlsx"));
+    if (file) file.files = dt.files;
+    file?.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await expect(dialog.getByRole("alert")).toHaveText(
+    "Dosya okunamadı. .xlsx biçiminde bir Excel dosyası seçin.",
+  );
+  await page.waitForTimeout(200);
+  await expect(dialog).toBeVisible();
+});
+
 test("ekran görüntüleri (gözle kontrol için)", async ({ page }, info) => {
   await mockEmployees(page, seed());
   await page.goto(`/calisanlar?firma=${F.aksoy}`);
