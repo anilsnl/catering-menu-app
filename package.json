@@ -17,7 +17,8 @@
     "tenant:validate": "node packages/config/src/cli/validate.ts",
     "check:bundle": "node packages/config/src/cli/check-bundle.ts",
     "test:ui": "pnpm --filter @cma/ui test:e2e",
-    "ui:preview": "pnpm --filter @cma/ui preview"
+    "ui:preview": "pnpm --filter @cma/ui preview",
+    "test:e2e": "pnpm -r --if-present test:e2e"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

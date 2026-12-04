@@ -47,6 +47,7 @@
   font: var(--text-body-strong);
   letter-spacing: inherit;
   white-space: nowrap;
+  text-decoration: none; /* bağlantı (<a>) buton görünümünde kullanılabilir */
   cursor: pointer;
   transition:
     background var(--transition),

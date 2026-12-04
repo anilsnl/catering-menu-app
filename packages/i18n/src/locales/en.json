@@ -2,13 +2,68 @@
   "common": {
     "scaffoldNote": "Scaffold is ready. Screens arrive in milestones M1–M4.",
     "language": "Language",
-    "today": "Today: {{date}}"
+    "today": "Today: {{date}}",
+    "signOut": "Sign out",
+    "menu": "Menu",
+    "close": "Close",
+    "loading": "Loading…",
+    "backHome": "Back to home",
+    "comingSoon": "This screen is coming soon."
   },
   "format": {
     "dayLabel": "{{weekday}}, {{day}} {{month}}"
   },
   "admin": {
-    "title": "Admin panel"
+    "title": "Admin panel",
+    "subtitle": "Admin",
+    "nav": {
+      "label": "Main menu",
+      "weeklyMenu": "Weekly menu",
+      "dishes": "Dishes",
+      "packages": "Packages",
+      "firms": "Companies & QR",
+      "employees": "Employees",
+      "selections": "Daily selections",
+      "landing": "Landing",
+      "settings": "Settings",
+      "myEmployees": "My employees",
+      "reconciliation": "Daily reconciliation"
+    },
+    "role": {
+      "catering_admin": "Catering admin",
+      "firm_admin": "Company admin"
+    },
+    "auth": {
+      "title": "Sign in to the admin panel",
+      "email": "Email",
+      "password": "Password",
+      "submit": "Sign in",
+      "forgot": "Forgot password",
+      "forgotTitle": "Reset your password",
+      "forgotBody": "Enter your email and we will send you a reset link.",
+      "resetSubmit": "Send link",
+      "resetSent": "If this address is registered, a reset link has been sent. Check your email.",
+      "backToLogin": "Back to sign in",
+      "invalid": "Incorrect email or password.",
+      "error": "Something went wrong. Please try again shortly.",
+      "noProfile": "This account has no access to the panel. Contact the catering admin.",
+      "setPasswordTitle": "Set your password",
+      "newPassword": "New password",
+      "passwordHint": "At least {{min}} characters",
+      "confirmPassword": "New password (again)",
+      "mismatch": "Passwords do not match.",
+      "tooShort": "Password must be at least {{min}} characters.",
+      "savePassword": "Save password",
+      "linkInvalid": "This link has expired or is invalid. Request a new one with “Forgot password” on the sign-in page."
+    },
+    "forbidden": {
+      "title": "You don't have access to this page",
+      "body": "Your role can't view this section. If you think this is a mistake, contact the catering admin."
+    },
+    "notFound": {
+      "title": "Page not found",
+      "body": "The address may be wrong or the page may have been removed."
+    }
   },
   "menu": {
     "title": "What would you like to eat today?"

@@ -45,6 +45,28 @@ Yetkiler ön yüzde menü gizleyerek değil, **RLS politikaları ve Postgres fon
 - Kullanıcılar yalnızca davetle oluşur (kayıt kapalı). Davet: Edge Function `invite-user` (yalnızca catering admin); ilk admin: `infra/scripts/invite-admin.mjs`. E-posta şablonları `supabase/templates/`, tenant adı ve dili `user_metadata`'dan.
 - Testler: `supabase/tests/database/rls.test.sql` (anon, profilsiz kullanıcı, firma yetkilisi, catering admin).
 
+## Admin kabuğu (#11)
+
+- Rota tablosu `apps/admin/src/navigation.ts`: yol, sözlük anahtarı, renk, roller. Kenar menü, rol ana sayfası ve rota koruması buradan türetilir.
+- Rol `profiles.role`'den okunur; firma yetkilisinin firmaları `firms`'ten (RLS yalnızca kendi satırlarını verir). Profili olmayan hesap panele giremez.
+- Rol dışı bölüm: sayfa bileşeni hiç bağlanmadan 403 çizilir, veri isteği gitmez. Bu yalnızca deneyimdir; yetki RLS'dedir.
+- Davet ve şifre sıfırlama bağlantıları `/auth/set-password`'e döner. Şifre en az 10 karakter: arayüz ve Supabase Auth `minimum_password_length` (yerelde `supabase/config.jsonc`, uzakta Dashboard › Authentication).
+- "Şifremi unuttum" hesabın var olup olmadığını söylemez.
+- Telefon genişliğinde kenar menü yerine üst çubuk ve alttan açılan menü.
+
+## Güvenlik başlıkları
+
+Vite SPA'larının build'i Cloudflare Pages için `_headers` ve `_redirects` yazar (`@cma/config/headers`, `tenantPlugin`):
+
+| Başlık | Değer |
+|---|---|
+| Content-Security-Policy | `default-src 'self'`; `script-src 'self'`; `connect-src` yalnızca tenant'ın Supabase adresi (https + wss); `img-src` self, data, blob, Supabase; `style-src 'self'` + vurgu stilinin sha256'sı; `style-src-attr 'unsafe-inline'` (React `style`); `frame-ancestors`, `frame-src`, `object-src`, `base-uri` `'none'`; `form-action 'self'` |
+| Diğer | `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, HSTS (1 yıl), `Permissions-Policy` (kamera, mikrofon, konum, ödeme kapalı), `Cross-Origin-Opener-Policy: same-origin`, `X-Frame-Options: DENY` |
+
+Tarayıcı testleri build çıktısını bu CSP ile çalıştırır; bir ihlal testi düşürür.
+
+Secret denetimi üç katmanlı: tenant.json şeması publishable olmayan anahtarı reddeder; build çıktısı taranır (`tenantPlugin`); CI'da `pnpm check:bundle`. Tarama gerçek anahtar biçimini arar (önek + en az 8 karakter); supabase-js'deki `startsWith("sb_secret_")` gibi yalnız önek eşleşmez.
+
 ## Çalışan girişi
 
 1. QR → `menu.domain.com/<firmSlug>`

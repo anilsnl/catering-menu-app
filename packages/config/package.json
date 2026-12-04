@@ -5,6 +5,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./color": "./src/color.ts",
+    "./headers": "./src/headers.ts",
     "./vite": "./src/vite.ts",
     "./astro": "./src/astro.ts",
     "./virtual-tenant": "./src/virtual-tenant.d.ts",

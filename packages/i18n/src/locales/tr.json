@@ -2,13 +2,68 @@
   "common": {
     "scaffoldNote": "İskelet hazır. Ekranlar M1–M4 milestone'larında gelecek.",
     "language": "Dil",
-    "today": "Bugün: {{date}}"
+    "today": "Bugün: {{date}}",
+    "signOut": "Çıkış yap",
+    "menu": "Menü",
+    "close": "Kapat",
+    "loading": "Yükleniyor…",
+    "backHome": "Ana sayfaya dön",
+    "comingSoon": "Bu ekran yakında burada olacak."
   },
   "format": {
     "dayLabel": "{{day}} {{month}} {{weekday}}"
   },
   "admin": {
-    "title": "Yönetim paneli"
+    "title": "Yönetim paneli",
+    "subtitle": "Yönetim",
+    "nav": {
+      "label": "Ana menü",
+      "weeklyMenu": "Haftalık Menü",
+      "dishes": "Yemekler",
+      "packages": "Paketler",
+      "firms": "Firmalar & QR",
+      "employees": "Çalışanlar",
+      "selections": "Günlük Seçimler",
+      "landing": "Landing",
+      "settings": "Ayarlar",
+      "myEmployees": "Çalışanlarım",
+      "reconciliation": "Günlük mutabakat"
+    },
+    "role": {
+      "catering_admin": "Catering yöneticisi",
+      "firm_admin": "Firma yetkilisi"
+    },
+    "auth": {
+      "title": "Yönetim paneline giriş",
+      "email": "E-posta",
+      "password": "Şifre",
+      "submit": "Giriş yap",
+      "forgot": "Şifremi unuttum",
+      "forgotTitle": "Şifreni sıfırla",
+      "forgotBody": "E-posta adresini yaz, sıfırlama bağlantısını gönderelim.",
+      "resetSubmit": "Bağlantıyı gönder",
+      "resetSent": "Bu adres kayıtlıysa sıfırlama bağlantısı gönderildi. E-postanı kontrol et.",
+      "backToLogin": "Girişe dön",
+      "invalid": "E-posta ya da şifre hatalı.",
+      "error": "Bir sorun oluştu. Biraz sonra tekrar dene.",
+      "noProfile": "Bu hesabın panele erişimi yok. Catering yöneticisiyle görüş.",
+      "setPasswordTitle": "Şifreni belirle",
+      "newPassword": "Yeni şifre",
+      "passwordHint": "En az {{min}} karakter",
+      "confirmPassword": "Yeni şifre (tekrar)",
+      "mismatch": "Şifreler aynı değil.",
+      "tooShort": "Şifre en az {{min}} karakter olmalı.",
+      "savePassword": "Şifreyi kaydet",
+      "linkInvalid": "Bağlantının süresi dolmuş ya da geçersiz. Girişteki “Şifremi unuttum” ile yeni bağlantı iste."
+    },
+    "forbidden": {
+      "title": "Bu sayfaya erişimin yok",
+      "body": "Rolün bu bölümü görmeye yetmiyor. Bir hata olduğunu düşünüyorsan catering yöneticisiyle görüş."
+    },
+    "notFound": {
+      "title": "Sayfa bulunamadı",
+      "body": "Adres yanlış ya da sayfa kaldırılmış olabilir."
+    }
   },
   "menu": {
     "title": "Bugün ne yemek istersin?"

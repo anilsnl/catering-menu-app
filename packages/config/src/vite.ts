@@ -13,6 +13,7 @@ import {
   type PublicTenant,
   type TenantConfig,
 } from "./index.ts";
+import { headersFile, redirectsFile } from "./headers.ts";
 import { findSecrets } from "./secrets.ts";
 
 export const VIRTUAL_ID = "virtual:tenant";
@@ -132,6 +133,13 @@ export function tenantPlugin(options: TenantPluginOptions = {}): Plugin {
         const secrets = findSecrets(text);
         if (secrets.length) this.error(`[tenant] ${fileName} secret izi içeriyor: ${secrets.join(", ")}`);
       }
+      // Cloudflare Pages: güvenlik başlıkları (CSP inline vurgu stilini hash ile izinler) ve SPA yönlendirmesi
+      this.emitFile({
+        type: "asset",
+        fileName: "_headers",
+        source: headersFile({ supabaseUrl: pub.supabase.url, inlineStyles: [accentCss(pub.brand.accent)] }),
+      });
+      this.emitFile({ type: "asset", fileName: "_redirects", source: redirectsFile() });
     },
   };
 }
