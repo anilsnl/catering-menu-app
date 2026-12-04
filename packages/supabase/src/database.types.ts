@@ -287,6 +287,7 @@ export type Database = {
       landing_settings: {
         Row: {
           address: string | null
+          content_changed_at: string | null
           id: boolean
           last_published_at: string | null
           map_url: string | null
@@ -300,6 +301,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           address?: string | null
+          content_changed_at?: string | null
           id?: boolean
           last_published_at?: string | null
           map_url?: string | null
@@ -312,6 +314,7 @@ export type Database = {
         }
         Update: {
           address?: string | null
+          content_changed_at?: string | null
           id?: boolean
           last_published_at?: string | null
           map_url?: string | null
@@ -761,6 +764,8 @@ export type Database = {
       is_i18n: { Args: { p: Json }; Returns: boolean }
       is_service_day: { Args: { p_day: string }; Returns: boolean }
       landing_content: { Args: Record<PropertyKey, never>; Returns: Json }
+      landing_status: { Args: Record<PropertyKey, never>; Returns: Json }
+      mark_landing_published: { Args: Record<PropertyKey, never>; Returns: string }
       monthly_reconciliation: {
         Args: { p_firm_id: string; p_month: string }
         Returns: {
