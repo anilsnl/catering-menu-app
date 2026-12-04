@@ -20,3 +20,4 @@
 - #33 yedekleme (PR): günlük keep-alive + age ile şifreli `db dump` artifact'ı, hata olursa issue. Repo public olduğu için şifre zorunlu. Geri yükleme runbook'u eklendi.
 - #17 içe aktarma veri tarafı (PR): `import_employees` (önizleme/yazma, kontenjan, çakışma uyarısı); tam telefon sunucuya gitmez (`phoneLast4` istemcide). 12 pgTAP + 2 Vitest.
 - #28 landing yayını veri ve fonksiyon tarafı (PR): `content_changed_at` trigger'ları, `landing_status`, `mark_landing_published`, Edge Function `publish-landing`; 9 pgTAP testi.
+- #19 ayarlar veri tarafı (PR): `settings_audit` (kim/ne zaman/ne değişti) ve `service_calendar(ay)`; 10 pgTAP testi.

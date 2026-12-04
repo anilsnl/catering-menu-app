@@ -597,6 +597,21 @@ export type Database = {
           },
         ]
       }
+      settings_audit: {
+        Row: {
+          action: string
+          actor: string | null
+          at: string
+          changes: Json
+          id: number
+          row_key: string | null
+          table_name: string
+        }
+        ComputedFields: never
+        Insert: never
+        Update: never
+        Relationships: []
+      }
       service_days: {
         Row: {
           day: string
@@ -819,6 +834,10 @@ export type Database = {
       selection_deadline: {
         Args: { p_day: string; p_firm_id: string }
         Returns: string
+      }
+      service_calendar: {
+        Args: { p_month: string }
+        Returns: { day: string; is_open: boolean; note: string | null; source: string }[]
       }
       set_firm_logo: {
         Args: { p_firm_id: string; p_key: string }
