@@ -10,7 +10,7 @@ Amaç: catering admin bir paketin haftalık menüsünü kopyala + düzenle akı�
 - **Uyarılar** saf fonksiyon `menuWarnings(rules, items, openDays)` (eksik/fazla, gün + kategori). #13'teki `features/packages/rules.ts` ile birleşince tek fonksiyona indirilecek.
 - **Klavye alternatifi**: her satırda işlem menüsü (yukarı/aşağı taşı, başka güne taşı, çıkar). Sürükle-bırak yok (opsiyonel).
 - **Kütüphane penceresi**: yalnızca aktif yemekler, Türkçe karakter duyarsız arama (`foldTr`), kategori filtresi.
-- **Sunucu kuralları** (migration `20261204212000_weekly_menu_planning.sql`):
+- **Sunucu kuralları** (migration `20261204200633_weekly_menu_planning.sql`):
   - `menu_edit_deadline(paket, gün)`: o paketi kullanan aktif firmaların en erken kapanışı ile tenant varsayılan kapanışının küçüğü.
   - `menu_items` insert/update/delete: yayındaki haftada bu an geçmiş günü reddeder (`menu_locked`). Taslak serbest.
   - `weekly_menus`: kilitli günü olan yayındaki hafta taslağa alınamaz, silinemez, taşınamaz; yayınlanınca `published_at = now()`.
