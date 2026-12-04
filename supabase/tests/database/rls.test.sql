@@ -19,8 +19,8 @@ insert into public.packages (id, name_i18n) values ('00000000-0000-0000-0000-000
 insert into public.dishes (id, category_id, name_i18n) values
   ('00000000-0000-0000-0000-00000000d001', (select id from public.categories where key = 'main'), '{"tr":"Nohut"}');
 insert into public.firms (id, name, slug, package_id, quota) values
-  ('00000000-0000-0000-0000-00000000f001', 'Aksoy Lojistik', 'aksoy-lojistik', '00000000-0000-0000-0000-00000000a001', 10),
-  ('00000000-0000-0000-0000-00000000f002', 'Deniz Tekstil', 'deniz-tekstil', '00000000-0000-0000-0000-00000000a001', 10);
+  ('00000000-0000-0000-0000-00000000f001', 'Aksoy Lojistik', 'test-aksoy', '00000000-0000-0000-0000-00000000a001', 10),
+  ('00000000-0000-0000-0000-00000000f002', 'Deniz Tekstil', 'test-deniz', '00000000-0000-0000-0000-00000000a001', 10);
 insert into public.profiles (user_id, role, full_name) values
   ('00000000-0000-0000-0000-0000000000a1', 'catering_admin', 'Admin'),
   ('00000000-0000-0000-0000-0000000000b1', 'firm_admin', 'Yetkili');
@@ -76,7 +76,7 @@ reset role;
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000b1","role":"authenticated"}';
 
-select results_eq('select slug from public.firms', $$values ('aksoy-lojistik')$$, 'yetkili: yalnızca kendi firmasını görür');
+select results_eq('select slug from public.firms', $$values ('test-aksoy')$$, 'yetkili: yalnızca kendi firmasını görür');
 select results_eq(
   'select id from public.employees',
   $$values ('00000000-0000-0000-0000-00000000e001'::uuid)$$,

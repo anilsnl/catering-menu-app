@@ -1,0 +1,62 @@
+# #9 Her PR ve main push'u için kalite kapısı. Secret gerektirmez.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Lint, tip, test, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Turbo önbelleği
+        uses: actions/cache@v4
+        with:
+          path: .turbo
+          key: turbo-${{ runner.os }}-${{ github.sha }}
+          restore-keys: turbo-${{ runner.os }}-
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm format:check
+      - run: pnpm typecheck
+      # Vitest: paket testleri, tenant.json şeması (tüm tenant'lar), eksik çeviri anahtarı
+      - run: pnpm test
+      - run: pnpm build
+      - name: İstemci bundle'ında secret yok
+        run: |
+          if grep -rEl "service_role|SERVICE_ROLE|sb_secret_" apps/*/dist; then
+            echo "::error::İstemci bundle'ında secret izi bulundu"; exit 1
+          fi
+
+  database:
+    name: Veritabanı testleri (pgTAP)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      # Veritabanı, Auth ve Storage yeter (auth ve storage şemaları için); diğer servisler kapalı.
+      - name: Yerel Supabase (migration'lar + seed)
+        run: supabase start -x realtime,imgproxy,kong,mailpit,postgrest,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+      - name: pgTAP (şema kuralları, RLS rol matrisi, çalışan girişi)
+        run: supabase test db
+      - if: always()
+        run: supabase stop --no-backup

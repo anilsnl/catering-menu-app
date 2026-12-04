@@ -40,8 +40,8 @@ insert into public.menu_items (weekly_menu_id, day, category_id, dish_id) values
   ('00000000-0000-0000-0000-0000000000b1', (select mon from k), (select c_soup from k), '00000000-0000-0000-0000-00000000d003');
 
 insert into public.firms (id, name, slug, package_id, quota, qr_token, is_active) values
-  ('00000000-0000-0000-0000-00000000f001', 'Aksoy Lojistik', 'aksoy-lojistik', '00000000-0000-0000-0000-00000000a001', 10, 'qr-aksoy', true),
-  ('00000000-0000-0000-0000-00000000f002', 'Deniz Tekstil', 'deniz-tekstil', '00000000-0000-0000-0000-00000000a001', 10, 'qr-deniz', false);
+  ('00000000-0000-0000-0000-00000000f001', 'Aksoy Lojistik', 'test-aksoy', '00000000-0000-0000-0000-00000000a001', 10, 'qr-aksoy', true),
+  ('00000000-0000-0000-0000-00000000f002', 'Deniz Tekstil', 'test-deniz', '00000000-0000-0000-0000-00000000a001', 10, 'qr-deniz', false);
 insert into public.employees (id, firm_id, first_name, last_name, phone_last4, is_active) values
   ('00000000-0000-0000-0000-00000000e001', '00000000-0000-0000-0000-00000000f001', 'Mehmet', 'Şahin', '0873', true),
   ('00000000-0000-0000-0000-00000000e002', '00000000-0000-0000-0000-00000000f001', 'Elif', 'Demir', '1111', false),
@@ -54,11 +54,11 @@ set local role anon;
 set local request.headers = '{"cf-connecting-ip":"203.0.113.7"}';
 
 insert into r values
-  ('wrong_qr', public.employee_login('aksoy-lojistik', 'eski-qr', 'Şahin', '0873')),
-  ('ok', public.employee_login('aksoy-lojistik', 'qr-aksoy', '  sahin ', '0873')),
-  ('remember', public.employee_login('aksoy-lojistik', 'qr-aksoy', 'ŞAHİN', '0873', true)),
-  ('inactive_emp', public.employee_login('aksoy-lojistik', 'qr-aksoy', 'Demir', '1111')),
-  ('inactive_firm', public.employee_login('deniz-tekstil', 'qr-deniz', 'Ak', '2222'));
+  ('wrong_qr', public.employee_login('test-aksoy', 'eski-qr', 'Şahin', '0873')),
+  ('ok', public.employee_login('test-aksoy', 'qr-aksoy', '  sahin ', '0873')),
+  ('remember', public.employee_login('test-aksoy', 'qr-aksoy', 'ŞAHİN', '0873', true)),
+  ('inactive_emp', public.employee_login('test-aksoy', 'qr-aksoy', 'Demir', '1111')),
+  ('inactive_firm', public.employee_login('test-deniz', 'qr-deniz', 'Ak', '2222'));
 
 select is((select v from r where name = 'wrong_qr'), '{"ok":false,"error":"invalid_credentials"}'::jsonb, 'eski QR token ile giriş yapılamaz');
 select is((select v ->> 'ok' from r where name = 'ok'), 'true', 'doğru bilgilerle giriş (Türkçe karakter, büyük/küçük harf, boşluk toleransı)');
@@ -119,8 +119,8 @@ select ok(
 -- ---------------------------------------------------------------------------
 set local role anon;
 -- 5 hatalı deneme (doğru soyad, yanlış 4 hane), sonra doğru bilgilerle 6. deneme
-insert into r select 'fail' || g, public.employee_login('aksoy-lojistik', 'qr-aksoy', 'Şahin', '9999') from generate_series(1, 5) g;
-insert into r values ('locked', public.employee_login('aksoy-lojistik', 'qr-aksoy', 'Şahin', '0873'));
+insert into r select 'fail' || g, public.employee_login('test-aksoy', 'qr-aksoy', 'Şahin', '9999') from generate_series(1, 5) g;
+insert into r values ('locked', public.employee_login('test-aksoy', 'qr-aksoy', 'Şahin', '0873'));
 select ok(
   (select v ->> 'error' = 'locked' and (v ->> 'retry_after')::int between 1 and 900 from r where name = 'locked'),
   '6. denemede kilit ve kalan süre (doğru bilgiyle bile)');
@@ -128,12 +128,12 @@ select ok(
 reset role;
 update public.login_attempts set created_at = created_at - interval '16 minutes' where firm_id = '00000000-0000-0000-0000-00000000f001';
 set local role anon;
-insert into r values ('after_lock', public.employee_login('aksoy-lojistik', 'qr-aksoy', 'Şahin', '0873'));
+insert into r values ('after_lock', public.employee_login('test-aksoy', 'qr-aksoy', 'Şahin', '0873'));
 select is((select v ->> 'ok' from r where name = 'after_lock'), 'true', 'kilit süresi dolunca giriş yapılır');
 
 -- Aynı IP'den farklı soyadlarla tarama: 20 hatadan sonra IP kilitlenir
-insert into r select 'scan' || g, public.employee_login('aksoy-lojistik', 'qr-aksoy', 'Soyad' || g, '0000') from generate_series(1, 20) g;
-insert into r values ('ip_locked', public.employee_login('aksoy-lojistik', 'qr-aksoy', 'Baska', '0000'));
+insert into r select 'scan' || g, public.employee_login('test-aksoy', 'qr-aksoy', 'Soyad' || g, '0000') from generate_series(1, 20) g;
+insert into r values ('ip_locked', public.employee_login('test-aksoy', 'qr-aksoy', 'Baska', '0000'));
 select is((select v ->> 'error' from r where name = 'ip_locked'), 'locked', 'IP başına tarama sınırı');
 
 -- ---------------------------------------------------------------------------

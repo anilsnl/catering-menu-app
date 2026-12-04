@@ -11,7 +11,7 @@ select has_column('public', 'firms', 'delivery_time', 'firms.delivery_time var')
 
 select lives_ok(
   $$insert into public.firms (id, name, slug, package_id, delivery_time, cutoff_time)
-    values ('00000000-0000-0000-0000-00000000f001', 'Aksoy Lojistik', 'aksoy-lojistik', '00000000-0000-0000-0000-00000000a001', '12:00', '11:00')$$,
+    values ('00000000-0000-0000-0000-00000000f001', 'Aksoy Lojistik', 'test-aksoy', '00000000-0000-0000-0000-00000000a001', '12:00', '11:00')$$,
   'teslim 12:00, kapanış 11:00 kaydedilir');
 
 select throws_ok(
@@ -20,7 +20,7 @@ select throws_ok(
 
 select lives_ok(
   $$insert into public.firms (id, name, slug, package_id, delivery_time)
-    values ('00000000-0000-0000-0000-00000000f002', 'Bereket Tekstil', 'bereket-tekstil', '00000000-0000-0000-0000-00000000a001', '15:00')$$,
+    values ('00000000-0000-0000-0000-00000000f002', 'Bereket Tekstil', 'test-bereket', '00000000-0000-0000-0000-00000000a001', '15:00')$$,
   'yalnızca teslim saati girilebilir');
 
 select is(
