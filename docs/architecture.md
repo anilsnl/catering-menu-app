@@ -26,7 +26,7 @@ GitHub Actions (workflow_dispatch: tenant=aroma-yemek)
 
 Alt alan adı önekleri `tenant.json` içinden değiştirilebilir; varsayılanlar `admin` ve `menu`.
 
-Kurulum `infra/scripts/provision-cloudflare.ts` (#30): Pages projeleri (direct upload), custom domain'ler, proxied CNAME'ler, `www` için proxied A + Single Redirect kuralı, zone ayarları (Always Use HTTPS, min TLS 1.2, HSTS). Idempotent; çakışan DNS kaydında hiçbir şey yapmadan durur; token'da eksik yetkiyi adıyla söyler. Direct Upload projelerinde deploy hook olmadığı için "Yayınla" GitHub üzerinden gider (open-questions 15).
+Supabase tarafı `infra/scripts/provision-supabase.ts` (#31): bekleyen migration'lar (uzak geçmişle karşılaştırma, `db push --remote`), bucket doğrulaması, Auth ayarları (site URL, yönlendirmeler, kayıt kapalı, şifre ≥ 10, tenant adı ve diliyle şablonlar), function secret'ları (özetle karşılaştırma), Edge Function deploy'u, ilk catering yöneticisi. Cloudflare tarafı `infra/scripts/provision-cloudflare.ts` (#30): Pages projeleri (direct upload), custom domain'ler, proxied CNAME'ler, `www` için proxied A + Single Redirect kuralı, zone ayarları (Always Use HTTPS, min TLS 1.2, HSTS). Idempotent; çakışan DNS kaydında hiçbir şey yapmadan durur; token'da eksik yetkiyi adıyla söyler. Direct Upload projelerinde deploy hook olmadığı için "Yayınla" GitHub üzerinden gider (open-questions 15).
 
 ## Roller
 
@@ -44,7 +44,7 @@ Yetkiler ön yüzde menü gizleyerek değil, **RLS politikaları ve Postgres fon
 - İşlem başına tek politika. Yazma yalnızca catering admin'e açık; tek istisna `employees`: firma yetkilisi kendi firmasında ekler ve günceller (çıkarma = pasife alma), başka firmaya taşıyamaz, silemez.
 - Firma yetkilisi kendi firmasını, kendi profilini ve kendi firmasının seçimlerini okur (mutabakat raporları security invoker olduğu için bu okuma gerekir). Kategoriler, servis günleri ve tenant ayarları her oturum açmış kullanıcıya okunur.
 - `anon` hiçbir tabloyu okuyamaz. Landing yalnızca `landing_content()` RPC'sini kullanır (yayınlanacak alanlar; müşteri logoları yalnızca `show_client_logos` açıksa).
-- Kullanıcılar yalnızca davetle oluşur (kayıt kapalı). Davet: Edge Function `invite-user` (yalnızca catering admin); ilk admin: `infra/scripts/invite-admin.mjs`. E-posta şablonları `supabase/templates/`, tenant adı ve dili `user_metadata`'dan.
+- Kullanıcılar yalnızca davetle oluşur (kayıt kapalı). Davet: Edge Function `invite-user` (yalnızca catering admin); ilk admin: `infra/scripts/provision-supabase.ts --steps=admin` (#31; elle alternatif `invite-admin.mjs`). E-posta şablonları `supabase/templates/`, tenant adı ve dili `user_metadata`'dan.
 - Testler: `supabase/tests/database/rls.test.sql` (anon, profilsiz kullanıcı, firma yetkilisi, catering admin).
 
 ### Yönetici yönetimi (#70)
