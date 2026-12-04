@@ -138,7 +138,7 @@
         },
         "anonKey": {
           "type": "string",
-          "description": "Herkese açık anahtar; RLS ile korunur"
+          "description": "Herkese açık (publishable) anahtar, sb_publishable_… ya da eski anon JWT; RLS ile korunur"
         },
         "region": {
           "type": "string",

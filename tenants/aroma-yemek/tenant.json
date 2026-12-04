@@ -23,9 +23,10 @@
     "accent": "#FF9F0A"
   },
   "supabase": {
-    "projectRef": "TODO",
-    "url": "https://TODO.supabase.co",
-    "anonKey": "TODO"
+    "projectRef": "xzozaitttqlqgglemciy",
+    "url": "https://xzozaitttqlqgglemciy.supabase.co",
+    "anonKey": "sb_publishable_rO8RuWF4gC1NdieYnvuq1Q__m4082qm",
+    "region": "eu-west-1"
   },
   "cloudflare": {
     "accountId": "TODO",

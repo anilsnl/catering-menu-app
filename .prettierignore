@@ -8,3 +8,4 @@ CLAUDE.md
 README.md
 tenants/**
 packages/config/tenant.schema.json
+packages/supabase/src/database.types.ts

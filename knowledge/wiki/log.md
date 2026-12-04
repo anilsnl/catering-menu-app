@@ -8,3 +8,4 @@
 - Ingest: `raw/2026-12-03-kararlar-2.md`. Açık soru #4 karara bağlandı (servis günleri bayrakla açılıp kapanır); mimari ve sözlük güncellendi.
 - Ingest: `raw/2026-12-03-alan-adi.md`. Aroma Yemek alan adı şimdilik aromayemek.com; tenant.json güncellendi.
 - #1 monorepo iskeleti (PR): pnpm + Turbo; Vite/React 19 admin ve menü, Astro landing; @cma/ui, @cma/i18n, @cma/config (zod), @cma/supabase; Supabase CLI v3 `config.jsonc`. CLAUDE.md komutları güncellendi.
+- #5 veri modeli (PR): şema Aroma Yemek Supabase projesine (aroma app, eu-west-1) uygulandı; 22 pgTAP testi gerçek veritabanında geçti; mimari dokümandaki veri modeli koda göre güncellendi.
