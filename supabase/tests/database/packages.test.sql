@@ -30,11 +30,14 @@ insert into public.employees (id, firm_id, first_name, last_name, phone_last4) v
   ('00000000-0000-0000-0000-00000013e001', '00000000-0000-0000-0000-00000013f001', 'Ali', 'Paket', '1313');
 
 -- Geçmişte yayınlanmış menü (5 Ocak 2026 Pazartesi) ve o günkü seçim
+-- #14'ün kapanış kilidi kurulumda atlanır (yalnızca postgres; #14 yokken ayar etkisizdir).
+set local app.bypass_menu_lock = 'on';
 insert into public.weekly_menus (id, package_id, week_start, status, published_at) values
   ('00000000-0000-0000-0000-00000013b001', '00000000-0000-0000-0000-00000013a00a', '2026-01-05', 'published', now());
 insert into public.menu_items (weekly_menu_id, day, category_id, dish_id) values
   ('00000000-0000-0000-0000-00000013b001', '2026-01-05',
    (select id from public.categories where key = 'main'), '00000000-0000-0000-0000-00000013d001');
+set local app.bypass_menu_lock = 'off';
 -- Seçim kurallardan bağımsız eklenir (kuralları schema.test.sql sınar)
 set local app.bypass_selection_rules = 'on';
 insert into public.selections (employee_id, day, category_id, dish_id) values
