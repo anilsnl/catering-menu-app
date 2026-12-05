@@ -228,12 +228,7 @@ export function ImportPanel({
   return (
     <GlassPanel
       open={file !== null}
-      onClose={() => {
-        // Yerel `close` olayı bir sonraki görevde gelir. Pencere bu arada yeni bir dosyayla yeniden
-        // açıldıysa (hızlı yeniden seçim) eski olay yeni oturumu kapatmasın.
-        if (document.querySelector<HTMLDialogElement>("dialog.emp-import")?.open) return;
-        onClose();
-      }}
+      onClose={onClose}
       title={t(`${P}title`)}
       closeLabel={t("common.close")}
       variant={narrow ? "sheet" : "side"}

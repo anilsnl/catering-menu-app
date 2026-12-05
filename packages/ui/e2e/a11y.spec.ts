@@ -146,6 +146,22 @@ test("yan panel: kapanırken odak bilerek başka yere taşındıysa geri alınma
   await expect(page.locator("h1").first()).toBeFocused();
 });
 
+test("yan panel: kapanıp hemen yeniden açılırsa gecikmiş close olayı paneli kapatmaz (#97)", async ({
+  page,
+}) => {
+  await page.getByRole("button", { name: "Paneli aç" }).click();
+  const dialog = page.getByRole("dialog", { name: "Çalışan ekle" });
+  await expect(dialog).toBeVisible();
+  // Aynı görevde kapat ve yeniden aç (hızlı yeniden seçim); close olayı sonraki görevde gelir.
+  await page.evaluate(() => {
+    const d = document.querySelector<HTMLDialogElement>("dialog[open]")!;
+    d.close();
+    d.showModal();
+  });
+  await page.waitForTimeout(150);
+  await expect(dialog).toBeVisible();
+});
+
 test("ekran görüntüleri (gözle kontrol için): varsayılan, başka tema, açık panel", async ({ page }, info) => {
   await page.screenshot({ path: info.outputPath("onizleme.png"), fullPage: true });
   await page.getByRole("radio", { name: "Lacivert" }).check();
