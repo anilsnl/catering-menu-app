@@ -64,26 +64,6 @@
   letter-spacing: -0.025em;
 }
 
-.menu-firm {
-  display: inline-flex;
-  align-items: center;
-  align-self: flex-start;
-  gap: var(--space-2);
-  min-height: 40px;
-  padding: var(--space-1) 14px var(--space-1) 6px;
-  border-radius: var(--radius-pill);
-}
-.menu-firm__logo {
-  border-radius: var(--radius-pill);
-  object-fit: cover;
-}
-.menu-firm__name {
-  font: var(--text-body-strong);
-}
-.menu-firm__check {
-  color: var(--tone-success);
-}
-
 .menu-form {
   display: flex;
   flex-direction: column;

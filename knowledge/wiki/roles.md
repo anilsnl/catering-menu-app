@@ -8,6 +8,7 @@
 | Günlük seçimler / mutfak listesi | Tam | — | — |
 | Mutabakat raporu | Tüm firmalar | Yalnızca kendi firması | — |
 | QR afişi ve firma kodu | Tüm firmalar; QR'ı yenileme | Yalnızca kendi firmalarının afişi (okuma) | Kodu elle girer |
+| Firma logosu (#23) | Tüm firmalar (Firmalar detayı) | Yalnızca kendi firmaları (QR afişi sayfası) | Menüde "<Firma> için" rozetinde görür |
 | Landing içeriği | Tam | — | — |
 | Menü seçimi | — | — | Kapanış saatine kadar, kendi seçimi |
 

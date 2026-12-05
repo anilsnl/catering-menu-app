@@ -117,7 +117,38 @@
         },
         "noScan": "Can't scan the QR code?",
         "typeAddress": "Type in your browser:",
-        "code": "Company code:"
+        "code": "Company code:",
+        "logo": "{{firm}} logo"
+      },
+      "logo": {
+        "title": "Company logo",
+        "note": "Employees see it on the menu in the “For {{firm}}” badge; it's also on the QR poster.",
+        "badge": "For {{firm}}",
+        "alt": "{{firm}} logo",
+        "onMenu": "On the menu",
+        "onPoster": "On the poster",
+        "none": "No logo: the menu shows the company name as text.",
+        "choose": "Choose logo",
+        "change": "Change logo",
+        "remove": "Remove logo",
+        "save": "Save logo",
+        "saving": "Uploading logo…",
+        "removing": "Removing…",
+        "cancel": "Cancel",
+        "shape": "Shape",
+        "shapes": {
+          "free": "As is",
+          "square": "Square"
+        },
+        "hint": "PNG, WebP or JPG; a PNG with a transparent background works best. SVG isn't accepted.",
+        "capsuleLight": "Shown on a light capsule on the menu so it stays readable on the dark background.",
+        "capsuleDark": "Shown on a dark capsule on the poster so it stays readable on white paper.",
+        "saved": "Logo saved. It appears on the menu and on the poster.",
+        "removed": "Logo removed. The menu shows the company name as text.",
+        "errors": {
+          "forbidden": "You don't have permission to change this company's logo.",
+          "save": "Couldn't save the logo. Try again."
+        }
       }
     }
   }

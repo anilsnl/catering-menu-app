@@ -12,6 +12,7 @@ import {
   tenantToday,
   visibleDays,
 } from "../week.ts";
+import { CateringBrand, FirmBadge } from "../components/Brand.tsx";
 import { AccountSheet } from "./AccountSheet.tsx";
 import { DishCard, dishImage } from "./DishCard.tsx";
 import { DishDetail } from "./DishDetail.tsx";
@@ -75,6 +76,10 @@ export function MenuPage() {
 
   const header = (
     <header className="menu-header">
+      <div className="cb-row">
+        <CateringBrand />
+        <FirmBadge firm={session.firm} />
+      </div>
       <div className="menu-header__top">
         <div>
           {day ? <p className="menu-header__eyebrow">{fmt.dayLabel(dayDate(day.day))}</p> : null}
