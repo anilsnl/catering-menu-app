@@ -1,0 +1,10 @@
+{
+  "admin": {
+    "pwa": {
+      "update": {
+        "ready": "Panelin yeni sürümü hazır. Kaydedilmemiş değişikliğin varsa önce kaydet.",
+        "reload": "Yenile"
+      }
+    }
+  }
+}

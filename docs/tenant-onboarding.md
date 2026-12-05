@@ -61,7 +61,7 @@ Bu bölüm müşteriye olduğu gibi gönderilebilir.
 - [ ] SMTP bilgileri (host, port, kullanıcı, şifre, gönderen adresi) geliştiriciye iletildi.
 
 **İçerik**
-- [ ] Logo: SVG tercih, açık ve koyu zemin için iki sürüm. Favicon (en az 512 px kare PNG). Marka vurgu rengi.
+- [ ] Logo: SVG tercih, açık ve koyu zemin için iki sürüm. Favicon (en az 512 px kare PNG). Marka vurgu rengi. Uygulama ikonu (kare SVG; ana ekran için PNG'leri geliştirici üretir).
 - [ ] Landing: slogan, slider görselleri, öne çıkan yemekler, kartvizitler (ad, unvan, telefon, e-posta), WhatsApp numarası, adres, çalışma saatleri.
 - [ ] KVKK aydınlatma metninin yayınlanacağı adres (bkz. `docs/kvkk/veri-envanteri.md`).
 - [ ] Firma listesi: ad, kontenjan, teslim saati, kapanış saati, yetkili e-postası.
@@ -75,7 +75,20 @@ mkdir -p tenants/<slug>/assets
 cp tenants/aroma-yemek/tenant.json tenants/<slug>/tenant.json
 ```
 
-`tenant.json`'da `slug`, `name`, `domains.root`, `brand.accent`, `supabase.projectRef`, `supabase.url`, `supabase.anonKey` (publishable key: *Project Settings › API Keys*), `supabase.region`, `cloudflare.accountId`, `cloudflare.zoneName` değiştirilir. Marka dosyaları `assets/` altına: `logo.svg`, `logo-dark.svg`, `favicon.png`.
+`tenant.json`'da `slug`, `name`, `domains.root`, `brand.accent`, `supabase.projectRef`, `supabase.url`, `supabase.anonKey` (publishable key: *Project Settings › API Keys*), `supabase.region`, `cloudflare.accountId`, `cloudflare.zoneName` değiştirilir. Marka dosyaları `assets/` altına: `logo.svg`, `logo-dark.svg`, `favicon.png` ve PWA ikonları (`brand.appIcons`, #24):
+
+```bash
+cd tenants/<slug>/assets
+# app-icon.svg: köşeleri yuvarlak ikon; app-icon-maskable.svg: aynı çizim, köşesiz tam kare zemin,
+# sembol ortadaki %80'lik dairenin içinde (Android maskeyi kendisi uygular)
+rsvg-convert -w 192 -h 192 app-icon.svg -o app-icon-192.png
+rsvg-convert -w 512 -h 512 app-icon.svg -o app-icon-512.png
+rsvg-convert -w 512 -h 512 app-icon-maskable.svg -o app-icon-maskable-512.png
+# iOS: 180 px, köşesiz ve saydamsız (iOS köşeyi kendisi yuvarlar, saydam pikseli siyah gösterir)
+rsvg-convert -w 180 -h 180 -b "<zemin rengi>" app-icon-maskable.svg -o apple-touch-icon.png
+```
+
+Boyutlar build'de ve `pnpm tenant:validate`'te denetlenir.
 
 `slug` alanı klasör adıyla aynı olmalı. Marka yolları (`brand.logo`, `brand.favicon`, …) `tenants/<slug>/` altına göre yazılır.
 

@@ -1,8 +1,19 @@
+import { t } from "@cma/i18n";
 import { tenantPlugin } from "@cma/config/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
 // TENANT=<slug> zorunlu: tenants/<slug>/tenant.json → virtual:tenant, başlık, favicon, --accent
+// PWA (#24): manifest + service worker (bütün derleme önbellekte); firma manifesti çalışma zamanında (blob:)
 export default defineConfig({
-  plugins: [tenantPlugin(), react()],
+  plugins: [
+    tenantPlugin({
+      pwa: {
+        precache: "all",
+        dynamicManifest: true,
+        description: (tenant) => t("menu.title", tenant.i18n.defaultLocale),
+      },
+    }),
+    react(),
+  ],
 });

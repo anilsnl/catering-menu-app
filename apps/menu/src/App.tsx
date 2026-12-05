@@ -5,6 +5,9 @@ import { Route, Routes, useLocation } from "react-router-dom";
 import { loadMenu } from "./menu/load.ts";
 import { LoginPage } from "./pages/LoginPage.tsx";
 import { ScanPage } from "./pages/ScanPage.tsx";
+// PWA (#24): kurulum olayı ilk yükte yakalanır, service worker kaydedilir
+import "./pwa/boot.ts";
+import { PwaLayer } from "./pwa/PwaLayer.tsx";
 
 const MenuRoot = lazy(() => loadMenu().then((m) => ({ default: m.MenuRoot })));
 const MenuPage = lazy(() => loadMenu().then((m) => ({ default: m.MenuPage })));
@@ -28,6 +31,8 @@ export function App() {
       <AppRoutes />
       {/* Sayfa değişimini ekran okuyucuya duyurur, odağı h1'e taşır (#65). Gün ve detay (?gun, ?yemek) sayfa değişimi sayılmaz. */}
       <RouteAnnouncer routeKey={pathname} />
+      {/* Firma manifesti, çevrimdışı ekranı, güncelleme ve "Yükle" kartı (#24) */}
+      <PwaLayer />
     </>
   );
 }

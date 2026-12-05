@@ -5,6 +5,7 @@ import {
   BRAND_BASE,
   accentCss,
   brandFiles,
+  brandUrl,
   findRepoRoot,
   loadTenant,
   missingBrandFiles,
@@ -14,10 +15,23 @@ import {
   type TenantConfig,
 } from "./index.ts";
 import { headersFile, redirectsFile } from "./headers.ts";
+import { appManifest, type WebManifest } from "./manifest.ts";
+import {
+  appIconErrors,
+  precacheUrls,
+  pwaHeadTags,
+  serviceWorkerSource,
+  swVersion,
+  type PrecacheMode,
+} from "./pwa.ts";
 import { findSecrets } from "./secrets.ts";
 
 export const VIRTUAL_ID = "virtual:tenant";
 const RESOLVED_ID = "\0" + VIRTUAL_ID;
+export const VIRTUAL_PWA_ID = "virtual:pwa";
+const RESOLVED_PWA_ID = "\0" + VIRTUAL_PWA_ID;
+const MANIFEST_FILE = "manifest.webmanifest";
+const SW_FILE = "sw.js";
 
 const MIME: Record<string, string> = {
   ".svg": "image/svg+xml",
@@ -28,6 +42,19 @@ const MIME: Record<string, string> = {
   ".ico": "image/x-icon",
 };
 
+/** Kurulabilir uygulama (PWA, #24): manifest, service worker, index.html etiketleri. */
+export type PwaOptions = {
+  /** Manifest adı; varsayılan tenant adı. */
+  name?: (t: PublicTenant) => string;
+  /** Ana ekrandaki kısa ad; varsayılan tenant adı. */
+  shortName?: (t: PublicTenant) => string;
+  description?: (t: PublicTenant) => string;
+  /** Kurulumda önbelleğe yazılanlar: `all` bütün derleme (menü), `initial` kabuk + ilk yük (admin). */
+  precache: PrecacheMode;
+  /** Firma manifesti çalışma zamanında `blob:` adresiyle verilir (menü); CSP `manifest-src`'ye `blob:` eklenir. */
+  dynamicManifest?: boolean;
+};
+
 export type TenantPluginOptions = {
   /** Varsayılan `process.env`. */
   env?: Record<string, string | undefined>;
@@ -35,6 +62,8 @@ export type TenantPluginOptions = {
   repoRoot?: string;
   /** Marka dosyalarını Vite çıktısına yaz ve `index.html`'i düzenle (Vite SPA'ları). Astro bunu kendi yapar. */
   spa?: boolean;
+  /** Kurulabilir uygulama: `manifest.webmanifest`, `sw.js`, `virtual:pwa` (yalnızca SPA). */
+  pwa?: PwaOptions;
 };
 
 /**
@@ -42,12 +71,16 @@ export type TenantPluginOptions = {
  * - `virtual:tenant`: yalnızca public alanlar (`toPublicTenant`).
  * - Dev'de `/tenant/...` adresinden marka dosyalarını sunar; build'de çıktıya kopyalar.
  * - Çıktıda secret izi bulursa build'i durdurur.
+ * - `pwa`: manifest, service worker ve `virtual:pwa` (docs/architecture.md › PWA).
  */
 export function tenantPlugin(options: TenantPluginOptions = {}): Plugin {
   const spa = options.spa ?? true;
+  const pwa = spa ? options.pwa : undefined;
   let repoRoot = options.repoRoot ?? "";
   let tenant: TenantConfig;
   let pub: PublicTenant;
+  let manifest: WebManifest | undefined;
+  let appleTouchIcon: string | undefined;
   let warned = false;
 
   const tenantDir = () => join(repoRoot, "tenants", tenant.slug);
@@ -61,7 +94,22 @@ export function tenantPlugin(options: TenantPluginOptions = {}): Plugin {
       const slug = resolveTenantSlug(options.env ?? process.env, repoRoot);
       tenant = loadTenant(slug, repoRoot);
       const missing = new Set(missingBrandFiles(tenant, repoRoot));
-      pub = toPublicTenant(tenant, (rel) => !missing.has(`tenants/${tenant.slug}/${rel}`));
+      const has = (rel: string) => !missing.has(`tenants/${tenant.slug}/${rel}`);
+      pub = toPublicTenant(tenant, has);
+      if (pwa) {
+        const errors = appIconErrors(tenant, repoRoot);
+        if (errors.length) throw new Error(`[tenant] PWA ikonları geçersiz:\n  - ${errors.join("\n  - ")}`);
+        const { any192, any512, maskable512, appleTouch } = tenant.brand.appIcons ?? {};
+        const url = (rel: string | undefined) => (rel && has(rel) ? brandUrl(rel) : undefined);
+        manifest = appManifest({
+          name: pwa.name?.(pub) ?? pub.name,
+          shortName: pwa.shortName?.(pub) ?? pub.name,
+          description: pwa.description?.(pub),
+          lang: pub.i18n.defaultLocale,
+          icons: { any192: url(any192), any512: url(any512), maskable512: url(maskable512) },
+        });
+        appleTouchIcon = url(appleTouch);
+      }
     },
 
     configResolved(config) {
@@ -70,13 +118,21 @@ export function tenantPlugin(options: TenantPluginOptions = {}): Plugin {
       for (const file of missingBrandFiles(tenant, repoRoot)) {
         config.logger.warn(`[tenant] marka dosyası yok, atlanıyor: ${file}`);
       }
+      if (pwa && !tenant.brand.appIcons) {
+        config.logger.warn("[tenant] brand.appIcons yok: manifestte ikon olmayacak, uygulama kurulamaz");
+      }
     },
 
     resolveId(id) {
+      if (id === VIRTUAL_PWA_ID) return RESOLVED_PWA_ID;
       return id === VIRTUAL_ID ? RESOLVED_ID : undefined;
     },
 
     load(id) {
+      if (id === RESOLVED_PWA_ID) {
+        if (!manifest) throw new Error("[tenant] virtual:pwa için tenantPlugin({ pwa }) gerekir");
+        return `export const manifest = ${JSON.stringify(manifest)};\n`;
+      }
       if (id !== RESOLVED_ID) return undefined;
       const code =
         `export default ${JSON.stringify(pub)};\n` +
@@ -93,6 +149,10 @@ export function tenantPlugin(options: TenantPluginOptions = {}): Plugin {
       });
       server.middlewares.use((req, res, next) => {
         const url = req.url?.split("?")[0] ?? "";
+        if (manifest && url === `/${MANIFEST_FILE}`) {
+          res.setHeader("Content-Type", "application/manifest+json");
+          return res.end(JSON.stringify(manifest));
+        }
         if (!url.startsWith(BRAND_BASE)) return next();
         const rel = decodeURIComponent(url.slice(BRAND_BASE.length));
         if (!brandFiles(tenant).includes(rel)) return next();
@@ -112,34 +172,55 @@ export function tenantPlugin(options: TenantPluginOptions = {}): Plugin {
           if (pub.brand.favicon) {
             tags.push({ tag: "link", attrs: { rel: "icon", href: pub.brand.favicon }, injectTo: "head" });
           }
+          if (manifest) tags.push(...pwaHeadTags({ manifest, appleTouchIcon }));
           return { html: html.replace(/<html lang="[^"]*"/, `<html lang="${pub.i18n.defaultLocale}"`), tags };
         }
       : undefined,
 
     // Astro'da sunucu (prerender) chunk'ları da buradan geçer; Astro çıktısı astro:build:done'da taranır.
-    generateBundle(_options, bundle) {
-      if (!spa) return;
-      const missing = new Set(missingBrandFiles(tenant, repoRoot));
-      for (const rel of brandFiles(tenant)) {
-        if (missing.has(`tenants/${tenant.slug}/${rel}`)) continue;
-        this.emitFile({
-          type: "asset",
-          fileName: (BRAND_BASE + rel).slice(1),
-          source: readFileSync(join(tenantDir(), rel)),
-        });
-      }
-      for (const [fileName, out] of Object.entries(bundle)) {
-        const text = out.type === "chunk" ? out.code : typeof out.source === "string" ? out.source : "";
-        const secrets = findSecrets(text);
-        if (secrets.length) this.error(`[tenant] ${fileName} secret izi içeriyor: ${secrets.join(", ")}`);
-      }
-      // Cloudflare Pages: güvenlik başlıkları (CSP inline vurgu stilini hash ile izinler) ve SPA yönlendirmesi
-      this.emitFile({
-        type: "asset",
-        fileName: "_headers",
-        source: headersFile({ supabaseUrl: pub.supabase.url, inlineStyles: [accentCss(pub.brand.accent)] }),
-      });
-      this.emitFile({ type: "asset", fileName: "_redirects", source: redirectsFile() });
+    // `post`: index.html (vite:build-html) bundle'a girdikten sonra; service worker listesi ona göre.
+    generateBundle: {
+      order: "post",
+      handler(_options, bundle) {
+        if (!spa) return;
+        /** Bu kancada yazılan dosyalar (bundle'a hemen yansımayabilir; liste ve sürüm için). */
+        const emitted: Record<string, string | Uint8Array> = {};
+        const emit = (fileName: string, source: string | Uint8Array) => {
+          emitted[fileName] = source;
+          this.emitFile({ type: "asset", fileName, source });
+        };
+        const missing = new Set(missingBrandFiles(tenant, repoRoot));
+        for (const rel of brandFiles(tenant)) {
+          if (missing.has(`tenants/${tenant.slug}/${rel}`)) continue;
+          emit((BRAND_BASE + rel).slice(1), readFileSync(join(tenantDir(), rel)));
+        }
+        for (const [fileName, out] of Object.entries(bundle)) {
+          const text = out.type === "chunk" ? out.code : typeof out.source === "string" ? out.source : "";
+          const secrets = findSecrets(text);
+          if (secrets.length) this.error(`[tenant] ${fileName} secret izi içeriyor: ${secrets.join(", ")}`);
+        }
+        // Cloudflare Pages: güvenlik başlıkları (CSP inline vurgu stilini hash ile izinler) ve SPA yönlendirmesi
+        emit(
+          "_headers",
+          headersFile({
+            supabaseUrl: pub.supabase.url,
+            inlineStyles: [accentCss(pub.brand.accent)],
+            manifestBlob: pwa?.dynamicManifest,
+            noCache: pwa ? [`/${SW_FILE}`, `/${MANIFEST_FILE}`] : [],
+          }),
+        );
+        emit("_redirects", redirectsFile());
+        if (!manifest || !pwa) return;
+        emit(MANIFEST_FILE, `${JSON.stringify(manifest, null, 2)}\n`);
+        const files: Record<string, string | Uint8Array> = {};
+        for (const [fileName, out] of Object.entries(bundle)) {
+          files[fileName] = out.type === "chunk" ? out.code : out.source;
+        }
+        Object.assign(files, emitted);
+        const html = typeof files["index.html"] === "string" ? files["index.html"] : "";
+        const precache = precacheUrls({ files: Object.keys(files), html, manifest, mode: pwa.precache });
+        emit(SW_FILE, serviceWorkerSource({ version: swVersion(files), precache }));
+      },
     },
   };
 }

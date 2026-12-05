@@ -1,4 +1,5 @@
 // Çalışan oturumu ve QR token'ının cihazda saklanması (ADR 0003, #20).
+import { LAUNCH_PARAM } from "@cma/config/manifest";
 
 export type StoredSession = {
   token: string;
@@ -52,13 +53,36 @@ export function createSessionStore({
   };
 }
 
-/** `?q=<qr>` parametresini alır; adres çubuğunda kalmaması için parametresiz sorguyu da döner. */
-export function takeQrFromUrl(search: string): { qr: string | null; rest: string } {
+/**
+ * `?q=<qr>` parametresini alır; adres çubuğunda kalmaması için parametresiz sorguyu da döner.
+ * `launch`: kurulu uygulama ana ekrandan açıldı (`start_url`'deki işaret, #24).
+ */
+export function takeQrFromUrl(search: string): { qr: string | null; rest: string; launch: boolean } {
   const params = new URLSearchParams(search);
   const qr = params.get("q") || null;
+  const launch = params.get(LAUNCH_PARAM) === "1";
   params.delete("q");
+  params.delete(LAUNCH_PARAM);
   const rest = params.toString();
-  return { qr, rest: rest ? `?${rest}` : "" };
+  return { qr, rest: rest ? `?${rest}` : "", launch };
+}
+
+/**
+ * Kullanılacak QR token'ı. Adresteki token (QR ya da firma kodu) saklananı ezer. Ana ekrandan açılışta
+ * adresteki token kurulum anınınkidir; cihazda saklanan varsa o daha yenidir (QR yenilendiyse kullanıcı yeni
+ * QR'la girmiştir), o kullanılır.
+ */
+export function pickQr({
+  fromUrl,
+  stored,
+  launch,
+}: {
+  fromUrl: string | null;
+  stored: string | null;
+  launch: boolean;
+}): string | null {
+  if (launch && stored) return stored;
+  return fromUrl ?? stored;
 }
 
 /** Kilit geri sayımı: `m:ss`. */

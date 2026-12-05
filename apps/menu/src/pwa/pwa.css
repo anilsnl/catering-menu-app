@@ -1,0 +1,72 @@
+/* PWA katmanı (#24): çevrimdışı ekranı, güncelleme bildirimi, kartın yeri. Token'lar @cma/ui'dan. */
+
+.pwa-offline {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: 0; /* odak içteki düğmede; tam ekran yüzeyin kenarında halka çizilmez */
+  background: var(--bg-glow), var(--bg);
+  color: var(--label);
+}
+.pwa-offline::backdrop {
+  background: var(--bg);
+}
+.pwa-offline__body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  width: min(100%, 440px);
+  min-height: 100%;
+  margin: 0 auto;
+  padding: var(--space-6);
+  text-align: center;
+}
+.pwa-offline__icon {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  border-radius: var(--radius-pill);
+  background: var(--fill);
+  color: var(--tone-warning);
+}
+
+.pwa-toast {
+  position: fixed;
+  top: max(var(--space-3), env(safe-area-inset-top));
+  left: 50%;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: min(calc(100% - 2 * var(--space-4)), 440px);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  border-radius: var(--radius-lg);
+  transform: translateX(-50%);
+}
+.pwa-toast p {
+  flex: 1;
+  margin: 0;
+  font: var(--text-subhead);
+}
+
+/* Kurulum kartının yeri: altta, seçim çubuğunun (FloatingBar) üstünde */
+.pwa-dock {
+  position: fixed;
+  right: var(--space-4);
+  bottom: calc(max(var(--space-4), env(safe-area-inset-bottom)) + 72px);
+  left: var(--space-4);
+  z-index: 11;
+  max-width: 440px;
+  margin: 0 auto;
+  pointer-events: none;
+}
+.pwa-dock > * {
+  pointer-events: auto;
+}

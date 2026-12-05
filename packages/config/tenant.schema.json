@@ -118,6 +118,35 @@
         "accent": {
           "type": "string",
           "pattern": "^#[0-9A-Fa-f]{6}$"
+        },
+        "appIcons": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "PWA ikonları (kare PNG, tenants/<slug>/ altına göre yol): manifest ve iOS ana ekranı. Boyutlar build'de denetlenir. Yoksa uygulama kurulamaz; tenant:validate --strict hata verir.",
+          "required": [
+            "any192",
+            "any512",
+            "maskable512",
+            "appleTouch"
+          ],
+          "properties": {
+            "any192": {
+              "type": "string",
+              "description": "192×192, purpose any"
+            },
+            "any512": {
+              "type": "string",
+              "description": "512×512, purpose any"
+            },
+            "maskable512": {
+              "type": "string",
+              "description": "512×512, purpose maskable: tam kare zemin, içerik ortadaki %80'lik dairede"
+            },
+            "appleTouch": {
+              "type": "string",
+              "description": "180×180, saydamlık yok (iOS saydam pikselleri siyah gösterir)"
+            }
+          }
         }
       }
     },

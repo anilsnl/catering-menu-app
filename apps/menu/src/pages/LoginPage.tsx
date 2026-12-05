@@ -6,16 +6,21 @@ import { loadMenu } from "../menu/load.ts";
 import { employeeLogin, firmLoginInfo, sessions, type FirmLoginInfo } from "../api.ts";
 import { FirmBadge } from "../components/FirmBadge.tsx";
 import { MenuLayout } from "../components/MenuLayout.tsx";
-import { formatCountdown, takeQrFromUrl } from "../session.ts";
+import { installMoment } from "../pwa/state.ts";
+import { formatCountdown, pickQr, takeQrFromUrl } from "../session.ts";
 
-/** Adresteki QR token'ı cihazda saklar ve adresten siler; yoksa önceden saklananı kullanır. */
+/**
+ * Adresteki QR token'ı cihazda saklar ve adresten siler; yoksa önceden saklananı kullanır. Kurulu uygulama
+ * ana ekrandan açıldıysa (#24) cihazdaki daha yeni token kurulumdakini ezmez (`pickQr`).
+ */
 function resolveQr(slug: string): string | null {
-  const { qr, rest } = takeQrFromUrl(window.location.search);
-  if (qr) {
-    sessions.saveQr(slug, qr);
+  const { qr: fromUrl, rest, launch } = takeQrFromUrl(window.location.search);
+  const qr = pickQr({ fromUrl, stored: sessions.qr(slug), launch });
+  if (fromUrl || launch) {
+    if (qr) sessions.saveQr(slug, qr);
     window.history.replaceState(window.history.state, "", window.location.pathname + rest);
   }
-  return qr ?? sessions.qr(slug);
+  return qr;
 }
 
 /** Yalnızca https bağlantı gösterilir (yöneticinin girdiği adres `javascript:` olamaz). */
@@ -89,6 +94,7 @@ export function LoginPage() {
           { token: r.token, expiresAt: r.expires_at, firstName: r.employee.first_name, firm: r.firm },
           remember,
         );
+        installMoment();
         navigate(`/${slug}/menu`, { replace: true });
         return;
       }

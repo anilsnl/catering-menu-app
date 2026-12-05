@@ -183,12 +183,53 @@ Vite SPA'larının build'i Cloudflare Pages için `_headers` ve `_redirects` yaz
 
 | Başlık | Değer |
 |---|---|
-| Content-Security-Policy | `default-src 'self'`; `script-src 'self'`; `connect-src` yalnızca tenant'ın Supabase adresi (https + wss); `img-src` self, data, blob, Supabase; `style-src 'self'` + vurgu stilinin sha256'sı; `style-src-attr 'unsafe-inline'` (React `style`); `frame-ancestors`, `frame-src`, `object-src`, `base-uri` `'none'`; `form-action 'self'` |
+| Content-Security-Policy | `default-src 'self'`; `script-src 'self'`; `connect-src` yalnızca tenant'ın Supabase adresi (https + wss); `img-src` self, data, blob, Supabase; `style-src 'self'` + vurgu stilinin sha256'sı; `style-src-attr 'unsafe-inline'` (React `style`); `manifest-src 'self'` (menüde `'self' blob:`, firma manifesti, › PWA); `worker-src 'self'`; `frame-ancestors`, `frame-src`, `object-src`, `base-uri` `'none'`; `form-action 'self'` |
 | Diğer | `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, HSTS (1 yıl), `Permissions-Policy` (kamera, mikrofon, konum, ödeme kapalı), `Cross-Origin-Opener-Policy: same-origin`, `X-Frame-Options: DENY` |
+| `/sw.js`, `/manifest.webmanifest` | `Cache-Control: no-cache` (her istekte yeniden doğrulanır; #24) |
 
 Tarayıcı testleri build çıktısını bu CSP ile çalıştırır; bir ihlal testi düşürür.
 
 Secret denetimi üç katmanlı: tenant.json şeması publishable olmayan anahtarı reddeder; build çıktısı taranır (`tenantPlugin`); CI'da `pnpm check:bundle`. Tarama gerçek anahtar biçimini arar (önek + en az 8 karakter); supabase-js'deki `startsWith("sb_secret_")` gibi yalnız önek eşleşmez.
+
+## PWA (#24)
+
+Çalışan menüsü ve admin (tabletler) ana ekrana kurulabilir. Mağaza yok; her şey build'de `tenant.json`'dan ve çalışma zamanında üretilir. Lighthouse'un PWA kategorisi kaldırıldı ([Chrome](https://developer.chrome.com/blog/update-install-criteria)); kurulabilirlik e2e'de Chrome'un kendi denetimiyle (`Page.getInstallabilityErrors`, kalıcı profil) ve gerçek `beforeinstallprompt` olayıyla doğrulanır.
+
+### Manifest ve ikonlar (build)
+
+- `tenant.json › brand.appIcons`: `any192`, `any512`, `maskable512` (tam kare zemin, içerik ortadaki %80'lik dairede), `appleTouch` (180, saydamlık yok). Boyutlar PNG başlığından denetlenir; yanlışsa build ve `pnpm tenant:validate` durur.
+- `tenantPlugin({ pwa })` (`@cma/config/vite`, yardımcılar `pwa.ts`, `manifest.ts`): `dist/manifest.webmanifest` (`display: standalone`, `theme_color` / `background_color` = `--bg`, `lang` tenant varsayılanı), `index.html`'e `manifest`, `theme-color`, `apple-touch-icon`, `apple-mobile-web-app-title`, `apple-mobile-web-app-status-bar-style: black` (koyu arayüz; içerik çubuğun altından başlar). Menü adı tenant adı; admin "<tenant> Yönetim", kısa adı "Yönetim".
+- Chrome kurulum ölçütleri: ad, 192 ve 512 ikon, `start_url`, `display`; istem (`beforeinstallprompt`) için `fetch` işleyicili service worker ([web.dev](https://web.dev/articles/install-criteria), [Chrome](https://developer.chrome.com/blog/update-install-criteria)).
+
+### Firmaya bağlı kurulum (menü)
+
+- Uygulama hangi firmanın QR'ından kurulduysa ana ekrandan o firmanın girişi açılır: firma sayfasında (`/<slug>…`, token cihazda varsa) manifest çalışma zamanında üretilir (`src/pwa/manifest.ts`): `start_url = /<slug>?q=<token>&uygulama=1`, `id = scope = /<slug>`. Firma dışı sayfada (`/`, `/k/<kod>`) build'deki manifest (`start_url = /`).
+- **Neden token `start_url`'de:** iOS'ta ana ekrana eklenen uygulamanın depolaması Safari'den ayrı; Safari'de saklanan token ve oturum kurulu uygulamaya geçmez. Aynı sorunu yaşayan bir uygulama da veriyi `start_url` sorgusunda taşıyarak çözmüş ([Limehome](https://medium.com/limehome-engineering/create-a-pwa-app-manifest-dynamically-spa-angular-1627260e0390)). İlk açılışta bir kez giriş yapılır; "Bu cihazda beni hatırla" açıksa oturum (`localStorage`, 30 gün) kurulu uygulamada kalır. Android'de Chrome ile depolama ortaktır.
+- **Neden `blob:` adresi:** Pages statik (SSR yok, ADR 0001); firma ve token build'de bilinmez. Seçenekler:
+  - *Sunucuda üretme* (Pages Function ya da ayrı uç): yeni çalışma zamanı ve maliyet; reddedildi.
+  - *Service worker'ın aynı kökenli bir adreste üretmesi* (CSP `'self'` kalırdı): ilk ziyarette sayfa henüz denetlenmez, tarayıcı manifesti o anda okur; iOS'ta manifest isteğinin service worker'dan geçtiği belgelenmemiş. Kurulumu SW'ye bağımlı kılar; reddedildi.
+  - *`data:` adresi*: opak köken; bazı tarayıcılar desteklemiyor ("We don't support data: urls for manifests", [W3C tartışması](https://lists.w3.org/Archives/Public/public-webapps-github/2021Feb/1106.html)); CSP'de `data:` her enjekte biçimlendirmeye açılır.
+  - *`blob:` adresi* (seçilen): adresi yalnızca sayfanın kendi betiği üretebilir (`script-src 'self'`), köken sayfanınkiyle aynı. Chrome `<link rel=manifest>` değişince manifesti yeniden okur ve en yenisini kullanır ([Chromium testleri](https://chromium.googlesource.com/chromium/src/+/main/content/browser/manifest/manifest_browsertest.cc): `DynamicManifest`, `ManifestUrlChangedDuringFetch`); Android ve iOS'ta çalıştığı bildirilmiş ([Limehome](https://medium.com/limehome-engineering/create-a-pwa-app-manifest-dynamically-spa-angular-1627260e0390)). iOS, Ana Ekrana Ekle'de manifestin `start_url`'ini kullanır ([GitLab #427560](https://gitlab.com/gitlab-org/gitlab/-/issues/427560)). e2e'de Chrome bu manifesti hatasız okur, kurulabilir sayar ve `beforeinstallprompt` gönderir.
+  - `blob:` göreli adres çözemez: bütün adresler mutlak ([spec](https://w3.org/TR/appmanifest): `start_url` manifest adresine göre çözülür ve belgeyle aynı kökenden olmalı). CSP en dar hâliyle: menüde `manifest-src 'self' blob:`, admin'de `'self'`.
+- **Bilinen sınırlar (gerçek cihazda doğrulanacak):** Chrome, kurulu uygulamanın manifestini güncellerken manifest adresinin sabit kalmasını öneriyor ([web.dev](https://web.dev/articles/manifest-updates)); `blob:` adresi her yüklemede değişir. Kimlik `id` ile sabit; ikon ve ad değişikliklerinin kurulu uygulamaya ne zaman yansıdığı belgelenmedi. iOS kurulumdaki manifesti saklar, sonradan güncellemez.
+- **QR yenilenirse:** kurulu uygulamanın `start_url`'i kurulumdaki token'ı taşır. `uygulama=1` işaretiyle açılışta cihazda saklanan token varsa o kullanılır (`session.ts › pickQr`): kullanıcı yeni QR'ı ya da firma kodunu bir kez kullanınca kurulu uygulama da çalışır. İşaretsiz adres (QR, firma kodu) saklananı ezer. iOS'ta ana ekran uygulamasının kendi deposu olduğu için yeni QR Safari'de okutulursa kurulu uygulama bunu görmez (oturum düşünce "QR geçersiz"; açık soru).
+
+### Service worker
+
+- `packages/config/src/sw.js` elle yazıldı (bağımlılık yok). Build başına `const VERSION` (çıktı içeriğinin özeti) ve `const PRECACHE` (dosya listesi) eklenerek `dist/sw.js` üretilir. Menü bütün derleme dosyalarını, admin kabuk + ilk yükü önbelleğe yazar (diğer `/assets/*` istendikçe).
+- Yalnızca aynı kökenli GET. Supabase (API, RPC, Auth, Storage) ve diğer kökenler hiç ele alınmaz: tarayıcı doğrudan ağa gider, oturum token'ı ve kişisel veri önbelleğe girmez (Vitest + e2e: önbellek içeriğinde token, QR ve menü verisi yok; Supabase yanıtları SW'den gelmez). Yemek görselleri zaten `immutable` HTTP önbelleğinde (› Görseller); menü çevrimdışı gösterilemediği için SW'de tutulmaz.
+- Sayfa gezintisi ağdan; ağ yoksa önbellekteki kabuk (`/`). Derleme dosyaları önbellekten (`ignoreVary`: modül betikleri `Origin` başlığıyla istenir, `Vary: Origin` eşleşmeyi bozmasın). HTML ya da başarısız yanıt varlık adresine yazılmaz (Pages eksik dosyaya `index.html` döner).
+- **Çevrimdışı:** menüde "Bağlantı yok" ekranı yerel modal `<dialog>`; altındaki uygulama etkisiz, seçim yapılamaz; bağlantı gelince kendiliğinden kapanır. Seçim zaten sunucuda doğrulanır.
+- **Güncelleme** (`@cma/config/sw-client`): yeni sürüm kurulunca hemen etkinleşir, eski sürümlerin önbelleği silinir. Etkinleşme bitince sayfanın giriş betiği yeni önbellekte yoksa sayfa eskidir: "Yeni sürüm hazır · Yenile". Menü arka plana geçince kendiliğinden yenilenir (kaydedilmemiş iş yok); admin yenilemez (açık formda değişiklik olabilir). Kurulu uygulama arka plandan dönünce sayfa yüklenmediği için güncelleme en çok 30 dakikada bir elle denetlenir. Eski parça yüklenemezse (`vite:preloadError`) sayfa bir kez yenilenir.
+
+### "Yükle" deneyimi (menü)
+
+- Öneri anı: başarılı giriş ya da oturumdaki ilk başarılı seçim. Kart bir kez; "Şimdi değil" ya da sistem penceresinde vazgeçme 14 gün gizler (`cma.install.snoozeUntil`); kurulunca (`appinstalled` / kabul) bir daha yok; `display-mode: standalone` ise hiç yok. Kural `src/pwa/policy.ts`.
+- Chromium: `beforeinstallprompt` ilk yükte yakalanır (Chrome'un kendi çubuğu yerine kart); "Yükle" sistem penceresini tek dokunuşla açar.
+- iOS (Safari ve iOS'taki diğer tarayıcılar): programla kurulum yok. "Yükle" iki adımlı rehber: Paylaş → "Ana Ekrana Ekle" (iOS 26'da Paylaş ••• menüsünde, [MacRumors](https://www.macrumors.com/how-to/save-safari-bookmark-web-app-iphone-home-screen/); iOS 26'dan beri eklenen site varsayılan olarak web uygulaması açılır, [heise](https://heise.de/-10749652)). Çizimler bu projenin SVG/CSS'i.
+- Uygulama içi tarayıcı (Instagram, Facebook, WKWebView, Android WebView; kullanıcı ajanından): Android'de firmanın giriş adresine `intent://…;package=com.android.chrome` bağlantısı ("Chrome'da aç", Chrome yoksa aynı adres), iOS'ta "••• → Safari'de aç" anlatımı ve bağlantıyı kopyala.
+- Kart ve rehber tembel parça (`src/pwa/install/`); ilk yükte yalnızca olay yakalama, manifest ve çevrimdışı ekranı.
+- Testler: `apps/menu/e2e/pwa.spec.ts`, `apps/admin/e2e/pwa.spec.ts` (yalnızca bu dosyalarda SW açık; diğer testlerde `serviceWorkers: "block"`, CSP uygulaması `page.route` ile kalsın diye).
 
 ## Çalışan girişi
 

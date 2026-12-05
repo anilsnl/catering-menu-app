@@ -8,6 +8,11 @@ import { BrowserRouter } from "react-router-dom";
 import { App } from "./App";
 import { AuthProvider } from "./auth/AuthProvider";
 import { i18n } from "./i18n";
+import { UpdateToast } from "./pwa/UpdateToast";
+import { startServiceWorker } from "./pwa/update";
+
+// PWA (#24): tabletlere kurulabilir; yeni sürüm gelince bildirim
+startServiceWorker();
 
 const root = document.getElementById("root");
 if (!root) throw new Error("#root bulunamadı");
@@ -19,6 +24,7 @@ createRoot(root).render(
         <AuthProvider>
           <App />
         </AuthProvider>
+        <UpdateToast />
       </BrowserRouter>
     </I18nextProvider>
   </StrictMode>,
