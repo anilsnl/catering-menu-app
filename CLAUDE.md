@@ -18,6 +18,22 @@ Menu-selection system for catering companies, deployed once per tenant. Read `RE
   contains `Closes #<no>`. An issue is not "done" until its acceptance criteria are met.
 - **Small PRs.** One PR closes one issue; schema changes and UI changes go in separate PRs when possible.
 
+## Project skills (`.claude/skills/`)
+
+Use them instead of rediscovering the workflow:
+
+| Skill | When |
+|---|---|
+| `pr-workflow` | Starting an issue, committing, opening/updating a PR, CI, conflicts, merging |
+| `db-migration` | Any change under `supabase/` (pgTAP first, conventions, stand-in without Docker, remote apply) |
+| `admin-screen` | Building or changing a screen in `apps/admin` |
+| `code-review` | Engineering review panel before every merge |
+| `ux-review` | UX review panel before merging UI changes, or a UX audit |
+| `wiki` | New requirements or decisions, questions about the project, stale docs |
+
+Helper scripts live in `scripts/dev/` (`pr-checks.sh`, `ux-shots.sh`, `merge-open-questions.py`,
+`pg-standin/check.sh`).
+
 ## Architecture rules (details: docs/architecture.md, docs/adr/)
 
 - One deployment per tenant; everything tenant-specific lives in `tenants/<slug>/tenant.json`. Never hard-code a tenant
