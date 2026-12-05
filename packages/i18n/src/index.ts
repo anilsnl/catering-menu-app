@@ -67,40 +67,30 @@ export function detectLocale({
 
 export type LocaleStorage = Pick<Storage, "getItem" | "setItem">;
 
-function browserStorage(): LocaleStorage | undefined {
-  try {
-    return globalThis.localStorage;
-  } catch {
-    return undefined; // Gizli mod ya da kapalı depolama
-  }
-}
-
 export type CreateI18nOptions = TenantLocales & {
-  /** Varsayılan: `localStorage` */
-  storage?: LocaleStorage;
-  /** Varsayılan: `navigator.languages` */
+  /**
+   * Where the locale preference is kept. It must not throw: browser apps pass `safeStorage("local")` from
+   * `@cma/config/storage` (blocked storage falls back to memory, #166); the landing build passes a no-op store.
+   */
+  storage: LocaleStorage;
+  /** Defaults to `navigator.languages`. */
   browser?: readonly string[];
   /**
-   * Uygulamanın özellik sözlükleri: `import features from "@cma/i18n/features/admin"`.
-   * Yalnızca verilen dosyalar pakete girer; anahtar ana sözlüğü ezemez.
+   * The app's feature dictionaries: `import features from "@cma/i18n/features/admin"`.
+   * Only the given files enter the bundle; a key cannot override the main dictionary.
    */
   features?: Record<string, Dict>;
 };
 
 /**
- * Tenant'ın dilleriyle senkron başlatılmış bir i18next örneği. Yalnızca `locales` içindeki sözlükler yüklenir.
- * Dil değişince tercih saklanır ve `<html lang>` güncellenir; sayfa yenilenmez.
+ * An i18next instance initialised synchronously with the tenant's locales; only dictionaries in `locales` are
+ * loaded. A language change is stored in `storage` and updates `<html lang>`; the page does not reload.
  */
 export function createI18n(options: CreateI18nOptions): I18n {
   const { locales, defaultLocale: fallback } = options;
-  const storage = options.storage ?? browserStorage();
+  const { storage } = options;
   const browser = options.browser ?? (typeof navigator === "undefined" ? [] : navigator.languages);
-  let stored: string | null;
-  try {
-    stored = storage?.getItem(LOCALE_STORAGE_KEY) ?? null;
-  } catch {
-    stored = null;
-  }
+  const stored = storage.getItem(LOCALE_STORAGE_KEY);
   const lng = detectLocale({ locales, defaultLocale: fallback, stored, browser });
 
   const dicts = options.features ? buildResources<Locale>(resources, options.features) : resources;
@@ -120,11 +110,7 @@ export function createI18n(options: CreateI18nOptions): I18n {
   apply(lng);
   instance.on("languageChanged", (l) => {
     apply(l);
-    try {
-      storage?.setItem(LOCALE_STORAGE_KEY, l);
-    } catch {
-      // Depolama kapalıysa tercih yalnızca bu oturumda geçerli
-    }
+    storage.setItem(LOCALE_STORAGE_KEY, l);
   });
   return instance;
 }

@@ -8,6 +8,7 @@
     "./headers": "./src/headers.ts",
     "./manifest": "./src/manifest.ts",
     "./sw-client": "./src/sw-client.ts",
+    "./storage": "./src/storage.ts",
     "./vite": "./src/vite.ts",
     "./astro": "./src/astro.ts",
     "./virtual-tenant": "./src/virtual-tenant.d.ts",

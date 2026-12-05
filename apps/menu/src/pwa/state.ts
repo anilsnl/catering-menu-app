@@ -1,4 +1,5 @@
 // Install and update state (PWA, #24): a small store in the initial load. The UI pieces are lazy-loaded.
+import { safeStorage } from "@cma/config/storage";
 import { useSyncExternalStore } from "react";
 import { markInstalled } from "./policy.ts";
 
@@ -37,7 +38,7 @@ export function captureInstallEvents(win: Window = window) {
     set({ prompt: e as InstallPromptEvent });
   });
   win.addEventListener("appinstalled", () => {
-    markInstalled(localStorage);
+    markInstalled(safeStorage("local"));
     set({ prompt: null });
   });
 }
