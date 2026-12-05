@@ -12,6 +12,7 @@ Aroma Yemek ve sonraki her tenant için aynıdır. Hukuki metin değildir; aydı
 | Çalışan | Giriş denemesi: soyad anahtarı, IP özeti | `login_attempts` | Kaba kuvvet koruması | 90 gün |
 | Çalışan | Hatalı firma kodu denemesi: IP özeti | `app.firm_code_attempts` | Firma kodu taramasına karşı | 1 gün |
 | Çalışan | Oturum token özeti | `app.employee_sessions` | Oturum | Süre bitimi + 1 gün |
+| Employee | Credential change record: which credential changed (last name, last 4, firm), who, when; no names or digits | `settings_audit` | Accountability, account security (#144) | Indefinite (employee id only) |
 | Catering / firma yetkilisi | E-posta, şifre özeti | Supabase Auth | Yönetim girişi | Hesap silinene kadar |
 | Catering / firma yetkilisi | Ayar değişikliği kaydı | `settings_audit` | Hesap verebilirlik | Süresiz (kişisel veri yalnızca kullanıcı kimliği) |
 

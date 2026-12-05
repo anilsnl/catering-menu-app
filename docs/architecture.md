@@ -287,6 +287,12 @@ The employee menu and the admin panel (tablets) can be installed to the home scr
 
 Ayrıntı ve gerekçe: ADR 0003 (özel JWT yerine veritabanı RPC'leri).
 
+Session revocation (#144):
+
+- An employee's sessions are deleted when the employee is deactivated or their `last_name`, `phone_last4` or `firm_id` changes (trigger `employees_revoke_sessions`), and a firm's sessions when the firm is deactivated (`firms_revoke_sessions`). The rows are gone, so reactivation does not revive old tokens.
+- `sign_out_employee(id)` deletes every session of one employee and returns how many. Scope as the employees RLS policy: catering admin any employee, firm admin employees of their own firms. Errors: 42501 `forbidden` (no admin role), `not_found` (no such employee in the caller's scope; another firm's employee is not distinguished from a missing one). The admin "Sign out" action is a separate UI change.
+- Credential changes are recorded in `settings_audit` (`table_name` = `employees`, `row_key` = employee id, actor as in admin management): `firm_id` with old and new value, `last_name` and `phone_last4` as `{}` (changed, value withheld), because the audit is kept indefinitely and holds no employee personal data.
+
 Soyad + 4 hane tahmin edilebilir bir anahtar. Bu yüzden firma, soyad ve IP başına deneme sınırı ile geçici kilit zorunludur.
 
 ## Veri modeli
