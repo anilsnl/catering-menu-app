@@ -68,6 +68,12 @@ $$;
 revoke execute on function app.landing_draft_content() from public, anon, authenticated;
 grant execute on function app.landing_draft_content() to service_role;
 
+-- Daha önce yayınlanmış kurulumda site, bu migration'dan sonraki ilk build'de boşalmasın: o anki içerik
+-- yayınlanmış sayılır (en yakın tahmin; ilk "Yayınla" kesinleştirir).
+update public.landing_settings
+   set published_content = app.landing_draft_content()
+ where id and last_published_at is not null;
+
 -- Build'in okuduğu tek kaynak (anon). Biçim önceki sürümle aynı; `settings.show_client_logos`,
 -- `featured[].image_bucket` ve `published_at` eklendi.
 create or replace function public.landing_content()
