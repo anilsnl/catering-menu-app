@@ -11,7 +11,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 const AUTH_ERROR = "Hesap bilgilerin alınamadı";
-const PAGE_ERROR = /Bu sayfa gösterilirken bir sorun oluştu/;
+const PAGE_ERROR = "Bu sayfa gösterilirken bir sorun oluştu";
 
 /**
  * Makes `table` fail with a 500 while `failing()` is true; otherwise the fixture's default mock answers.
@@ -110,7 +110,7 @@ test.describe("auth state", () => {
     await page.goto("/auth/set-password");
     // The link's session is valid, so the password can still be set
     await expect(page.getByLabel("Yeni şifre", { exact: true })).toBeVisible();
-    await expect(page.getByText(/süresi dolmuş ya da geçersiz/)).toHaveCount(0);
+    await expect(page.getByText("süresi dolmuş ya da geçersiz")).toHaveCount(0);
   });
 });
 
@@ -136,7 +136,7 @@ test.describe("error boundaries", () => {
 
     // The shell (navigation, sign-out) stays; only the page is replaced by the card, titled with the section
     await expect(page.getByRole("heading", { level: 1, name: "Yemekler" })).toBeVisible();
-    await expect(page.getByRole("alert")).toHaveText(PAGE_ERROR);
+    await expect(page.getByRole("alert")).toContainText(PAGE_ERROR);
     await expect(await openNav(page)).toBeVisible();
     await page.keyboard.press("Escape");
     expect(axeSummary(await axe(page))).toEqual([]);
@@ -154,7 +154,7 @@ test.describe("error boundaries", () => {
     await brokenDishes(page, () => true);
     await signInAs(page, "admin");
     await page.goto("/yemekler");
-    await expect(page.getByRole("alert")).toHaveText(PAGE_ERROR);
+    await expect(page.getByRole("alert")).toContainText(PAGE_ERROR);
 
     const nav = await openNav(page);
     await nav.getByRole("link", { name: "Ayarlar" }).click();
@@ -217,7 +217,7 @@ test("an invalid image key shows the placeholder instead of crashing the page", 
   );
   await signInAs(page, "admin");
   await page.goto("/yemekler");
-  await expect(page.getByRole("button", { name: /Mercimek çorbası/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Mercimek çorbası" })).toBeVisible();
   await expect(page.getByText(PAGE_ERROR)).toHaveCount(0);
   await expect(page.locator("img[src*='photo.jpg']")).toHaveCount(0);
 });
@@ -232,6 +232,6 @@ test("screenshots", async ({ page }, info) => {
 
   await page.unroute(`${SUPABASE}/rest/v1/profiles*`);
   await page.getByRole("button", { name: "Tekrar dene" }).click();
-  await expect(page.getByRole("alert")).toHaveText(PAGE_ERROR);
+  await expect(page.getByRole("alert")).toContainText(PAGE_ERROR);
   await page.screenshot({ path: info.outputPath("page-error.png"), fullPage: true, animations: "disabled" });
 });
