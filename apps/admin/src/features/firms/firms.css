@@ -245,6 +245,23 @@
   flex-direction: column;
   gap: var(--space-4);
 }
+/* Locked address (#99): plain text without a field box, so it does not read as a disabled input */
+.fm-locked {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--label);
+  font: var(--text-body);
+}
+.fm-locked__icon {
+  flex: none;
+  color: var(--label-secondary);
+}
+.fm-locked__value {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .fm-form__times {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
