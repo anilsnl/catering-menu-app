@@ -1,8 +1,11 @@
+import adminDictionaries from "@cma/i18n/features/admin";
 import { describe, expect, it } from "vitest";
 import {
+  FIRM_HINTS,
   errorKey,
+  firmInsertValues,
   firmLoginUrl,
-  firmValues,
+  firmUpdateValues,
   menuHost,
   quotaUsage,
   slugify,
@@ -46,7 +49,7 @@ describe("validateFirm", () => {
     const v = validateFirm(form(), { activeCount: 184 });
     expect(v).toEqual({ ok: true, value: expect.any(Object) });
     if (!v.ok) return;
-    expect(firmValues(v.value)).toEqual({
+    expect(firmInsertValues(v.value)).toEqual({
       name: "Aksoy Lojistik",
       slug: "aksoy-lojistik",
       package_id: "p1",
@@ -119,3 +122,67 @@ describe("yardımcılar", () => {
     expect(errorKey(new Error("x"))).toBe(`${E}generic`);
   });
 });
+
+describe("address lock (#99)", () => {
+  const value = () => {
+    const v = validateFirm(form(), { activeCount: 0 });
+    if (!v.ok) throw new Error("fixture form must be valid");
+    return v.value;
+  };
+
+  it("sets the address only when a firm is created", () => {
+    expect(firmInsertValues(value())).toMatchObject({ slug: "aksoy-lojistik" });
+    expect(firmUpdateValues(value())).not.toHaveProperty("slug");
+    expect(firmUpdateValues(value())).toEqual({
+      name: "Aksoy Lojistik",
+      package_id: "p1",
+      quota: 200,
+      cutoff_time: null,
+      delivery_time: "12:00",
+      is_active: true,
+    });
+  });
+
+  it("does not validate the address of an existing firm, since it cannot be edited", () => {
+    const legacy = form({ slug: "Legacy_Address" });
+    expect(validateFirm(legacy, { activeCount: 0 })).toMatchObject({ ok: false, errors: { slug: true } });
+    expect(validateFirm(legacy, { activeCount: 0, slugLocked: true }).ok).toBe(true);
+  });
+
+  it("maps the server's slug_readonly rejection to its own message", () => {
+    expect(
+      errorKey({
+        code: "P0001",
+        hint: "slug_readonly",
+        message: "Firm address cannot change",
+        details: null,
+      }),
+    ).toBe("admin.firms.errors.slug_readonly");
+  });
+
+  it("has a message for every firm error hint in every dictionary", () => {
+    const firmDictionaries = Object.entries(adminDictionaries).filter(([path]) =>
+      /\/admin-firms\.[a-z]{2}\.json$/.test(path),
+    );
+    expect(firmDictionaries.map(([path]) => path.split("/").pop())).toEqual([
+      "admin-firms.en.json",
+      "admin-firms.tr.json",
+    ]);
+    for (const [path, dict] of firmDictionaries)
+      for (const hint of FIRM_HINTS)
+        expect(messageAt(dict, `admin.firms.errors.${hint}`), `${path} › ${hint}`).toEqual(
+          expect.any(String),
+        );
+  });
+});
+
+/** The value at a dotted key of a nested dictionary. */
+function messageAt(dict: unknown, key: string): unknown {
+  return key
+    .split(".")
+    .reduce<unknown>(
+      (node, part) =>
+        node && typeof node === "object" ? (node as Record<string, unknown>)[part] : undefined,
+      dict,
+    );
+}

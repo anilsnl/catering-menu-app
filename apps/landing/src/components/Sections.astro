@@ -1,0 +1,164 @@
+---
+import type { T } from "../i18n.ts";
+import type { LandingView } from "../lib/view.ts";
+
+interface Props {
+  view: LandingView;
+  t: T;
+  hasContact: boolean;
+}
+const { view, t, hasContact } = Astro.props;
+const steps = ["1", "2", "3"] as const;
+const newTab = t("landing.site.contact.newTab");
+---
+
+<section class="lp-section" aria-labelledby="how">
+  <div class="lp-section__head">
+    <p class="lp-eyebrow">{t("landing.site.how.eyebrow")}</p>
+    <h2 id="how" class="lp-h2">{t("landing.site.how.title")}</h2>
+  </div>
+  <ol class="lp-steps">
+    {
+      steps.map((n) => (
+        <li class="lp-card lp-step glass">
+          <span class={`lp-step__n lp-step__n--${n}`} aria-hidden="true">{n}</span>
+          <h3 class="lp-h3">{t(`landing.site.how.steps.${n}.title`)}</h3>
+          <p class="lp-muted">{t(`landing.site.how.steps.${n}.text`)}</p>
+        </li>
+      ))
+    }
+  </ol>
+</section>
+
+{
+  view.featured.length > 0 && (
+    <section class="lp-section" aria-labelledby="dishes">
+      <div class="lp-section__head">
+        <p class="lp-eyebrow">{t("landing.site.featured.eyebrow")}</p>
+        <h2 id="dishes" class="lp-h2">{t("landing.site.featured.title")}</h2>
+      </div>
+      <ul class="lp-dishes">
+        {view.featured.map((f) => (
+          <li class="lp-card lp-dish">
+            {f.image ? (
+              <img
+                class="lp-dish__img"
+                src={f.image.src}
+                srcset={f.image.srcset}
+                sizes="(max-width: 600px) calc(100vw - 32px), 300px"
+                width="800"
+                height="600"
+                alt=""
+                loading="lazy"
+                decoding="async"
+              />
+            ) : (
+              <span class="lp-dish__img lp-plate" aria-hidden="true" />
+            )}
+            <div class="lp-dish__body">
+              <h3 class="lp-h3">{f.title}</h3>
+              {f.subtitle ? <p class="lp-muted">{f.subtitle}</p> : null}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+{
+  hasContact && (
+    <section class="lp-section" aria-labelledby="contact">
+      <div class="lp-section__head">
+        <p class="lp-eyebrow">{t("landing.site.contact.eyebrow")}</p>
+        <h2 id="contact" class="lp-h2">{t("landing.site.contact.title")}</h2>
+      </div>
+      <ul class="lp-contacts">
+        {view.contacts.map((c) => (
+          <li class="lp-card lp-person">
+            <div class="lp-person__head">
+              <span class="lp-avatar" aria-hidden="true">
+                {c.name
+                  .split(/\s+/)
+                  .map((w) => w.charAt(0))
+                  .slice(0, 2)
+                  .join("")
+                  .toLocaleUpperCase(view.lang)}
+              </span>
+              <div>
+                <h3 class="lp-h3">{c.name}</h3>
+                {c.title ? <p class="lp-muted">{c.title}</p> : null}
+              </div>
+            </div>
+            <dl class="lp-person__info">
+              {c.phone && (
+                <div>
+                  <dt class="visually-hidden">{t("landing.site.contact.phone")}</dt>
+                  <dd>
+                    <a href={c.phone.tel}>{c.phone.display}</a>
+                  </dd>
+                </div>
+              )}
+              {c.email && (
+                <div>
+                  <dt class="visually-hidden">{t("landing.site.contact.email")}</dt>
+                  <dd>
+                    <a href={`mailto:${c.email}`}>{c.email}</a>
+                  </dd>
+                </div>
+              )}
+            </dl>
+            <div class="lp-person__actions">
+              {c.whatsapp && (
+                <a class="lp-btn lp-btn--wa" href={c.whatsapp} rel="noopener">
+                  {t("landing.site.contact.whatsapp")}
+                  <span class="visually-hidden"> {c.name}</span>
+                </a>
+              )}
+              {c.phone && (
+                <a class="lp-btn lp-btn--glass" href={c.phone.tel}>
+                  {t("landing.site.contact.call")}
+                  <span class="visually-hidden"> {c.name}</span>
+                </a>
+              )}
+              <a class="lp-btn lp-btn--glass" href={c.vcard} type="text/vcard">
+                {t("landing.site.contact.vcard")}
+                <span class="visually-hidden"> {c.name}</span>
+              </a>
+            </div>
+          </li>
+        ))}
+        {(view.address || view.mapUrl || view.openingHours) && (
+          <li class="lp-card lp-visit glass">
+            <h3 class="lp-h3">{t("landing.site.contact.visit")}</h3>
+            {view.address ? <address class="lp-visit__address">{view.address}</address> : null}
+            {view.openingHours ? <p class="lp-muted">{view.openingHours}</p> : null}
+            {view.mapUrl ? (
+              <a class="lp-btn lp-btn--glass lp-visit__map" href={view.mapUrl} target="_blank" rel="noopener">
+                {t("landing.site.contact.map")}
+                <span class="visually-hidden"> {newTab}</span>
+              </a>
+            ) : null}
+          </li>
+        )}
+      </ul>
+    </section>
+  )
+}
+
+{
+  view.clients.length > 0 && (
+    <section class="lp-section" aria-labelledby="clients">
+      <h2 id="clients" class="lp-eyebrow lp-eyebrow--muted">
+        {t("landing.site.clients.title")}
+      </h2>
+      <ul class="lp-clients">
+        {view.clients.map((c) => (
+          <li class={c.capsule ? "lp-client lp-client--capsule" : "lp-client"}>
+            <img src={c.logo} alt={c.name} width="160" height="52" loading="lazy" decoding="async" />
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
