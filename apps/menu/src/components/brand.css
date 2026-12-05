@@ -1,0 +1,97 @@
+/* Co-branding (#23): catering ana marka, abone firma küçük rozet. Renk ve ölçüler token'lardan. */
+
+.cb-brand {
+  display: flex;
+  align-items: center;
+  align-self: flex-start;
+  max-width: 100%;
+  margin: 0;
+}
+.cb-brand__logo {
+  display: block;
+  width: auto;
+  max-width: min(100%, 240px);
+  height: 26px;
+  object-fit: contain;
+}
+.cb-brand--lg .cb-brand__logo {
+  height: 34px;
+}
+/* Yalnızca açık zemin logosu varsa: koyu ekranda açık kapsül */
+.cb-brand--capsule {
+  padding: 6px 14px;
+  border-radius: var(--radius-pill);
+  background: var(--palette-white);
+}
+.cb-brand--text {
+  font: var(--text-headline);
+}
+.cb-brand--lg.cb-brand--text {
+  font: var(--text-title);
+}
+
+/* "<Firma> için" rozeti */
+.cb-firm {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: var(--space-2);
+  max-width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  margin: 0;
+  padding: var(--space-1) 14px var(--space-1) 6px;
+  border-radius: var(--radius-pill);
+}
+.cb-firm--text {
+  padding-left: 14px;
+}
+.cb-firm__logo {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  max-width: 104px;
+}
+.cb-firm__logo img {
+  display: block;
+  width: auto;
+  max-width: 96px;
+  height: 22px;
+  object-fit: contain;
+}
+/* Koyu zeminde okunmayan firma logosu (yüklemede hesaplanır, anahtarın `_light` eki) */
+.cb-firm__logo--capsule {
+  padding: 3px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--palette-white);
+}
+.cb-firm__logo--capsule img {
+  max-width: 88px;
+}
+.cb-firm__name {
+  min-width: 0;
+  overflow: hidden;
+  font: var(--text-subhead);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cb-firm__check {
+  flex: none;
+  color: var(--tone-success);
+}
+
+/* Seçim ekranı başlığı: solda catering, sağda firma; dar ekranda alt alta */
+.cb-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+}
+.cb-row > .cb-brand,
+.cb-row > .cb-firm {
+  align-self: center;
+}

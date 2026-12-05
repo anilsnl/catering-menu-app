@@ -117,7 +117,38 @@
         },
         "noScan": "QR okutamıyor musun?",
         "typeAddress": "Tarayıcına yaz:",
-        "code": "Firma kodu:"
+        "code": "Firma kodu:",
+        "logo": "{{firm}} logosu"
+      },
+      "logo": {
+        "title": "Firma logosu",
+        "note": "Çalışanlar menüde “{{firm}} için” rozetinde görür; QR afişinde de yer alır.",
+        "badge": "{{firm}} için",
+        "alt": "{{firm}} logosu",
+        "onMenu": "Menüde",
+        "onPoster": "Afişte",
+        "none": "Logo yok: menüde firma adı yazıyla görünür.",
+        "choose": "Logo seç",
+        "change": "Logoyu değiştir",
+        "remove": "Logoyu kaldır",
+        "save": "Logoyu kaydet",
+        "saving": "Logo yükleniyor…",
+        "removing": "Kaldırılıyor…",
+        "cancel": "Vazgeç",
+        "shape": "Biçim",
+        "shapes": {
+          "free": "Olduğu gibi",
+          "square": "Kare"
+        },
+        "hint": "PNG, WebP ya da JPG; saydam zeminli PNG en iyisi. SVG kabul edilmez.",
+        "capsuleLight": "Koyu zeminde okunması için menüde açık bir kapsül içinde gösterilir.",
+        "capsuleDark": "Açık zeminde okunması için afişte koyu bir kapsül içinde gösterilir.",
+        "saved": "Logo kaydedildi. Menüde ve afişte görünür.",
+        "removed": "Logo kaldırıldı. Menüde firma adı yazıyla görünür.",
+        "errors": {
+          "forbidden": "Bu firmanın logosunu değiştirme yetkin yok.",
+          "save": "Logo kaydedilemedi. Tekrar dene."
+        }
       }
     }
   }

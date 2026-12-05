@@ -8,6 +8,7 @@ import { useSelectedFirm } from "../../layout/useSelectedFirm.ts";
 import { supabase } from "../../supabase.ts";
 import { CopyRow } from "../firms/CopyRow.tsx";
 import "../firms/firms.css";
+import { FirmLogo } from "../firms/FirmLogo.tsx";
 import { firmLoginUrl, menuHost } from "../firms/logic.ts";
 import { PosterView } from "../firms/poster/PosterView.tsx";
 import "./qrPoster.css";
@@ -18,6 +19,7 @@ type PosterRow = {
   slug: string;
   qr_token: string;
   short_code: string;
+  logo_path: string | null;
   is_active: boolean;
 };
 type State = { key: string; row: PosterRow | null } | { key: string; error: true };
@@ -25,6 +27,10 @@ type State = { key: string; row: PosterRow | null } | { key: string; error: true
 /**
  * QR afişi (#77, firma yetkilisi): seçili firmanın (`useSelectedFirm`) afişi; yazdır / PDF, PNG, adres ve kod.
  * Satır RLS'ten gelir: yetkili yalnızca kendi firmalarını okur (pgTAP: firm_short_code.test.sql).
+ *
+ * Firma logosu (#23) da burada yüklenir: logo çalışanın gördüğü markadır (menü rozeti ve afiş), sonucu
+ * yandaki afişte hemen görünür. Çalışanlarım ekranı catering yöneticisiyle ortak bir veri ekranıdır.
+ * Yükleme `firm-logos/<kendi firması>/` altına ve `set_firm_logo` ile; ikisinin yetkisi de veritabanında.
  */
 export default function QrPosterPage() {
   const { t } = useTranslation();
@@ -39,7 +45,7 @@ export default function QrPosterPage() {
     let live = true;
     void supabase
       .from("firms")
-      .select("id, name, slug, qr_token, short_code, is_active")
+      .select("id, name, slug, qr_token, short_code, logo_path, is_active")
       .eq("id", firm.id)
       .maybeSingle()
       .then(({ data, error }) => {
@@ -116,6 +122,18 @@ export default function QrPosterPage() {
           <p role="status" className="fm-notice">
             {notice}
           </p>
+          {tenant.features.coBranding ? (
+            <FirmLogo
+              key={row.id}
+              firmId={row.id}
+              firmName={row.name}
+              logoPath={row.logo_path}
+              headingLevel={2}
+              onChange={(logo_path) =>
+                setState((s) => (s && "row" in s && s.row ? { ...s, row: { ...s.row, logo_path } } : s))
+              }
+            />
+          ) : null}
         </GlassCard>
         <PosterView firm={row} onNotice={setNotice} />
       </div>
