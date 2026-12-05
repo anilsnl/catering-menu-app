@@ -1,5 +1,6 @@
 // Install card (#24): the system install prompt on Chromium, a two-step guide on iOS, and a hand-off to Safari
 // or Chrome from in-app browsers. Lazy-loaded.
+import { safeStorage } from "@cma/config/storage";
 import { useTranslation } from "@cma/i18n/react";
 import { Button } from "@cma/ui";
 import { useId, useState } from "react";
@@ -33,7 +34,7 @@ export function InstallCard({
   const icon = manifest.icons.find((i) => i.purpose === "any")?.src;
 
   const later = () => {
-    snooze(localStorage, Date.now());
+    snooze(safeStorage("local"), Date.now());
     onClose();
   };
 
@@ -43,8 +44,8 @@ export function InstallCard({
     clearPrompt();
     await prompt.prompt();
     const { outcome } = await prompt.userChoice;
-    if (outcome === "accepted") markInstalled(localStorage);
-    else snooze(localStorage, Date.now());
+    if (outcome === "accepted") markInstalled(safeStorage("local"));
+    else snooze(safeStorage("local"), Date.now());
     onClose();
   }
 
