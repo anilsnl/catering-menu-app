@@ -10,6 +10,8 @@ const HINTS = new Set([
   "invalid",
   // #12: pasif yemek menüye eklenemez (menu_items_active_dish trigger'ı)
   "dish_inactive",
+  // #100: geçmiş günün servis durumu değişmez (service_days_past_lock trigger'ı)
+  "past_day",
 ]);
 
 export function errorKey(error: unknown): string {
