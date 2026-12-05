@@ -11,7 +11,7 @@
       "checkingStatus": "Firma kodu kontrol ediliyor",
       "format": "Firma kodu 6 haneli olmalı (ör. 7Q4-X9M).",
       "invalid": "Bu firma kodu bulunamadı. Afişteki kodu kontrol et; QR yenilendiyse kod da değişmiştir.",
-      "locked": "Çok fazla hatalı deneme yapıldı. {{time}} sonra tekrar dene.",
+      "locked": "Şu an çok fazla deneme yapılıyor. {{time}} sonra tekrar dene.",
       "invalidTitle": "Bu firma kodu geçersiz",
       "invalidBody": "Kod yenilenmiş ya da yanlış yazılmış olabilir. Firmandaki afişte güncel kodu kontrol et.",
       "lockedTitle": "Çok fazla deneme yapıldı",

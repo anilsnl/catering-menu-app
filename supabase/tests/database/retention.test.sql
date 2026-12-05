@@ -29,9 +29,10 @@ insert into public.selections (employee_id, day, category_id, dish_id) values
   ('00000000-0000-0000-0000-00000000e001', current_date - interval '25 months', (select id from public.categories where key = 'main'), '00000000-0000-0000-0000-00000000d001'),
   ('00000000-0000-0000-0000-00000000e001', current_date - interval '1 month', (select id from public.categories where key = 'main'), '00000000-0000-0000-0000-00000000d001');
 reset app.bypass_selection_rules;
+-- Raw login attempts are kept two days, then counted per day and deleted (#143; login_throttling.test.sql).
 insert into public.login_attempts (firm_id, last_name_key, success, created_at) values
-  ('00000000-0000-0000-0000-00000000f001', 'KAYA', false, now() - interval '100 days'),
-  ('00000000-0000-0000-0000-00000000f001', 'KAYA', true, now() - interval '1 day');
+  ('00000000-0000-0000-0000-00000000f001', 'KAYA', false, now() - interval '3 days'),
+  ('00000000-0000-0000-0000-00000000f001', 'DEMIR', false, now() - interval '1 day');
 insert into app.employee_sessions (token_hash, employee_id, firm_id, expires_at) values
   ('\x01', '00000000-0000-0000-0000-00000000e001', '00000000-0000-0000-0000-00000000f001', now() - interval '3 days'),
   ('\x02', '00000000-0000-0000-0000-00000000e001', '00000000-0000-0000-0000-00000000f001', now() + interval '1 day');
@@ -43,8 +44,8 @@ select ok((select (v ->> 'login_attempts')::int >= 1 and (v ->> 'employee_sessio
   'temizlik silinen satır sayılarını döner');
 select is((select count(*)::int from public.selections where employee_id = '00000000-0000-0000-0000-00000000e001'), 1,
   'saklama süresi içindeki seçim kalır');
-select results_eq($$select success from public.login_attempts where firm_id = '00000000-0000-0000-0000-00000000f001'$$,
-  $$values (true)$$, '90 günden eski deneme silinir, yenisi kalır');
+select results_eq($$select last_name_key from public.login_attempts where firm_id = '00000000-0000-0000-0000-00000000f001'$$,
+  $$values ('DEMIR'::text)$$, 'login attempts older than two days are deleted, newer ones are kept');
 select results_eq($$select token_hash from app.employee_sessions where employee_id = '00000000-0000-0000-0000-00000000e001'$$,
   $$values ('\x02'::bytea)$$, 'süresi 1 günden fazla geçmiş oturum silinir, geçerli oturum kalır');
 select is((select count(*)::int from cron.job where jobname = 'cma-purge-old-data'), 1, 'temizlik her gün zamanlanmış');
