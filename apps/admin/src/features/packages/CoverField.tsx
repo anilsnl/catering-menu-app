@@ -2,14 +2,30 @@ import { imageSrcSet, imageUrl } from "@cma/supabase/images";
 import { Button, DishImage } from "@cma/ui";
 import { useEffect, useId, useState } from "react";
 import tenant from "virtual:tenant";
-import { uploadCover } from "./api.ts";
-import { CoverImageError } from "./image.ts";
-import { useText } from "./useText.ts";
+import { describeImageError, prepareImage, readImage, uploadImage } from "../../shared/images/index.ts";
+import { useText } from "../../shared/useText.ts";
+
+/** Paket kapağı 4:3, ortadan kırpılır. */
+const COVER_ASPECT = 4 / 3;
+
+/** Görseli hazırlar ve `packages` bucket'ına yükler; anahtarı ve önizleme için 800 px görseli döner. */
+async function uploadCover(file: File): Promise<{ key: string; preview: Blob }> {
+  const src = await readImage(file);
+  let img;
+  try {
+    img = await prepareImage(src, { bucket: "packages", aspect: COVER_ASPECT });
+  } finally {
+    src.bitmap.close();
+  }
+  const key = await uploadImage(img);
+  const preview = (img.files.find((f) => f.size === 800) ?? img.files[0])!.blob;
+  return { key, preview };
+}
 
 type Status = { kind: "idle" } | { kind: "working" } | { kind: "ready" } | { kind: "error"; message: string };
 
 /**
- * Kapak görseli: seçilen dosya tarayıcıda WebP'ye çevrilip hemen yüklenir; anahtar formda tutulur ve
+ * Kapak görseli: seçilen dosya tarayıcıda küçültülüp (WebP; Safari'de JPEG) hemen yüklenir; anahtar formda tutulur ve
  * paket kaydedilince `cover_path` olur. Yükleme durumu `role="status"`, hata `role="alert"` ile duyurulur.
  */
 export function CoverField({
@@ -37,8 +53,8 @@ export function CoverField({
       onChange(key);
       setStatus({ kind: "ready" });
     } catch (e) {
-      const key = e instanceof CoverImageError ? e.key : "upload";
-      setStatus({ kind: "error", message: t(`admin.packages.errors.image.${key}`) });
+      const { key, params } = describeImageError(e);
+      setStatus({ kind: "error", message: t(key, params) });
     }
   }
 

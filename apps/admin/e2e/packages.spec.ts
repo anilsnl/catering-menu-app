@@ -1,6 +1,7 @@
 import { axe, axeSummary, hasHorizontalScroll } from "@cma/ui/e2e/axe";
 import type { Page, Request } from "@playwright/test";
 import { SUPABASE, expect, signInAs, test } from "./fixtures.ts";
+import { isJpeg, isWebp, withoutWebpEncoder } from "./images.ts";
 
 // Paketler ekranı (#13). Supabase taklidi testin kendi kayıtlarıyla (sonra kaydedilen önce eşleşir).
 
@@ -70,7 +71,7 @@ async function mockPackages(page: Page, opts: { deleteStatus?: number } = {}) {
     try {
       body = request.postDataJSON();
     } catch {
-      body = null; // JSON olmayan gövde (Storage multipart)
+      body = null; // JSON olmayan gövde (Storage: ham görsel baytları)
     }
     const call = { method: request.method(), table, url: new URL(request.url()), body, request };
     calls.push(call);
@@ -263,12 +264,8 @@ test("yeni paket: yalnızca varsayılan dilin adı zorunlu; dil sekmeleri; kural
   expect(calls.filter((c) => c.table === "packages" && c.method === "POST")).toHaveLength(1);
 });
 
-test("kapak görseli tarayıcıda üç boyutta WebP'ye çevrilip içerik anahtarıyla yüklenir", async ({ page }) => {
-  const calls = await mockPackages(page);
-  await page.goto("/paketler");
-  const panel = await open(page, "Diyet");
-
-  // Test görseli: 1600×1000 PNG (geniş; 4:3'e kırpılır)
+/** Test görseli: 1600×1000 PNG (geniş; 4:3'e kırpılır). */
+async function coverPng(page: Page) {
   const png = await page.evaluate(() => {
     const c = document.createElement("canvas");
     c.width = 1600;
@@ -285,26 +282,32 @@ test("kapak görseli tarayıcıda üç boyutta WebP'ye çevrilip içerik anahtar
     ctx.fill();
     return c.toDataURL("image/png").split(",")[1]!;
   });
-  await panel.getByLabel("Görsel seç").setInputFiles({
-    name: "diyet.png",
-    mimeType: "image/png",
-    buffer: Buffer.from(png, "base64"),
-  });
+  return { name: "diyet.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") };
+}
+
+const storagePath = (c: Call) => c.url.pathname.replace("/storage/v1/object/packages/", "");
+
+test("kapak görseli tarayıcıda üç boyutta WebP'ye çevrilip içerik anahtarıyla yüklenir", async ({ page }) => {
+  const calls = await mockPackages(page);
+  await page.goto("/paketler");
+  const panel = await open(page, "Diyet");
+  const file = await coverPng(page);
+  await panel.getByLabel("Görsel seç").setInputFiles(file);
   await expect(panel.getByRole("status").filter({ hasText: "Görsel yüklendi" })).toBeVisible();
 
   const uploads = calls.filter((c) => c.table === "storage");
   expect(uploads.map((c) => c.method)).toEqual(["POST", "POST", "POST"]);
-  const paths = uploads.map((c) => c.url.pathname.replace("/storage/v1/object/packages/", ""));
-  const key = paths[0]!.split("/")[0]!;
+  const key = storagePath(uploads[0]!).split("/")[0]!;
   expect(key).toMatch(/^[0-9a-f]{32}$/);
-  expect(paths).toEqual([`${key}/400.webp`, `${key}/800.webp`, `${key}/1200.webp`]);
-  const limits = [30_000, 100_000, 250_000];
-  for (const [i, u] of uploads.entries()) {
+  expect(uploads.map(storagePath).sort()).toEqual([`${key}/1200.webp`, `${key}/400.webp`, `${key}/800.webp`]);
+  const limits: Record<string, number> = { "400.webp": 30_000, "800.webp": 100_000, "1200.webp": 250_000 };
+  for (const u of uploads) {
+    // Ham gövde (multipart değil): Storage önbellek başlığını olduğu gibi saklar
     const body = u.request.postDataBuffer()!;
-    expect(body.includes("Content-Type: image/webp")).toBe(true);
-    const riff = body.indexOf("RIFF");
-    expect(body.subarray(riff + 8, riff + 12).toString()).toBe("WEBP");
-    expect(body.readUInt32LE(riff + 4) + 8).toBeLessThanOrEqual(limits[i]!);
+    expect(u.request.headers()["content-type"]).toBe("image/webp");
+    expect(u.request.headers()["cache-control"]).toBe("public, max-age=31536000, immutable");
+    expect(isWebp(body)).toBe(true);
+    expect(body.length).toBeLessThanOrEqual(limits[storagePath(u).split("/")[1]!]!);
     expect(u.request.headers()["x-upsert"]).toBe("true");
   }
   await expect(panel.getByRole("img", { name: "Diyet paketinin kapak görseli" })).toBeVisible();
@@ -315,13 +318,39 @@ test("kapak görseli tarayıcıda üç boyutta WebP'ye çevrilip içerik anahtar
   expect((patch?.body as { cover_path: string }).cover_path).toBe(key);
 
   // Aynı görsel aynı anahtarı verir
-  await panel.getByLabel("Görseli değiştir").setInputFiles({
-    name: "yine.png",
-    mimeType: "image/png",
-    buffer: Buffer.from(png, "base64"),
-  });
+  await panel.getByLabel("Görseli değiştir").setInputFiles({ ...file, name: "yine.png" });
   await expect.poll(() => calls.filter((c) => c.table === "storage").length).toBe(6);
-  expect(calls.filter((c) => c.table === "storage").at(-1)?.url.pathname).toContain(`${key}/1200.webp`);
+  expect(
+    calls
+      .filter((c) => c.table === "storage")
+      .slice(3)
+      .map((c) => storagePath(c).split("/")[0]),
+  ).toEqual([key, key, key]);
+});
+
+test("WebP üretemeyen tarayıcıda (Safari) kapak JPEG olarak yüklenir ve kaydedilir", async ({ page }) => {
+  await withoutWebpEncoder(page);
+  const calls = await mockPackages(page);
+  await page.goto("/paketler");
+  const panel = await open(page, "Diyet");
+  await panel.getByLabel("Görsel seç").setInputFiles(await coverPng(page));
+  await expect(panel.getByRole("status").filter({ hasText: "Görsel yüklendi" })).toBeVisible();
+  await expect(panel.getByRole("alert")).toHaveCount(0);
+
+  const uploads = calls.filter((c) => c.table === "storage");
+  const key = storagePath(uploads[0]!).split("/")[0]!;
+  expect(key).toMatch(/^[0-9a-f]{32}-jpg$/);
+  expect(uploads.map(storagePath).sort()).toEqual([`${key}/1200.jpg`, `${key}/400.jpg`, `${key}/800.jpg`]);
+  for (const u of uploads) {
+    expect(u.request.headers()["content-type"]).toBe("image/jpeg");
+    expect(u.request.headers()["cache-control"]).toBe("public, max-age=31536000, immutable");
+    expect(isJpeg(u.request.postDataBuffer()!)).toBe(true);
+  }
+  await expect(panel.getByRole("img", { name: "Diyet paketinin kapak görseli" })).toBeVisible();
+  await panel.getByRole("button", { name: "Kaydet" }).click();
+  await expect(panel.getByRole("status").filter({ hasText: "Kaydedildi." })).toBeVisible();
+  const patch = calls.find((c) => c.table === "packages" && c.method === "PATCH");
+  expect((patch?.body as { cover_path: string }).cover_path).toBe(key);
 });
 
 test("görsel olmayan dosya reddedilir, yükleme yapılmaz", async ({ page }) => {
@@ -333,7 +362,7 @@ test("görsel olmayan dosya reddedilir, yükleme yapılmaz", async ({ page }) =>
     mimeType: "application/pdf",
     buffer: Buffer.from("%PDF-1.4"),
   });
-  await expect(panel.getByRole("alert")).toHaveText("Bu dosya bir görsel değil. JPG, PNG ya da WebP seç.");
+  await expect(panel.getByRole("alert")).toHaveText("Bu dosya açılamadı. JPG, PNG ya da WebP görsel seç.");
   expect(calls.filter((c) => c.table === "storage")).toEqual([]);
 });
 
