@@ -9,6 +9,7 @@ Aroma Yemek ve sonraki her tenant için aynıdır. Hukuki metin değildir; aydı
 | Çalışan | Ad, soyad | `employees` | Girişte eşleşme, kutu etiketi | Silme talebine kadar, sonra anonimleştirilir |
 | Çalışan | Telefonun son 4 hanesi | `employees.phone_last4` | Girişte ikinci doğrulama | Aynı |
 | Çalışan | Yemek seçimleri | `selections` | Üretim, etiket, mutabakat | 24 ay (ayar) |
+| Employee | Removed-choice notice: day, category, dish (#151) | `app.selection_notices` | Tell the employee to choose again after a menu change | Until the day's cutoff; deleted the next night |
 | Çalışan | Giriş denemesi: soyad anahtarı, IP özeti | `login_attempts` | Kaba kuvvet koruması | 90 gün |
 | Çalışan | Hatalı firma kodu denemesi: IP özeti | `app.firm_code_attempts` | Firma kodu taramasına karşı | 1 gün |
 | Çalışan | Oturum token özeti | `app.employee_sessions` | Oturum | Süre bitimi + 1 gün |

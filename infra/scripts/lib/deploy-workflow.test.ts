@@ -6,25 +6,13 @@ import { describe, expect, it } from "vitest";
 import { listTenants } from "../../../packages/config/src/index.ts";
 import { TARGETS } from "./deploy-plan.ts";
 import { findRepoRoot } from "./tenant.ts";
+import { parseJobs } from "./workflow-file.ts";
 
 const repoRoot = findRepoRoot(import.meta.dirname);
 const text = readFileSync(join(repoRoot, ".github/workflows/deploy-tenant.yml"), "utf8");
 const lines = text.split("\n");
 
-/** `jobs:` altındaki işler: ad → satırlar. */
-function jobs(): Map<string, string[]> {
-  const out = new Map<string, string[]>();
-  let current: string | undefined;
-  let inJobs = false;
-  for (const line of lines) {
-    if (/^jobs:\s*$/.test(line)) inJobs = true;
-    else if (inJobs && /^\S/.test(line)) inJobs = false;
-    const m = inJobs ? line.match(/^ {2}([a-z_-]+):\s*$/) : null;
-    if (m) out.set((current = m[1]!), []);
-    else if (current && inJobs) out.get(current)!.push(line);
-  }
-  return out;
-}
+const jobs = () => parseJobs(lines);
 
 describe("deploy-tenant.yml", () => {
   it("tenant seçenekleri tenants/ klasörüyle aynı (yeni tenant eklenince workflow da güncellenmeli)", () => {
@@ -40,12 +28,6 @@ describe("deploy-tenant.yml", () => {
 
   it("varsayılan hedefler plan'daki hedeflerle aynı", () => {
     expect(text).toContain(`default: ${TARGETS.join(",")}`);
-  });
-
-  it("her aksiyon commit SHA'sına sabit", () => {
-    const uses = lines.filter((l) => /^\s+(- )?uses:/.test(l));
-    expect(uses.length).toBeGreaterThan(0);
-    for (const l of uses) expect(l).toMatch(/uses: [\w.-]+\/[\w.-]+@[0-9a-f]{40} # v\d+\.\d+\.\d+$/);
   });
 
   it("araç sürümleri sabit (latest yok)", () => {

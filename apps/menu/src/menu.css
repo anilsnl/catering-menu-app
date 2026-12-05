@@ -195,6 +195,11 @@
   color: var(--tone-danger);
   font: var(--text-subhead);
 }
+.menu-live--neutral {
+  margin: 0;
+  background: var(--tone-neutral-soft);
+  color: var(--tone-neutral);
+}
 
 .menu-category {
   display: flex;

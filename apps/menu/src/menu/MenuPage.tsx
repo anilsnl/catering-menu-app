@@ -39,7 +39,7 @@ function ClockIcon() {
 
 /** Günlük seçim ekranı (#21) ve yemek detayı (#22, `?yemek=`). */
 export function MenuPage() {
-  const { state, session, error, select, reload } = useWeek();
+  const { state, session, error, checking, select, reload } = useWeek();
   const { t, text, fmt, weekdayShort, weekdayLong } = useText();
   const now = useNow();
   const navigate = useNavigate();
@@ -168,8 +168,15 @@ export function MenuPage() {
       </div>
 
       <div className="menu-live" role="alert">
-        {error ? t(`menu.errors.${error}`) : null}
+        {error === "unconfirmed"
+          ? t("menu.weekRefresh.unconfirmed")
+          : error
+            ? t(`menu.errors.${error}`)
+            : null}
       </div>
+      <p className="menu-live menu-live--neutral" role="status">
+        {checking ? t("menu.weekRefresh.checking") : null}
+      </p>
 
       {day.items.length === 0 ? (
         <GlassCard className="menu-card" padding="lg">

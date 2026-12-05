@@ -86,6 +86,32 @@ describe("registerServiceWorker", () => {
     expect(s.reload).toHaveBeenCalledTimes(1);
   });
 
+  it("reports every new version that takes over, once it is activated, stale page or not (#167)", async () => {
+    const s = setup({ cached: ["https://menu.example.com/assets/index-OLD.js"] });
+    const onUpdated = vi.fn();
+    registerServiceWorker({ onStale: s.onStale, onUpdated, env: s.env });
+    const worker = Object.assign(new EventTarget(), { state: "activating" });
+    s.container.controller = worker;
+    s.container.dispatchEvent(new Event("controllerchange"));
+    await tick();
+    expect(onUpdated).not.toHaveBeenCalled();
+    worker.state = "activated";
+    worker.dispatchEvent(new Event("statechange"));
+    await tick();
+    expect(onUpdated).toHaveBeenCalledTimes(1);
+    await s.takeOver();
+    expect(onUpdated).toHaveBeenCalledTimes(2);
+    expect(s.onStale).not.toHaveBeenCalled();
+  });
+
+  it("does not report the first install as an update (#167)", async () => {
+    const s = setup({ controlled: false });
+    const onUpdated = vi.fn();
+    registerServiceWorker({ onStale: s.onStale, onUpdated, env: s.env });
+    await s.takeOver();
+    expect(onUpdated).not.toHaveBeenCalled();
+  });
+
   it("waits for activate to delete old caches before deciding: the old copy still exists at takeover", async () => {
     const cached = ["https://menu.example.com/assets/index-OLD.js"];
     const s = setup({ cached });
