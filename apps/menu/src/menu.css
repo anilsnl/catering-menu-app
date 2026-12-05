@@ -367,6 +367,11 @@
 }
 
 /* Yemek detayı (#22) */
+/* On a short or wide screen the 4:3 photo would fill the sheet: cap it so the name and the
+   allergens show above the fold (cropped, not squeezed: .cma-dish uses object-fit: cover). */
+.menu-detail__photo {
+  max-height: 40dvh;
+}
 .menu-detail__position {
   margin: 0;
   color: var(--label-secondary);
@@ -384,6 +389,32 @@
   margin: 0;
   padding: 0;
   list-style: none;
+}
+/* Sheet footer: the error of the last choice sits right above the button that failed */
+.menu-detail__action {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+.menu-detail__error {
+  margin: 0;
+  color: var(--tone-danger);
+  font: var(--text-subhead);
+}
+.menu-detail__error:not(:empty) {
+  margin-bottom: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-sm);
+  background: var(--tone-danger-soft);
+}
+.menu-detail__note {
+  margin: 0 0 var(--space-3);
+  color: var(--label-secondary);
+  font: var(--text-subhead);
+  text-align: center;
+}
+.menu-detail__note:empty {
+  margin: 0;
 }
 .menu-detail__others-title {
   margin: 0 0 var(--space-2);

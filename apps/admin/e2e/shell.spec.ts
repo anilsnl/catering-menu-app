@@ -192,7 +192,28 @@ test("şifremi unuttum: hesap var mı söylemeden aynı mesajı gösterir", asyn
   await page.getByRole("button", { name: "Şifremi unuttum" }).click();
   await page.getByLabel("E-posta").fill("biri@test.local");
   await page.getByRole("button", { name: "Bağlantıyı gönder" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Bu adres kayıtlıysa" })).toBeVisible();
+  await expect(page.getByText("Bu adres kayıtlıysa")).toBeVisible();
+});
+
+test("login: each view change moves focus to the new view; the sent message is read once, on focus (#119)", async ({
+  page,
+}) => {
+  await page.goto("/giris");
+  await page.getByRole("button", { name: "Şifremi unuttum" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Şifreni sıfırla" })).toBeFocused();
+
+  await page.getByLabel("E-posta").fill("biri@test.local");
+  await page.getByRole("button", { name: "Bağlantıyı gönder" }).click();
+  // Focus moves to the result itself, so it is read right away. It is not also a live region: a polite
+  // announcement at the moment focus moves is often cut off or read twice.
+  const sent = page.getByText("Bu adres kayıtlıysa sıfırlama bağlantısı gönderildi. E-postanı kontrol et.");
+  await expect(sent).toBeFocused();
+  await expect(page.locator("main [role=status], main [role=alert]")).toHaveCount(0);
+  expect(await sent.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe("none");
+
+  await page.getByRole("button", { name: "Girişe dön" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Yönetim paneline giriş" })).toBeFocused();
+  expect(axeSummary(await axe(page))).toEqual([]);
 });
 
 test("şifre belirleme bağlantısı oturumsuz açılırsa geçersiz bağlantı mesajı", async ({ page }) => {
