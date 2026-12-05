@@ -24,8 +24,8 @@ export const MAX_SLIDES = 6;
 const sameText = (a: I18n, b: I18n) => JSON.stringify(cleanI18n(a)) === JSON.stringify(cleanI18n(b));
 
 /**
- * Slider: 16:9 görseller (en fazla 6), sıralama düğmelerle (klavye), seçili görselin başlık ve alt
- * başlığı seçili içerik dilinde.
+ * Slider: 16:9 images (at most 6), reordered with buttons (keyboard); the selected image's title and
+ * subtitle are edited in the content locale.
  */
 export function SlidesSection({
   tx,

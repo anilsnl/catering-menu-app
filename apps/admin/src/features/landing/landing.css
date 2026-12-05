@@ -1,4 +1,4 @@
-/* Landing içerik ekranı (#28). Renk ve ölçüler @cma/ui token'larından; ham renk yazılmaz. */
+/* Landing content screen (#28). Colors and sizes come from @cma/ui tokens; no raw colors. */
 
 .lp-layout {
   display: flex;
@@ -19,7 +19,7 @@
   flex: 2 1 340px;
 }
 
-/* ---------- Başlık: yayın durumu ---------- */
+/* ---------- Header: publish status ---------- */
 .lp-state {
   display: inline-flex;
   align-items: center;
@@ -42,7 +42,7 @@
   margin-top: calc(-1 * var(--space-3));
 }
 
-/* ---------- Bölüm kartı ---------- */
+/* ---------- Section card ---------- */
 .lp-card {
   display: flex;
   flex-direction: column;
@@ -105,7 +105,7 @@
   overflow-wrap: anywhere;
 }
 
-/* aria-disabled düğmeler: odakta kalır, soluk görünür */
+/* aria-disabled buttons: keep focus, look dimmed */
 .lp-layout [aria-disabled="true"],
 .admin-page-header [aria-disabled="true"],
 .lp-picker [aria-disabled="true"] {
@@ -113,7 +113,7 @@
   cursor: not-allowed;
 }
 
-/* Dosya seçici (etiket düğme gibi görünür) */
+/* File picker (label styled as a button) */
 .lp-file:has(input:focus-visible) {
   outline: var(--focus-ring);
   outline-offset: var(--focus-offset);
@@ -126,7 +126,7 @@
   cursor: progress;
 }
 
-/* ---------- Slider şeridi ---------- */
+/* ---------- Slider strip ---------- */
 .lp-strip {
   display: flex;
   gap: var(--space-3);
@@ -176,7 +176,7 @@
   font-weight: 700;
 }
 
-/* ---------- Düzenleyici (seçili öğe) ---------- */
+/* ---------- Editor (selected item) ---------- */
 .lp-editor,
 .lp-form {
   display: flex;
@@ -202,7 +202,7 @@
   font: var(--text-body-strong);
 }
 
-/* ---------- Öne çıkan yemekler ---------- */
+/* ---------- Featured dishes ---------- */
 .lp-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
@@ -308,7 +308,7 @@
   font: var(--text-caption);
 }
 
-/* ---------- Kütüphane seçici ---------- */
+/* ---------- Library picker ---------- */
 .lp-picker {
   display: flex;
   flex-direction: column;

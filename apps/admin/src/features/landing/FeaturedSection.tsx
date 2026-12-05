@@ -23,7 +23,7 @@ export const MAX_FEATURED = 8;
 const DEFAULT_LOCALE = tenant.i18n.defaultLocale;
 const TITLE_ID = "lp-featured-title";
 
-/** Kartın görseli: özel görsel `landing`, kütüphane yemeği `dishes` bucket'ında. */
+/** Card image: a custom image lives in the `landing` bucket, a library dish in `dishes`. */
 function imageOf(f: Featured): { bucket: ImageBucket; key: string } | null {
   if (f.image_path) return { bucket: "landing", key: f.image_path };
   if (f.dish?.image_path) return { bucket: "dishes", key: f.dish.image_path };
@@ -31,8 +31,8 @@ function imageOf(f: Featured): { bucket: ImageBucket; key: string } | null {
 }
 
 /**
- * Öne çıkan yemekler: kütüphaneden (ad ve görsel yemekten) ya da özel görsel + başlık. Sıralama
- * düğmelerle; seçili kartın başlık/alt yazısı seçili içerik dilinde.
+ * Featured dishes: picked from the library (name and image come from the dish) or a custom image with
+ * a title. Reordering uses buttons; the selected card's title/subtitle are edited in the content locale.
  */
 export function FeaturedSection({
   tx,
@@ -55,7 +55,7 @@ export function FeaturedSection({
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
   const [picking, setPicking] = useState(false);
-  // Özel görsel eklenince yeni kartın başlık alanına odak (düzenleyici çizildikten sonra)
+  // After a custom image is added, focus the new card's title field (once the editor has rendered)
   const [focusTitleOf, setFocusTitleOf] = useState<string | null>(null);
   const full = featured.length >= MAX_FEATURED;
   const found = featured.findIndex((f) => f.id === selectedId);
@@ -92,7 +92,7 @@ export function FeaturedSection({
       setSelectedId(row.id);
       setNotice({ kind: "status", text: t("admin.landing.featured.customAdded") });
       onChanged();
-      // Özel görselin başlığı yok: varsayılan dilde başlık alanına geç
+      // A custom image has no title yet: move to the title field in the default locale
       if (lang !== DEFAULT_LOCALE) onLang(DEFAULT_LOCALE);
       setFocusTitleOf(row.id);
     } catch (err) {
@@ -293,7 +293,7 @@ function FeaturedEditor({
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
   const [titleError, setTitleError] = useState(false);
-  // Başlık alanına odak isteği: dil değişince alan yeniden çizilir, odak çizimden sonra verilir
+  // Focus request for the title field: switching locale re-renders the field, so focus after render
   const [focusTick, setFocusTick] = useState(focusTitle ? 1 : 0);
   useEffect(() => {
     if (focusTick) document.getElementById(TITLE_ID)?.focus();
@@ -382,7 +382,7 @@ function FeaturedEditor({
 
 type Dishes = { status: "loading" } | { status: "error" } | { status: "ready"; dishes: LibraryDish[] };
 
-/** "Kütüphaneden seç": aktif yemekler, aramalı. Zaten öne çıkanlar işaretli ve seçilemez. */
+/** "Pick from library": active dishes with search. Dishes already featured are marked and disabled. */
 function DishPicker({
   tx,
   open,
@@ -405,7 +405,7 @@ function DishPicker({
       closeLabel={tx.t("common.close")}
       variant={narrow ? "sheet" : "side"}
     >
-      {/* Her açılışta yemekler yeniden okunur (kütüphane bu arada değişmiş olabilir) */}
+      {/* Dishes are re-read on every open (the library may have changed in the meantime) */}
       {open ? <PickerBody tx={tx} taken={taken} onPick={onPick} /> : null}
     </GlassPanel>
   );

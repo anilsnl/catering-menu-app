@@ -1,8 +1,8 @@
-// Landing içerik ekranının saf mantığı (#28): formlar, doğrulama, yalnızca değişen kolonlar,
-// sıralama ve "Yayınla" yanıtının yorumu. Veri erişimi `api.ts`'te.
+// Pure logic of the landing content screen (#28): forms, validation, changed-columns-only patches,
+// ordering and interpreting the "Publish" response. Data access lives in `api.ts`.
 import { formatPhone, toE164 } from "./phone.ts";
 
-/** `*_i18n` jsonb değeri: dil → metin. */
+/** A `*_i18n` jsonb value: locale → text. */
 export type I18n = Record<string, string>;
 
 export type Settings = {
@@ -24,7 +24,7 @@ export type Featured = {
   title_i18n: I18n;
   subtitle_i18n: I18n;
   sort: number;
-  /** Kütüphaneden seçildiyse yemeğin kendisi (ad ve görsel buradan düşer). */
+  /** The dish itself when picked from the library (name and image fall back to it). */
   dish: { name_i18n: I18n; image_path: string | null; is_active: boolean } | null;
 };
 
@@ -44,7 +44,7 @@ export type Status = {
   has_unpublished_changes: boolean;
 };
 
-/** Boş ve yalnızca boşluk olan dilleri atar, değerleri kırpar. */
+/** Drops empty and whitespace-only locales and trims the values. */
 export function cleanI18n(value: I18n): I18n {
   return Object.fromEntries(
     Object.entries(value)
@@ -73,7 +73,7 @@ const isHttps = (v: string) => {
   }
 };
 
-/** Telefon alanı: boşsa `null`, geçersizse `undefined`. */
+/** Phone field: `null` when empty, `undefined` when invalid. */
 const phoneValue = (v: string): string | null | undefined =>
   v.trim() === "" ? null : (toE164(v) ?? undefined);
 
@@ -106,7 +106,7 @@ export function settingsDraft(s: Settings, locales: readonly string[]): Settings
   };
 }
 
-/** Doğrular; geçerliyse yalnızca değişen kolonları döner (tetikleyici "yayınlanmamış değişiklik" yazar). */
+/** Validates; when valid, returns only the changed columns (a trigger records "unpublished changes"). */
 export function validateSettings(
   s: Settings,
   d: SettingsDraft,
@@ -160,7 +160,7 @@ export function contactDraft(c: Contact | null, locales: readonly string[]): Con
   };
 }
 
-/** Ad zorunlu; unvan, telefon ve e-posta isteğe bağlı. WhatsApp düğmesi telefon ister. */
+/** Name is required; title, phone and email are optional. The WhatsApp button requires a phone. */
 export function validateContact(d: ContactDraft): { errors: ContactErrors; values: ContactValues | null } {
   const errors: ContactErrors = {};
   const fullName = d.fullName.trim().replace(/\s+/g, " ");
@@ -184,7 +184,7 @@ export function validateContact(d: ContactDraft): { errors: ContactErrors; value
 }
 
 // ---------------------------------------------------------------------------
-// Sıralama: `sort` boşluklu ya da tekrarlı olabilir (varsayılan 0); taşımada sıra 0..n-1'e yazılır.
+// Ordering: `sort` may have gaps or duplicates (default 0); a move rewrites positions as 0..n-1.
 // ---------------------------------------------------------------------------
 
 type Sortable = { id: string; sort: number };
@@ -209,16 +209,16 @@ export function reorder<T extends Sortable>(
   return { items: result, changes };
 }
 
-/** Yeni öğenin sırası: en sona. */
+/** Position of a new item: at the end. */
 export const nextSort = (items: readonly Sortable[]) =>
   items.length ? Math.max(...items.map((i) => i.sort)) + 1 : 0;
 
-/** Özel görselli öne çıkan öğe, varsayılan dilde başlık olmadan landing'de adsız görünür. */
+/** A featured item with a custom image shows up untitled on the landing without a default-locale title. */
 export const featuredTitleMissing = (f: Pick<Featured, "dish_id" | "title_i18n">, defaultLocale: string) =>
   f.dish_id === null && !f.title_i18n[defaultLocale]?.trim();
 
 // ---------------------------------------------------------------------------
-// Yayınla (Edge Function `publish-landing`)
+// Publish (Edge Function `publish-landing`)
 // ---------------------------------------------------------------------------
 
 export type PublishErrorKey = "buildFailed" | "notConfigured" | "forbidden" | "network" | "generic";
@@ -227,7 +227,7 @@ export type PublishOutcome =
   | { kind: "tooSoon"; seconds: number }
   | { kind: "error"; key: PublishErrorKey };
 
-/** Fonksiyon yanıtı (durum + gövde) → ekranda ne gösterileceği. `status` 0: ağ hatası. */
+/** Function response (status + body) → what the screen shows. `status` 0 means a network failure. */
 export function publishOutcome(status: number, body: unknown): PublishOutcome {
   const b = (body && typeof body === "object" ? body : {}) as {
     error?: unknown;

@@ -3,7 +3,7 @@ import type { Page, Request } from "@playwright/test";
 import { SUPABASE, expect, signInAs, test } from "./fixtures.ts";
 import { isJpeg, isWebp, withoutWebpEncoder } from "./images.ts";
 
-// Landing içerik ekranı (#28). Supabase taklidi testin kendi kayıtlarıyla (sonra kaydedilen önce eşleşir).
+// Landing content screen (#28). Supabase is mocked by each test's own routes (registered later matches first).
 
 const D = {
   mercimek: "d0000000-0000-0000-0000-000000000001",
@@ -85,8 +85,8 @@ type Call = { method: string; path: string; url: URL; body: unknown; request: Re
 type Reply = { status: number; body?: unknown };
 
 /**
- * Landing tabloları, `landing_status`, `dishes`, Storage ve `publish-landing` taklidi.
- * `publish`: sırayla verilecek yanıtlar (son yanıt tekrarlanır).
+ * Mocks the landing tables, `landing_status`, `dishes`, Storage and `publish-landing`.
+ * `publish`: responses returned in order (the last one repeats).
  */
 async function mockLanding(
   page: Page,
@@ -100,7 +100,7 @@ async function mockLanding(
     try {
       body = request.postDataJSON();
     } catch {
-      body = null; // JSON olmayan gövde (Storage: ham görsel baytları)
+      body = null; // non-JSON body (Storage: raw image bytes)
     }
     const url = new URL(request.url());
     const call = { method: request.method(), path: url.pathname, url, body, request };
@@ -195,7 +195,7 @@ const writes = (calls: Call[], path: string) =>
   calls.filter((c) => c.path === `/rest/v1/${path}` && c.method !== "GET");
 const storagePath = (c: Call) => c.url.pathname.replace("/storage/v1/object/landing/", "");
 
-/** Geniş test görseli (1600×1000 PNG); 16:9 ya da 4:3'e kırpılır. */
+/** Wide test image (1600×1000 PNG); cropped to 16:9 or 4:3. */
 async function photoPng(page: Page) {
   const png = await page.evaluate(() => {
     const c = document.createElement("canvas");
@@ -221,7 +221,7 @@ test.beforeEach(async ({ page }) => {
   await signInAs(page, "admin");
 });
 
-test("bölümler ve alanlar yüklenir, yayın durumu görünür; erişilebilir, yatay kaydırma yok", async ({
+test("loads sections and fields, shows publish status; accessible, no horizontal scroll", async ({
   page,
 }) => {
   await mockLanding(page);
@@ -255,14 +255,14 @@ test("bölümler ve alanlar yüklenir, yayın durumu görünür; erişilebilir, 
   expect(await hasHorizontalScroll(page)).toBe(false);
 });
 
-test("genel ayarlar: yalnızca değişen kolonlar; telefon E.164'e çevrilir, wa.me bağlantısı; uyarı görünür", async ({
+test("general settings: patches only changed columns, converts phone to E.164, previews wa.me link, shows unpublished notice", async ({
   page,
 }) => {
   const calls = await mockLanding(page);
   await page.goto("/landing");
   const general = section(page, "İletişim ve genel");
 
-  // Geçersiz değerler: istek gitmez, ilk hatalı alan odakta
+  // Invalid values: no request is sent and the first invalid field gets focus
   await general.getByLabel("WhatsApp numarası").fill("0532 123");
   await general.getByLabel("Harita bağlantısı").fill("http://harita.example.com");
   await general.getByRole("button", { name: "Kaydet" }).click();
@@ -276,7 +276,7 @@ test("genel ayarlar: yalnızca değişen kolonlar; telefon E.164'e çevrilir, wa
   await general.getByLabel("Harita bağlantısı").fill("https://maps.app.goo.gl/yeni");
   await general.getByLabel("Çalışma saatleri (Türkçe)").fill("Hafta içi 08.00–18.00");
   await general.getByRole("switch", { name: "Hizmet verdiğimiz firmaları göster" }).check();
-  // Sitedeki bağlantının önizlemesi: wa.me/<artısız numara>?text=<kodlanmış mesaj>
+  // Preview of the site's link: wa.me/<number without plus>?text=<encoded message>
   await expect(general.getByRole("link", { name: /wa\.me/ })).toHaveAttribute(
     "href",
     "https://wa.me/905327654321?text=Merhaba%2C%20bilgi%20almak%20istiyorum.",
@@ -293,17 +293,17 @@ test("genel ayarlar: yalnızca değişen kolonlar; telefon E.164'e çevrilir, wa
     opening_hours_i18n: { tr: "Hafta içi 08.00–18.00" },
     show_client_logos: true,
   });
-  // Tetikleyici "yayınlanmamış değişiklik" yazar; ekran durumu yeniden okur
+  // A trigger records "unpublished changes"; the screen re-reads the status
   await expect(page.getByText("Yayınlanmamış değişiklikler var", { exact: false })).toBeVisible();
 
-  // Aynı numarayı farklı yazmak değişiklik değildir
+  // Writing the same number differently is not a change
   await general.getByLabel("WhatsApp numarası").fill("+90 532 765 43 21");
   await general.getByRole("button", { name: "Kaydet" }).click();
   await expect(general.getByRole("status").filter({ hasText: "Değişiklik yok." })).toBeVisible();
   expect(writes(calls, "landing_settings")).toHaveLength(1);
 });
 
-test("içerik dili: İngilizce metin ayrı alanda yazılır, Türkçe korunur", async ({ page }) => {
+test("content locale: English text is edited separately and Turkish is kept", async ({ page }) => {
   const calls = await mockLanding(page);
   await page.goto("/landing");
   await page.getByRole("group", { name: "İçerik dili" }).getByRole("radio", { name: "English" }).check();
@@ -318,7 +318,7 @@ test("içerik dili: İngilizce metin ayrı alanda yazılır, Türkçe korunur", 
     slogan_i18n: { tr: "Her gün taze, her gün ev lezzeti", en: "Fresh every day" },
   });
 
-  // Slayt başlığı da seçili dilde
+  // The slide title is edited in the selected locale too
   const slider = section(page, "Slider");
   await slider.getByLabel("Başlık (İngilizce)", { exact: true }).fill("Fresh every day");
   await slider.getByRole("button", { name: "Kaydet" }).click();
@@ -331,7 +331,7 @@ test("içerik dili: İngilizce metin ayrı alanda yazılır, Türkçe korunur", 
   });
 });
 
-test("Yayınla: gövdesiz istek yalnızca publish-landing'e gider; token ya da hook istemciye gelmez", async ({
+test("publish: sends a bodiless request to publish-landing only; no token or hook reaches the client", async ({
   page,
 }) => {
   const calls = await mockLanding(page, { status: undefined });
@@ -356,16 +356,18 @@ test("Yayınla: gövdesiz istek yalnızca publish-landing'e gider; token ya da h
   expect(publish).toHaveLength(1);
   const req = publish[0]!.request;
   expect(req.method()).toBe("POST");
-  expect(req.postData()).toBeNull(); // gövde yok: istemci build'e dair hiçbir şey göndermez
-  expect(req.headers()["authorization"]).toMatch(/^Bearer [\w-]+\.[\w-]+\./); // yalnızca oturum JWT'si
-  // Tarayıcı yalnızca kendi kökeni ve tenant'ın Supabase'iyle konuşur (GitHub / Cloudflare yok)
+  expect(req.postData()).toBeNull(); // no body: the client sends nothing about the build
+  expect(req.headers()["authorization"]).toMatch(/^Bearer [\w-]+\.[\w-]+\./); // the session JWT only
+  // The browser talks only to its own origin and the tenant's Supabase (no GitHub / Cloudflare)
   expect([...hosts].sort()).toEqual([new URL(page.url()).origin, SUPABASE].sort());
-  // İstemcinin gördüğü yanıt ve sayfa: token, hook adresi ya da GitHub izi yok
+  // Neither the response the client sees nor the page contains a token, hook URL or GitHub trace
   const seen = [...responses, await page.content()].join("\n");
   expect(seen).not.toMatch(/github|api\.cloudflare|deploy hook|ghp_|github_pat_|PUBLISH_GITHUB/i);
 });
 
-test("Yayınla: 60 sn sınırı ve build hatası anlaşılır mesajla; düğme çift basılmaz", async ({ page }) => {
+test("publish: explains the 60 s limit and build failures; the button cannot be pressed twice", async ({
+  page,
+}) => {
   const calls = await mockLanding(page, {
     publish: [
       { status: 429, body: { error: "too_soon", retry_after: 42 } },
@@ -384,11 +386,11 @@ test("Yayınla: 60 sn sınırı ve build hatası anlaşılır mesajla; düğme �
   await publish.click();
   await expect(page.getByRole("alert").filter({ hasText: "henüz ayarlanmamış" })).toBeVisible();
   expect(calls.filter((c) => c.path === "/functions/v1/publish-landing")).toHaveLength(3);
-  // Başarısız yayında durum değişmez
+  // A failed publish leaves the status unchanged
   await expect(page.getByText("Tüm değişiklikler yayında", { exact: false })).toBeVisible();
 });
 
-test("slider: görsel tarayıcıda 16:9 WebP'ye çevrilip yüklenir ve en sona eklenir; klavyeyle sıralanır", async ({
+test("slider: converts the image to 16:9 WebP in the browser, uploads it, appends it and reorders by keyboard", async ({
   page,
 }) => {
   const calls = await mockLanding(page);
@@ -422,7 +424,7 @@ test("slider: görsel tarayıcıda 16:9 WebP'ye çevrilip yüklenir ve en sona e
   await expect(thumbs).toHaveCount(4);
   await expect(thumbs.nth(3)).toHaveAttribute("aria-pressed", "true");
 
-  // Klavye: 4. görsel iki kez öne alınır; yalnızca sırası değişenler yazılır, odak düğmede kalır
+  // Keyboard: move the 4th image earlier twice; only moved rows are written and focus stays on the button
   const earlier = slider.getByRole("button", { name: "Bir öne al" });
   await earlier.focus();
   await page.keyboard.press("Enter");
@@ -443,7 +445,7 @@ test("slider: görsel tarayıcıda 16:9 WebP'ye çevrilip yüklenir ve en sona e
   await expect(thumbs.nth(1)).toHaveText(/2\. görsel/);
 });
 
-test("slider: WebP üretemeyen tarayıcıda (Safari) JPEG yüklenir ve anahtar -jpg ile kaydedilir", async ({
+test("slider: uploads JPEG and saves a -jpg key when the browser cannot encode WebP (Safari)", async ({
   page,
 }) => {
   await withoutWebpEncoder(page);
@@ -464,7 +466,7 @@ test("slider: WebP üretemeyen tarayıcıda (Safari) JPEG yüklenir ve anahtar -
   expect(writes(calls, "landing_slides")[0]!.body).toEqual({ image_path: key, sort: 3 });
 });
 
-test("slider: silme onaylıdır; görsel olmayan dosya reddedilir", async ({ page }) => {
+test("slider: deletion needs confirmation; a non-image file is rejected", async ({ page }) => {
   const calls = await mockLanding(page);
   await page.goto("/landing");
   const slider = section(page, "Slider");
@@ -487,7 +489,7 @@ test("slider: silme onaylıdır; görsel olmayan dosya reddedilir", async ({ pag
   await expect(slider.getByRole("list", { name: "Slider görselleri" }).getByRole("button")).toHaveCount(2);
 });
 
-test("öne çıkan: kütüphaneden seçilir (zaten ekli olan seçilemez); özel görsel 4:3, başlık zorunlu", async ({
+test("featured: picks from the library (already featured dishes are disabled); custom image is 4:3 and needs a title", async ({
   page,
 }) => {
   const calls = await mockLanding(page);
@@ -510,7 +512,7 @@ test("öne çıkan: kütüphaneden seçilir (zaten ekli olan seçilemez); özel 
   ).toBeVisible();
   expect(writes(calls, "landing_featured")[0]!.body).toEqual({ dish_id: D.mercimek, sort: 2 });
 
-  // Özel görsel: 4:3 yüklenir, başlık alanına geçilir; başlıksız kayıt reddedilir
+  // Custom image: uploaded as 4:3, focus moves to the title field; saving without a title is rejected
   await featured.getByLabel("Özel görsel yükle").setInputFiles(await photoPng(page));
   await expect(featured.getByRole("status").filter({ hasText: "Başlığını yaz ve kaydet." })).toBeVisible();
   const uploads = calls.filter((c) => c.path.startsWith("/storage/v1/object/landing/"));
@@ -536,14 +538,14 @@ test("öne çıkan: kütüphaneden seçilir (zaten ekli olan seçilemez); özel 
   await expect(featured.getByText("Başlık eksik")).toHaveCount(0);
 });
 
-test("kartvizit: eklenir, telefon E.164; WhatsApp telefonsuz açılamaz; düzenlenir ve silinir", async ({
+test("business card: adds with an E.164 phone, rejects WhatsApp without a phone, edits and deletes", async ({
   page,
 }) => {
   const calls = await mockLanding(page);
   await page.goto("/landing");
   const contacts = section(page, "Kartvizit · yetkililer");
   await contacts.getByRole("button", { name: "Ekle", exact: true }).click();
-  // Kayıttan sonra panel başlığı kişinin adı olur: panel ada göre değil, rolüyle bulunur
+  // After saving, the panel title becomes the person's name: find the panel by role, not by name
   await expect(page.getByRole("dialog", { name: "Yetkili ekle" })).toBeVisible();
   const panel = page.getByRole("dialog");
   await panel.getByRole("button", { name: "Kaydet" }).click();
@@ -578,7 +580,7 @@ test("kartvizit: eklenir, telefon E.164; WhatsApp telefonsuz açılamaz; düzenl
   await page.keyboard.press("Escape");
   await expect(contacts.getByRole("listitem")).toHaveCount(2);
 
-  // Düzenle: başlık kişinin adı; silme onaylı
+  // Edit: the title is the person's name; deletion needs confirmation
   await contacts.getByRole("button", { name: "Düzenle Ayşe Yılmaz" }).click();
   const edit = page.getByRole("dialog", { name: "Ayşe Yılmaz" });
   await expect(edit.getByLabel("Telefon")).toHaveValue("+90 532 111 22 33");
@@ -592,7 +594,7 @@ test("kartvizit: eklenir, telefon E.164; WhatsApp telefonsuz açılamaz; düzenl
   expect(del.url.searchParams.get("id")).toBe("eq.c1");
 });
 
-test("boş içerik: yönlendiren metinler; Henüz yayınlanmadı", async ({ page }) => {
+test("empty content: shows guiding texts and the never-published status", async ({ page }) => {
   await mockLanding(page, {
     empty: true,
     status: { last_published_at: null, content_changed_at: null, has_unpublished_changes: false },
@@ -605,14 +607,16 @@ test("boş içerik: yönlendiren metinler; Henüz yayınlanmadı", async ({ page
   expect(axeSummary(await axe(page))).toEqual([]);
 });
 
-test("firma yetkilisi /landing adresinde 403 görür, landing verisi istenmez", async ({ page, mock }) => {
+test("a firm manager gets 403 at /landing and no landing data is requested", async ({ page, mock }) => {
   await signInAs(page, "yetkili");
   await page.goto("/landing");
   await expect(page.getByRole("heading", { name: "Bu sayfaya erişimin yok" })).toBeVisible();
   expect([...new Set(mock.rest)].sort()).toEqual(["firms", "profiles"]);
 });
 
-test("ekran okuyucu: başlık, durum, dil seçimi ve bölümler; duyurular canlı bölgede", async ({ page }) => {
+test("screen reader: heading, status, locale picker and sections; announcements use live regions", async ({
+  page,
+}) => {
   await mockLanding(page);
   await page.goto("/landing");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
@@ -633,7 +637,7 @@ test("ekran okuyucu: başlık, durum, dil seçimi ve bölümler; duyurular canl�
   ]);
 });
 
-test("ekran görüntüleri (gözle kontrol için)", async ({ page }, info) => {
+test("screenshots (for visual review)", async ({ page }, info) => {
   await mockLanding(page);
   await page.goto("/landing");
   await expect(section(page, "Slider")).toBeVisible();

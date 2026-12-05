@@ -18,9 +18,9 @@ const SITE_URL = `https://${tenant.domains.root}/`;
 type Data = { status: "loading" } | { status: "error" } | { status: "ready"; data: LandingData };
 
 /**
- * Landing içeriği (#28, yalnızca catering yöneticisi): slider, öne çıkan yemekler, kartvizitler,
- * iletişim ve genel ayarlar. Değişiklikler kaydedilince veritabanında durur; site "Yayınla" ile
- * yeniden derlenir (Edge Function `publish-landing`). Yetki RLS'te ve fonksiyonda.
+ * Landing content (#28, catering admin only): slider, featured dishes, business cards, contact and
+ * general settings. Saved changes stay in the database; the site is rebuilt by "Publish"
+ * (Edge Function `publish-landing`). Authorization lives in RLS and in the function.
  */
 export default function LandingPage() {
   const tx = useText();
@@ -45,7 +45,7 @@ export default function LandingPage() {
     [],
   );
 
-  // Her kayıttan sonra "yayınlanmamış değişiklik" durumu sunucudan yeniden okunur (tetikleyici yazar)
+  // After every save the "unpublished changes" status is re-read from the server (a trigger writes it)
   const refreshStatus = useCallback(() => {
     loadStatus()
       .then((status) => patch({ status }))
@@ -134,7 +134,7 @@ export default function LandingPage() {
   );
 }
 
-/** Başlık: yayın durumu, içerik dili, siteyi aç, Yayınla. */
+/** Header: publish status, content locale, open site, Publish. */
 function PublishHeader({
   tx,
   title,

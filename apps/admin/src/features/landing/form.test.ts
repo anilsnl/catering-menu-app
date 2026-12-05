@@ -25,14 +25,14 @@ const S: Settings = {
 };
 
 describe("cleanI18n", () => {
-  it("boş ve yalnızca boşluk olan dilleri atar, kırpar", () => {
+  it("drops empty and whitespace-only locales and trims", () => {
     expect(cleanI18n({ tr: "  Taze ", en: "  " })).toEqual({ tr: "Taze" });
     expect(cleanI18n({})).toEqual({});
   });
 });
 
-describe("genel ayarlar formu", () => {
-  it("satırdan forma: tüm diller, telefon gösterim biçiminde", () => {
+describe("general settings form", () => {
+  it("maps the row to the form: all locales, phone in display format", () => {
     expect(settingsDraft(S, LOCALES)).toEqual({
       slogan: { tr: "Her gün taze", en: "" },
       whatsappPhone: "+90 532 123 45 67",
@@ -44,11 +44,11 @@ describe("genel ayarlar formu", () => {
     });
   });
 
-  it("değişiklik yoksa boş yama", () => {
+  it("returns an empty patch when nothing changed", () => {
     expect(validateSettings(S, settingsDraft(S, LOCALES))).toEqual({ errors: {}, patch: {} });
   });
 
-  it("yalnızca değişen kolonlar; telefon E.164'e çevrilir", () => {
+  it("patches only changed columns and converts the phone to E.164", () => {
     const d = settingsDraft(S, LOCALES);
     const r = validateSettings(S, {
       ...d,
@@ -64,12 +64,12 @@ describe("genel ayarlar formu", () => {
     });
   });
 
-  it("aynı numara farklı yazılırsa değişiklik sayılmaz", () => {
+  it("does not treat the same number written differently as a change", () => {
     const d = settingsDraft(S, LOCALES);
     expect(validateSettings(S, { ...d, whatsappPhone: "0532 123 45 67" }).patch).toEqual({});
   });
 
-  it("boşaltılan alan null olur", () => {
+  it("writes null for a cleared field", () => {
     const d = settingsDraft(S, LOCALES);
     expect(validateSettings(S, { ...d, whatsappPhone: " ", address: "" }).patch).toEqual({
       whatsapp_phone: null,
@@ -77,7 +77,7 @@ describe("genel ayarlar formu", () => {
     });
   });
 
-  it("geçersiz telefon ve https olmayan harita bağlantısı reddedilir", () => {
+  it("rejects an invalid phone and a non-https map link", () => {
     const d = settingsDraft(S, LOCALES);
     const r = validateSettings(S, { ...d, whatsappPhone: "123", mapUrl: "http://maps.example.com" });
     expect(r.errors).toEqual({ whatsappPhone: "phone", mapUrl: "url" });
@@ -85,7 +85,7 @@ describe("genel ayarlar formu", () => {
     expect(validateSettings(S, { ...d, mapUrl: "maps.google.com" }).errors).toEqual({ mapUrl: "url" });
   });
 
-  it("https harita bağlantısı kabul edilir", () => {
+  it("accepts an https map link", () => {
     const d = settingsDraft(S, LOCALES);
     expect(validateSettings(S, { ...d, mapUrl: " https://maps.app.goo.gl/abc " }).patch).toEqual({
       map_url: "https://maps.app.goo.gl/abc",
@@ -93,8 +93,8 @@ describe("genel ayarlar formu", () => {
   });
 });
 
-describe("kartvizit formu", () => {
-  it("ad zorunlu; telefon E.164; e-posta biçimi", () => {
+describe("business card form", () => {
+  it("requires a name, converts the phone to E.164 and checks the email format", () => {
     const d = contactDraft(null, LOCALES);
     expect(validateContact(d)).toEqual({ errors: { fullName: "required" }, values: null });
     const r = validateContact({
@@ -116,7 +116,7 @@ describe("kartvizit formu", () => {
     });
   });
 
-  it("geçersiz telefon ve e-posta; WhatsApp telefonsuz açılamaz", () => {
+  it("rejects an invalid phone and email, and WhatsApp without a phone", () => {
     const d = { ...contactDraft(null, LOCALES), fullName: "Ali" };
     expect(validateContact({ ...d, phone: "12", email: "ali@" }).errors).toEqual({
       phone: "phone",
@@ -125,7 +125,7 @@ describe("kartvizit formu", () => {
     expect(validateContact({ ...d, showWhatsapp: true }).errors).toEqual({ showWhatsapp: "needsPhone" });
   });
 
-  it("satırdan forma", () => {
+  it("maps the row to the form", () => {
     expect(
       contactDraft(
         {
@@ -149,14 +149,14 @@ describe("kartvizit formu", () => {
   });
 });
 
-describe("sıralama", () => {
+describe("ordering", () => {
   const items = [
     { id: "a", sort: 0 },
     { id: "b", sort: 0 },
     { id: "c", sort: 5 },
   ];
 
-  it("bir öne / bir sonraya; yalnızca sırası değişenler yazılır", () => {
+  it("moves earlier / later and writes only rows whose position changed", () => {
     const r = reorder(items, 2, -1)!;
     expect(r.items.map((i) => i.id)).toEqual(["a", "c", "b"]);
     expect(r.changes).toEqual([
@@ -166,19 +166,19 @@ describe("sıralama", () => {
     expect(r.items.map((i) => i.sort)).toEqual([0, 1, 2]);
   });
 
-  it("baştaki öne, sondaki sona gidemez", () => {
+  it("cannot move the first item earlier or the last item later", () => {
     expect(reorder(items, 0, -1)).toBeNull();
     expect(reorder(items, 2, 1)).toBeNull();
   });
 
-  it("yeni öğe en sona", () => {
+  it("appends a new item at the end", () => {
     expect(nextSort(items)).toBe(6);
     expect(nextSort([])).toBe(0);
   });
 });
 
-describe("öne çıkan yemek", () => {
-  it("özel görselin varsayılan dilde başlığı yoksa eksik sayılır; kütüphane yemeği yemeğin adını kullanır", () => {
+describe("featured dish", () => {
+  it("flags a custom image without a default-locale title; a library dish uses the dish name", () => {
     expect(featuredTitleMissing({ dish_id: null, title_i18n: {} }, "tr")).toBe(true);
     expect(featuredTitleMissing({ dish_id: null, title_i18n: { en: "Chef" } }, "tr")).toBe(true);
     expect(featuredTitleMissing({ dish_id: null, title_i18n: { tr: "Şef tabağı" } }, "tr")).toBe(false);
@@ -186,21 +186,21 @@ describe("öne çıkan yemek", () => {
   });
 });
 
-describe("Yayınla yanıtı", () => {
-  it("202 → başladı", () => {
+describe("publish response", () => {
+  it("maps 202 to started", () => {
     expect(publishOutcome(202, { ok: true, published_at: "2026-12-05T10:00:00Z" })).toEqual({
       kind: "started",
       publishedAt: "2026-12-05T10:00:00Z",
     });
   });
-  it("429 → bekle (saniye gövdeden)", () => {
+  it("maps 429 to wait, with seconds from the body", () => {
     expect(publishOutcome(429, { error: "too_soon", retry_after: 42 })).toEqual({
       kind: "tooSoon",
       seconds: 42,
     });
     expect(publishOutcome(429, null)).toEqual({ kind: "tooSoon", seconds: 60 });
   });
-  it("hatalar sözlük anahtarına", () => {
+  it("maps errors to dictionary keys", () => {
     expect(publishOutcome(502, { error: "deploy_hook_failed" })).toEqual({
       kind: "error",
       key: "buildFailed",

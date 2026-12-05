@@ -28,10 +28,10 @@ const LOCALES = tenant.i18n.locales;
 const NAME_ID = "lp-contact-name";
 const PHONE_ID = "lp-contact-phone";
 
-/** Düzenlenen kartvizit; `id: null` yeni. */
+/** Business card being edited; `id: null` means new. */
 type Editing = { id: string | null } | null;
 
-/** Kartvizitler (yetkililer): liste, ekle/düzenle paneli (masaüstünde yan, telefonda alt sayfa). */
+/** Business cards (contacts): list plus add/edit panel (side panel on desktop, bottom sheet on phones). */
 export function ContactsSection({
   tx,
   lang,
@@ -179,7 +179,7 @@ function ContactForm({
     const r = validateContact(draft);
     setErrors(r.errors);
     if (!r.values) {
-      // WhatsApp anahtarının hatası alanda değil: duyurulur ve telefon alanına gidilir
+      // The WhatsApp switch error has no field of its own: announce it and move to the phone field
       setNotice(r.errors.showWhatsapp ? { kind: "alert", text: t("admin.landing.errors.needsPhone") } : null);
       requestAnimationFrame(() =>
         (

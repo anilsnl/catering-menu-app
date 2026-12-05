@@ -178,14 +178,15 @@ QR okutamayan cihazlar için afişin altında elle yazılan kısa kod (`7Q4-X9M`
 - Satırlar `monthly_reconciliation`'dan, bugün ve öncesi (ileri günlerdeki önceden seçimler gösterilmez). Toplam ve ortalama yalnızca kapanmış günlerden; katılım = seçen / (seçen + seçmeyen). Açık gün "Açık · <firmanın kapanış saati>".
 - Excel (`@cma/excel`, tembel): Firma, Tarih, Gün, Seçim yapan, Seçmeyen, Teslim edilen porsiyon, Durum; son satır ekrandaki toplamla aynı. Hesap `features/reconciliation/report.ts`.
 
-## Landing içerik ekranı (#28)
+## Landing content screen (#28)
 
-- `/landing`, yalnızca catering yöneticisi. Ekran `apps/admin/src/features/landing/` (tembel yüklenir). Şema `landing_*` tabloları, RLS `catering_admin_all`; ayrıntı: `docs/plans/2026-12-05-landing-yonetimi.md`.
-- Kaydedilen değişiklik veritabanında durur; site yalnızca **Yayınla** ile yeniden derlenir. Her kayıttan sonra `landing_status()` okunur: başlıkta "Yayınlanmamış değişiklikler var" / "Tüm değişiklikler yayında" / "Henüz yayınlanmadı" ve son yayın zamanı.
-- İçerik dili başlıktaki segmentten; `*_i18n` alanları seçili dilde düzenlenir, boş dil yazılmaz.
-- Slider 16:9 (en fazla 6), özel öne çıkan görsel 4:3 (en fazla 8; kütüphane yemeği adını ve görselini yemekten alır), kartvizit en fazla 6. Sıralama "Bir öne al / Bir sonraya al" (klavye); yalnızca sırası değişen satırlar yazılır.
-- Telefonlar E.164'e çevrilir (`features/landing/phone.ts`): tek 0 ya da ülke kodsuz 10 hane Türkiye sayılır, yurt dışı `+`/`00` ile. WhatsApp bağlantısı `https://wa.me/<artısız numara>?text=<kodlanmış mesaj>`.
-- Yayınla: `publish-landing`'e gövdesiz POST (oturum JWT'si). 429'da `retry_after` saniye, 502/500'de anlaşılır hata. Token ve hook adresi yalnızca fonksiyon secret'ı; e2e, tarayıcının yalnızca kendi kökeni ve Supabase ile konuştuğunu ve yanıtlarda iz olmadığını denetler.
+- `/landing`, catering admin only. The screen lives in `apps/admin/src/features/landing/` (lazy-loaded). Schema: the `landing_*` tables with RLS `catering_admin_all`; details in `docs/plans/2026-12-05-landing-content-management.md`.
+- A saved change stays in the database; the site is rebuilt only by **Publish**. After every save `landing_status()` is read: the header shows "Unpublished changes" / "All changes are live" / "Not published yet" and the last publish time.
+- The content locale comes from the header's segmented control; `*_i18n` fields are edited in the selected locale and empty locales are not written.
+- Slider 16:9 (at most 6), custom featured image 4:3 (at most 8; a library dish takes its name and image from the dish), business cards at most 6. Ordering with "Move earlier / Move later" (keyboard); only rows whose position changed are written.
+- Phones are converted to E.164 (`features/landing/phone.ts`): a single leading 0 or 10 digits without a country code are treated as Turkish, international numbers use `+`/`00`. WhatsApp link: `https://wa.me/<number without plus>?text=<encoded message>`.
+- Publish: a POST without a body to `publish-landing` (session JWT). 429 shows `retry_after` seconds, 502/500 show a clear error. The token and hook URL are function secrets only; e2e checks that the browser talks only to its own origin and Supabase and that no response carries a trace of them.
+- Not built yet (follow-ups): draft **preview** and **social media** links (see the plan).
 
 ## Güvenlik başlıkları
 

@@ -22,46 +22,46 @@ describe("toE164", () => {
     "",
     "   ",
     "abc",
-    "0532 123 45", // eksik hane
-    "0532 123 45 678", // fazla hane
-    "+0 532 123 45 67", // ülke kodu 0 ile başlamaz
-    "+1234567", // 7 hane: E.164 en az 8
-    "+1234567890123456", // 16 hane: en fazla 15
+    "0532 123 45", // too few digits
+    "0532 123 45 678", // too many digits
+    "+0 532 123 45 67", // a country code cannot start with 0
+    "+1234567", // 7 digits: E.164 needs at least 8
+    "+1234567890123456", // 16 digits: at most 15
     "12345",
     "+90 532 12a 45 67",
-  ])("geçersiz: %j", (input) => {
+  ])("rejects %j", (input) => {
     expect(toE164(input)).toBeNull();
   });
 
-  it("Türkiye numarası 10 haneli olmalı (+90 ile de)", () => {
+  it("requires 10 national digits for Turkish numbers, with +90 as well", () => {
     expect(toE164("+90 532 123 45")).toBeNull();
     expect(toE164("+90 532 123 45 6789")).toBeNull();
   });
 });
 
 describe("formatPhone", () => {
-  it("Türkiye numarasını gruplar", () => {
+  it("groups Turkish numbers", () => {
     expect(formatPhone("+905321234567")).toBe("+90 532 123 45 67");
   });
-  it("diğer ülkeler olduğu gibi", () => {
+  it("leaves other countries as is", () => {
     expect(formatPhone("+49301234567")).toBe("+49301234567");
   });
 });
 
 describe("whatsappLink", () => {
-  it("wa.me/<numara>?text=... (artısız numara, kodlanmış metin)", () => {
+  it("builds wa.me/<number>?text=... (number without plus, encoded text)", () => {
     expect(whatsappLink("+905321234567", "Merhaba, bilgi almak istiyorum & teklif?")).toBe(
       "https://wa.me/905321234567?text=Merhaba%2C%20bilgi%20almak%20istiyorum%20%26%20teklif%3F",
     );
   });
-  it("Türkçe karakterler UTF-8 ile kodlanır", () => {
+  it("encodes Turkish characters as UTF-8", () => {
     expect(whatsappLink("+905321234567", "Şef")).toBe("https://wa.me/905321234567?text=%C5%9Eef");
   });
-  it("mesaj yoksa yalnızca numara", () => {
+  it("omits text when there is no message", () => {
     expect(whatsappLink("+905321234567", "  ")).toBe("https://wa.me/905321234567");
     expect(whatsappLink("+905321234567")).toBe("https://wa.me/905321234567");
   });
-  it("E.164 olmayan numarada hata", () => {
+  it("throws for a non-E.164 number", () => {
     expect(() => whatsappLink("05321234567")).toThrow();
   });
 });

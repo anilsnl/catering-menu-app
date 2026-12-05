@@ -1,4 +1,4 @@
-// Landing ekranının bölümleri arasında ortak küçük parçalar (#28).
+// Small parts shared by the landing screen sections (#28).
 import { Button, TextField } from "@cma/ui";
 import { useId, useState, type ReactNode } from "react";
 import {
@@ -13,12 +13,12 @@ import type { I18n } from "./form.ts";
 
 export type Tx = ReturnType<typeof useText>;
 
-/** Slider 16:9 (tam genişlik), özel öne çıkan görsel 4:3 (kart). Kısa kenar en az 600 px. */
+/** Slider 16:9 (full width), custom featured image 4:3 (card). Short edge at least 600 px. */
 export const SLIDE_ASPECT = 16 / 9;
 export const FEATURED_ASPECT = 4 / 3;
 const MIN_SIDE = 600;
 
-/** Görseli tarayıcıda hazırlar (WebP; Safari'de JPEG) ve `landing` bucket'ına yükler; anahtarı döner. */
+/** Prepares the image in the browser (WebP; JPEG on Safari), uploads it to the `landing` bucket and returns its key. */
 export async function uploadLandingImage(file: File, aspect: number): Promise<string> {
   const src = await readImage(file, { minSide: MIN_SIDE });
   let img;
@@ -30,18 +30,18 @@ export async function uploadLandingImage(file: File, aspect: number): Promise<st
   return uploadImage(img);
 }
 
-/** Sunucu hatası → sözlük anahtarı. */
+/** Server error → dictionary key. */
 export const errorKey = (err: unknown, fallback: "save" | "delete" | "order" = "save") =>
   `admin.landing.errors.${(err as { code?: string })?.code === "42501" ? "forbidden" : fallback}`;
 
-/** Görsel ekleme hatası → metin: görsel hatası ortak sözlükten (`admin.images.errors.*`), kayıt hatası bizden. */
+/** Image add error → text: image errors come from the shared dictionary (`admin.images.errors.*`), save errors from ours. */
 export function addErrorText(tx: Tx, err: unknown): string {
   if (!(err instanceof ImageError)) return tx.t(errorKey(err));
   const { key, params } = describeImageError(err);
   return tx.t(key, params);
 }
 
-/** Çevrilebilir alan: seçili içerik dilinin değeri; etiket dili söyler. */
+/** Translatable field: edits the value for the selected content locale; the label names the locale. */
 export function LangField({
   tx,
   lang,
@@ -78,7 +78,7 @@ export function LangField({
   );
 }
 
-/** Dosya seçici: düğme görünümlü etiket, gerçek `input type=file`. */
+/** File picker: a label styled as a button around a real `input type=file`. */
 export function UploadButton({
   label,
   busy,
@@ -119,8 +119,8 @@ export function UploadButton({
 }
 
 /**
- * Klavyeyle sıralama: "Bir öne al" / "Bir sonraya al". Uçta düğme odakta kalsın diye `disabled`
- * değil `aria-disabled`; tıklama yok sayılır.
+ * Keyboard reordering: "Move earlier" / "Move later". At either end the button uses `aria-disabled`
+ * rather than `disabled` so it keeps focus; clicks are ignored.
  */
 export function MoveButtons({
   tx,
@@ -149,7 +149,7 @@ export function MoveButtons({
   );
 }
 
-/** Sil → satır içinde onay ("Evet, sil" / "Vazgeç"). Onay açılınca odak "Vazgeç"te. */
+/** Delete → inline confirmation ("Yes, delete" / "Cancel"). Focus moves to "Cancel" when it opens. */
 export function DeleteButton({
   tx,
   name,
@@ -200,7 +200,7 @@ export function DeleteButton({
 
 export type Notice = { kind: "status" | "alert"; text: string } | null;
 
-/** Canlı bölgeler her zaman DOM'da: durum `role="status"`, hata `role="alert"`. */
+/** Live regions are always in the DOM: status `role="status"`, error `role="alert"`. */
 export function NoticeLines({ notice, className }: { notice: Notice; className?: string }) {
   return (
     <div className={className}>
@@ -214,7 +214,7 @@ export function NoticeLines({ notice, className }: { notice: Notice; className?:
   );
 }
 
-/** Başlıklı cam bölüm (bölge). */
+/** Titled glass section (region). */
 export function Section({
   title,
   aside,

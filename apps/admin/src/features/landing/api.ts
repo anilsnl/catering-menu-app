@@ -1,7 +1,8 @@
-// Landing içerik ekranının veri erişimi (#28). Yetki RLS'te: landing tabloları yalnızca catering
-// yöneticisine açık; `landing_status()` da öyle. Her yazma, tetikleyiciyle "yayınlanmamış değişiklik"
-// zamanını günceller (migration `landing_publish`). Yayınla: Edge Function `publish-landing`; build
-// tetikleme bilgisi (GitHub token, deploy hook) yalnızca fonksiyonun secret'ıdır, istemciye gelmez.
+// Data access for the landing content screen (#28). Authorization lives in RLS: the landing tables
+// and `landing_status()` are open to the catering admin only. Every write bumps the "unpublished
+// changes" timestamp through a trigger (migration `landing_publish`). Publish calls the Edge Function
+// `publish-landing`; build credentials (GitHub token, deploy hook) are function secrets only and never
+// reach the client.
 import type { Json } from "@cma/supabase";
 import { supabase } from "../../supabase.ts";
 import {
@@ -26,7 +27,7 @@ const CONTACT = "id, full_name, title_i18n, phone, email, show_whatsapp, sort";
 
 export type SortTable = "landing_slides" | "landing_featured" | "landing_contacts";
 
-/** `jsonb` değeri metin sözlüğüne (nesne değilse boş). */
+/** Narrows a `jsonb` value to a text map (empty unless it is an object). */
 const i18n = (v: Json | undefined): I18n =>
   v && typeof v === "object" && !Array.isArray(v)
     ? Object.fromEntries(Object.entries(v).filter((e): e is [string, string] => typeof e[1] === "string"))
@@ -124,7 +125,7 @@ export async function loadStatus(): Promise<Status> {
   return toStatus(check(await supabase.rpc("landing_status")));
 }
 
-/** Yalnızca değişen kolonlar; dönen satır yeni durumdur. */
+/** Writes only the changed columns; the returned row is the new state. */
 export async function saveSettings(patch: SettingsPatch): Promise<Settings> {
   const row = check(
     await supabase.from("landing_settings").update(patch).eq("id", true).select(SETTINGS).single(),
@@ -151,7 +152,7 @@ export async function deleteRow(table: SortTable, id: string): Promise<void> {
   check(await supabase.from(table).delete().eq("id", id));
 }
 
-/** Taşımadan sonra sırası değişen satırlar (en fazla birkaç satır; her biri ayrı güncelleme). */
+/** Rows whose position changed after a move (a few rows at most; one update each). */
 export async function saveOrder(table: SortTable, changes: { id: string; sort: number }[]): Promise<void> {
   const results = await Promise.all(
     changes.map((c) => supabase.from(table).update({ sort: c.sort }).eq("id", c.id)),
@@ -175,7 +176,7 @@ export async function insertFeatured(
 
 export type LibraryDish = { id: string; name_i18n: I18n; image_path: string | null };
 
-/** "Kütüphaneden seç" için aktif yemekler. */
+/** Active dishes for "Pick from library". */
 export async function loadDishes(): Promise<LibraryDish[]> {
   const rows = check(
     await supabase.from("dishes").select("id, name_i18n, image_path").eq("is_active", true),
@@ -195,13 +196,14 @@ export async function saveContact(id: string | null, values: ContactValues, sort
 }
 
 /**
- * "Yayınla": fonksiyon kimliği oturumdan doğrular (yalnızca catering yöneticisi), build'i tetikler,
- * yayın zamanını yazar. İstek gövdesizdir; yanıt yalnızca `{ ok, published_at }` ya da `{ error }`.
+ * "Publish": the function verifies the caller from the session (catering admin only), triggers the
+ * build and records the publish time. The request has no body; the response is only
+ * `{ ok, published_at }` or `{ error }`.
  */
 export async function publishLanding(): Promise<PublishOutcome> {
   const { data, error } = await supabase.functions.invoke("publish-landing", { method: "POST" });
   if (!error) return publishOutcome(202, data);
-  // FunctionsHttpError: `context` yanıtın kendisi; FunctionsFetchError: ağ hatası
+  // FunctionsHttpError: `context` is the response itself; FunctionsFetchError: network failure
   const response = (error as { context?: unknown }).context;
   if (response instanceof Response) {
     const body = (await response.json().catch(() => null)) as unknown;

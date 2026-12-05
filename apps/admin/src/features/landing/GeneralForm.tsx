@@ -15,7 +15,7 @@ import { toE164, whatsappLink } from "./phone.ts";
 const LOCALES = tenant.i18n.locales;
 const DEFAULT_LOCALE = tenant.i18n.defaultLocale;
 
-/** Slogan, WhatsApp numarası ve hazır mesaj, adres, harita, çalışma saatleri, firma logoları anahtarı. */
+/** Slogan, WhatsApp number and preset message, address, map, opening hours, client logos switch. */
 export function GeneralForm({
   tx,
   lang,
@@ -64,7 +64,7 @@ export function GeneralForm({
     }
   }
 
-  // WhatsApp bağlantısının önizlemesi (sitedeki düğmeyle aynı): geçerli numara + seçili dilin mesajı
+  // Preview of the WhatsApp link (same as the site's button): valid number + message in the selected locale
   const phone = toE164(draft.whatsappPhone);
   const message = draft.whatsappMessage[lang]?.trim() || draft.whatsappMessage[DEFAULT_LOCALE]?.trim() || "";
   const link = phone ? whatsappLink(phone, message) : null;
