@@ -52,6 +52,7 @@
 
 ## 2026-12-05
 
+- #77 firma kodu veri tarafı (PR): `firms.short_code` (6 haneli Crockford base32), QR token'ına bağlı yenileme (trigger), `rotate_firm_qr` (yalnızca catering), oturumsuz `firm_code_login` (firm_login_info hata biçimi + IP başına deneme sınırı), istemci normalize'ı `@cma/supabase/firm-code`. pgTAP `firm_short_code.test.sql`. Mimari, roller ve KVKK envanteri güncellendi.
 - Ingest: `raw/2026-12-05-firma-qr-afisi.md`. Firma yetkilisi QR afişi ve QR okutamayan cihazlar için firma kodu: issue #77 (#15 ile birlikte).
 - #79 haftalık menü ekranı varsayılan olarak bu haftayla açılıyor (karar, open-questions 23); `defaultWeek` + birim ve e2e testi.
 - #80 pasif yemek veri tarafı (PR): `dish_future_usage` önizleme ve `deactivate_dish` (bırak / gelecek menülerden çıkar, kilitli güne dokunmaz); 16 pgTAP testi.
