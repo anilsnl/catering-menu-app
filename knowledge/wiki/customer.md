@@ -36,6 +36,7 @@ a Saturday-only category would block confirmation on weekdays. See #182.
 
 ## Sample data in the live project
 
-`tenants/aroma-yemek/data/2026-12-07-sample-week.sql` (#182): the list's dishes, packages `Standart Menü` and
-`Ekonomik Menü`, the published week of 7 December 2026, Saturday 12 December opened, and the landing address, map link
-and contact card saved as a draft (not published).
+`tenants/aroma-yemek/data/2026-12-05-sample-dishes-and-packages.sql` (#182): the 55 dishes of the list, packages
+`Standart Menü` and `Ekonomik Menü` with rules, and the landing address, map link and contact card saved as a draft
+(not published). By the owner's decision no sample weekly menu and no Saturday service day are stored; the customer
+plans weeks in the app (`raw/2026-12-05-sample-data-scope.md`).
