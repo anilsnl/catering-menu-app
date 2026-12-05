@@ -38,10 +38,10 @@
 --     open selections whose dish left the menu are deleted with a notice. A final day's selection whose dish left
 --     the menu stays in the table and is not counted. A firm's day whose cutoff passed while the week was a draft
 --     is not counted after republishing: the kitchen never got that list (owner decision). weekly_menus records
---     when the week last went back to draft (unpublished_at); with published_at (set on publishing) that bounds the
---     draft period, and app.cutoff_passed_while_draft compares the firm's cutoff with it. The week lock only lets a
---     week go back to draft before its first cutoff, so in practice: the firms whose cutoff passed before the week
---     was published again.
+--     when the week last went back to draft (unpublished_at). When the week is published again, the firm days whose
+--     cutoff fell inside that draft period are recorded in app.weekly_menu_missed_days (only firms with selections
+--     of that package and week can be affected), and the read rule excludes them. Recording the decision, rather
+--     than recomputing it from the current cutoffs, keeps it stable when a firm's cutoff or package changes later.
 -- (d) Service day closed: selections are kept and stop counting while the day is closed; reopening restores them,
 --     so an undo works (#125). monthly_reconciliation already hid closed days; the other readers now agree. A day's
 --     open/closed state cannot change once its first cutoff has passed (owner decision; see (f)), as for past
@@ -54,6 +54,19 @@
 --     default cutoff and the earliest cutoff of an active firm, i.e. menu_edit_deadline across all packages). The
 --     past-day trigger rejects closing or reopening it with hint day_locked (past days keep hint past_day); a
 --     default workdays change freezes it like a past day (app.freeze_past_service_days). Same maintenance bypass.
+--     The lock is monotonic: a change to a firm's cutoff or activity, or to the tenant's default cutoff or time
+--     zone, made after today's lock first records the lock (app.service_day_locks), so it cannot reopen the day.
+--
+-- Final selections stay counted (review of #178, D2): the menu lock (menu_edit_deadline, and so the menu item and
+-- week locks) also takes the cutoffs of the firms that have selections of that package on that day, not only of the
+-- package's current active firms. A firm that moved to another package or was deactivated after its cutoff keeps
+-- that package's day locked, so its final selections cannot lose their menu.
+--
+-- Rows made before this migration (review of #178, D1): their package is rebuilt from the firm's package history in
+-- settings_audit at the time of the choice (app.backfill_selection_package). A final row whose package's published
+-- menu does not list the dish (a dish removed from a published day before #151) gets app.legacy_package_id(), a
+-- package id that never exists, so the history branch of the read rule keeps counting it exactly as before. Open rows
+-- that the rules above would already have removed are removed once at the end (app.remove_stale_open_selections).
 --
 -- selections.package_id records that package. The read-time rule needs it: the firm's current package would rewrite
 -- the history of a firm that changed packages. It has no foreign key: deleting a package must keep the history, and
@@ -70,40 +83,104 @@ alter table public.selections add column package_id uuid;
 comment on column public.selections.package_id is
   'Package whose published menu the selection was chosen from (#151). No foreign key: history outlives the package.';
 
--- Backfill without the row triggers: validate_selection would point firm_id at the employee's current firm and
--- selections_touch would move updated_at (employee_last_selection). Best effort for rows made before this column:
--- the firm's current package if its published menu had the dish that day, else a package whose published menu had
--- it, else the firm's current package.
+-- Marks a selection made before this migration whose package could not be established and whose day was already
+-- final. No package ever has this id (constraint below); the read rule counts a selection whose package does not
+-- exist as stored, so such a row keeps counting as it did before.
+create function app.legacy_package_id()
+returns uuid
+language sql
+immutable
+set search_path = ''
+as $$
+  select '00000000-0000-0000-0000-000000000000'::uuid;
+$$;
+alter table public.packages
+  add constraint packages_id_not_legacy check (id <> '00000000-0000-0000-0000-000000000000'::uuid);
+
+-- A firm's package at a moment, from its history in settings_audit (firms_audit records package_id with the old and
+-- new value): the last change at or before p_at, else the first change after it (its old value), else the current
+-- package. Ties on the same instant are ordered by the audit id.
+create function app.firm_package_at(p_firm_id uuid, p_at timestamptz)
+returns uuid
+language sql
+stable
+set search_path = ''
+as $$
+  select coalesce(
+    (
+      select (a.changes -> 'package_id' ->> 'new')::uuid
+      from public.settings_audit a
+      where a.table_name = 'firms' and a.row_key = p_firm_id::text and a.changes ? 'package_id' and a.at <= p_at
+      order by a.at desc, a.id desc
+      limit 1
+    ),
+    (
+      select (a.changes -> 'package_id' ->> 'old')::uuid
+      from public.settings_audit a
+      where a.table_name = 'firms' and a.row_key = p_firm_id::text and a.changes ? 'package_id' and a.at > p_at
+      order by a.at, a.id
+      limit 1
+    ),
+    (select f.package_id from public.firms f where f.id = p_firm_id)
+  );
+$$;
+
+-- package_id for a selection made before this column existed. The package is the firm's at the time of the choice
+-- (the row's updated_at, at most its deadline). It is kept when the package no longer exists (history, counted as
+-- stored), when its published menu lists the dish that day, or when the row is still open (the one-off clean-up at
+-- the end decides). A final row that matches no published menu of that package was counted before #151 and must stay
+-- counted: it gets app.legacy_package_id(). No other package is guessed.
+create function app.backfill_selection_package(
+  p_firm_id uuid,
+  p_day date,
+  p_category_id smallint,
+  p_dish_id uuid,
+  p_chosen_at timestamptz
+)
+returns uuid
+language plpgsql
+stable
+set search_path = ''
+as $$
+declare
+  v_deadline timestamptz := public.selection_deadline(p_firm_id, p_day);
+  v_package uuid := app.firm_package_at(p_firm_id, least(p_chosen_at, v_deadline));
+begin
+  if not exists (select 1 from public.packages p where p.id = v_package) then
+    return v_package;
+  end if;
+  if exists (
+    select 1
+    from public.menu_items mi
+    join public.weekly_menus wm on wm.id = mi.weekly_menu_id
+    where wm.package_id = v_package and wm.status = 'published'
+      and mi.day = p_day and mi.category_id = p_category_id and mi.dish_id = p_dish_id
+  ) then
+    return v_package;
+  end if;
+  if now() < v_deadline then
+    return v_package;
+  end if;
+  return app.legacy_package_id();
+end;
+$$;
+
+revoke execute on function
+  app.firm_package_at(uuid, timestamptz),
+  app.backfill_selection_package(uuid, date, smallint, uuid, timestamptz)
+from public, anon, authenticated;
+
+-- Without the row triggers: validate_selection would point firm_id and package_id at the employee's current firm, and
+-- selections_touch would move updated_at (employee_last_selection). One pass; the table is write-locked for it.
 alter table public.selections disable trigger selections_validate;
 alter table public.selections disable trigger selections_touch;
 update public.selections s
-set package_id = coalesce(
-  (
-    select f.package_id
-    from public.firms f
-    where f.id = s.firm_id
-      and exists (
-        select 1
-        from public.weekly_menus wm
-        join public.menu_items mi on mi.weekly_menu_id = wm.id
-        where wm.package_id = f.package_id and wm.status = 'published'
-          and mi.day = s.day and mi.category_id = s.category_id and mi.dish_id = s.dish_id
-      )
-  ),
-  (
-    select wm.package_id
-    from public.weekly_menus wm
-    join public.menu_items mi on mi.weekly_menu_id = wm.id
-    where wm.status = 'published'
-      and mi.day = s.day and mi.category_id = s.category_id and mi.dish_id = s.dish_id
-    order by wm.package_id
-    limit 1
-  ),
-  (select f.package_id from public.firms f where f.id = s.firm_id)
-);
+set package_id = app.backfill_selection_package(s.firm_id, s.day, s.category_id, s.dish_id, s.updated_at);
 alter table public.selections enable trigger selections_validate;
 alter table public.selections enable trigger selections_touch;
 alter table public.selections alter column package_id set not null;
+-- The menu lock and the package's open selections are looked up by package and day.
+create index selections_package_day_idx on public.selections (package_id, day);
 
 -- ---------------------------------------------------------------------------
 -- weekly_menus.unpublished_at (c)
@@ -161,7 +238,28 @@ $$;
 revoke execute on function app.cutoff_passed_while_draft(timestamptz, timestamptz, timestamptz)
 from public, anon, authenticated;
 
--- Same rules as before (#5, #21); additionally records the package, like firm_id, from the employee's firm.
+-- Firm days of a week that the kitchen never got because the firm's cutoff passed while the week was a draft. Written
+-- when the week is published again (weekly_menus trigger below), never recomputed: later cutoff or package changes
+-- must not change which days were missed. Read by the counting rule; only catering admins (and the definer readers)
+-- see it.
+create table app.weekly_menu_missed_days (
+  weekly_menu_id uuid not null references public.weekly_menus (id) on delete cascade,
+  firm_id uuid not null references public.firms (id) on delete cascade,
+  day date not null,
+  recorded_at timestamptz not null default now(),
+  primary key (weekly_menu_id, firm_id, day)
+);
+alter table app.weekly_menu_missed_days enable row level security;
+revoke all on app.weekly_menu_missed_days from public, anon, authenticated;
+grant select on app.weekly_menu_missed_days to authenticated, service_role;
+create policy read on app.weekly_menu_missed_days for select to authenticated
+  using ((select app.is_catering_admin()));
+
+-- Same rules as before (#5, #21); additionally records the package, like firm_id, from the employee's firm. The
+-- employee and firm rows are locked FOR SHARE until the choice commits (review of #178, D3): a concurrent
+-- deactivation, move or package change waits for it, and its after trigger, whose statements take a new snapshot,
+-- then sees the committed choice and removes it. Without the lock, a choice that read the old state could commit
+-- after that trigger ran and survive.
 create or replace function public.validate_selection()
 returns trigger
 language plpgsql
@@ -177,7 +275,8 @@ begin
     into v_firm_id, v_package_id, v_active
   from public.employees e
   join public.firms f on f.id = e.firm_id
-  where e.id = new.employee_id;
+  where e.id = new.employee_id
+  for share of e, f;
 
   new.firm_id := v_firm_id;
   new.package_id := v_package_id;
@@ -249,15 +348,22 @@ as $$
 $$;
 
 -- The read-time rule: keys (package, firm, day, category, dish) under which a selection counts on the days
--- p_from..p_to. A selection counts when it joins one of these keys. The keys come from the selections themselves, so
--- there is one per distinct choice. Security definer so that firm admins (monthly_reconciliation) see the menu, which
--- RLS hides from them; it returns ids, days and dishes, no employee data, and the app schema is not exposed by the
--- API.
-create function app.counted_selection_keys(p_from date, p_to date)
+-- p_from..p_to. A selection counts when it joins one of these keys. The keys come from the selections themselves (one
+-- per distinct choice); p_firm_id and p_employee_id narrow them to the selections the caller will join, so a reader
+-- of one firm or one employee does not build the whole tenant's keys (review of #178, D4).
+-- Security invoker (review of #178, S2): it sees what the caller sees. The readers that run for callers who cannot
+-- read the menu (monthly_reconciliation for firm admins, employee_week for employees) are security definer with
+-- their own scope checks.
+create function app.counted_selection_keys(
+  p_from date,
+  p_to date,
+  p_firm_id uuid default null,
+  p_employee_id uuid default null
+)
 returns table (package_id uuid, firm_id uuid, day date, category_id smallint, dish_id uuid)
 language sql
 stable
-security definer
+security invoker
 set search_path = ''
 as $$
   -- is_service_day once per day, not once per selection row (a month of selections is tens of thousands of rows).
@@ -271,9 +377,11 @@ as $$
     from public.selections s
     join service_days sd on sd.day = s.day
     where s.day between p_from and p_to
+      and (p_firm_id is null or s.firm_id = p_firm_id)
+      and (p_employee_id is null or s.employee_id = p_employee_id)
   ),
-  -- Each package, firm and day with the package's published week, unless the firm's cutoff for the day passed while
-  -- that week was back in draft. The firm's cutoff is computed once per firm and day, and only for such a week.
+  -- Each package, firm and day with the package's published week, unless that firm day was missed while the week
+  -- was back in draft (app.weekly_menu_missed_days).
   listed as materialized (
     select fd.package_id, fd.firm_id, fd.day, wm.id as weekly_menu_id
     from (select distinct c.package_id, c.firm_id, c.day from chosen c) fd
@@ -281,11 +389,11 @@ as $$
       on wm.package_id = fd.package_id
      and wm.status = 'published'
      and fd.day between wm.week_start and wm.week_start + 6
-    where case
-      when wm.unpublished_at is null then true
-      else not app.cutoff_passed_while_draft(
-        public.selection_deadline(fd.firm_id, fd.day), wm.unpublished_at, wm.published_at)
-    end
+    where not exists (
+      select 1
+      from app.weekly_menu_missed_days md
+      where md.weekly_menu_id = wm.id and md.firm_id = fd.firm_id and md.day = fd.day
+    )
   )
   -- The dish is on that published menu.
   select c.package_id, c.firm_id, c.day, c.category_id, c.dish_id
@@ -298,7 +406,8 @@ as $$
       and mi.day = c.day and mi.category_id = c.category_id and mi.dish_id = c.dish_id
   )
   union all
-  -- History: the package was deleted together with its menus; its selections count as stored.
+  -- History: the package was deleted together with its menus, or the row predates this rule and matched no menu
+  -- (app.legacy_package_id()); such selections count as stored.
   select c.package_id, c.firm_id, c.day, c.category_id, c.dish_id
   from chosen c
   where not exists (select 1 from public.packages p where p.id = c.package_id);
@@ -385,8 +494,8 @@ revoke execute on function
   app.open_selections_off_menu(uuid, date, date),
   app.remove_selections(uuid[], boolean)
 from public, anon, authenticated;
-revoke execute on function app.counted_selection_keys(date, date) from public, anon;
-grant execute on function app.counted_selection_keys(date, date) to authenticated, service_role;
+revoke execute on function app.counted_selection_keys(date, date, uuid, uuid) from public, anon;
+grant execute on function app.counted_selection_keys(date, date, uuid, uuid) to authenticated, service_role;
 
 -- ---------------------------------------------------------------------------
 -- Write-time removal (security definer: the action's caller, e.g. a firm admin deactivating an employee, cannot
@@ -431,9 +540,11 @@ create trigger menu_items_remove_selections_on_update
   )
   execute function app.remove_selections_after_menu_item_change();
 
--- (c) A week published (again): open selections whose dish is not on the menu are removed with a notice. Going back
--- to draft removes nothing. A published week that is deleted (allowed while no day is locked) or moved loses its
--- menu: its open selections are removed with a notice.
+-- (c) A week published (again): first the firm days whose cutoff passed while it was a draft are recorded (they
+-- are not counted), then open selections whose dish is not on the menu are removed with a notice. Going back to
+-- draft removes nothing. A published week that is deleted (allowed while no day is locked) or moved loses its menu:
+-- its open selections are removed with a notice. So does deleting a week that went back to draft (review of #178,
+-- D8): the selections it kept could never count again.
 create function app.remove_selections_after_weekly_menu_change()
 returns trigger
 language plpgsql
@@ -441,12 +552,30 @@ security definer
 set search_path = ''
 as $$
 begin
+  if tg_op = 'DELETE' and old.status <> 'published' and old.unpublished_at is not null then
+    perform app.remove_selections(
+      array(select app.open_selections_off_menu(old.package_id, old.week_start, old.week_start + 6)), true);
+  end if;
+
   if tg_op in ('UPDATE', 'DELETE') and old.status = 'published' then
     if tg_op = 'DELETE'
        or (new.status = 'published' and (new.package_id, new.week_start) is distinct from (old.package_id, old.week_start)) then
       perform app.remove_selections(
         array(select app.open_selections_off_menu(old.package_id, old.week_start, old.week_start + 6)), true);
     end if;
+  end if;
+
+  if tg_op = 'UPDATE' and old.status <> 'published' and new.status = 'published' and new.unpublished_at is not null then
+    insert into app.weekly_menu_missed_days (weekly_menu_id, firm_id, day)
+    select new.id, fd.firm_id, fd.day
+    from (
+      select distinct s.firm_id, s.day
+      from public.selections s
+      where s.package_id = new.package_id and s.day between new.week_start and new.week_start + 6
+    ) fd
+    where app.cutoff_passed_while_draft(
+      public.selection_deadline(fd.firm_id, fd.day), new.unpublished_at, new.published_at)
+    on conflict do nothing;
   end if;
 
   if tg_op in ('INSERT', 'UPDATE') and new.status = 'published' then
@@ -466,7 +595,9 @@ create trigger weekly_menus_remove_selections
   for each row execute function app.remove_selections_after_weekly_menu_change();
 
 -- (a) An employee deactivated or moved to another firm. Their notices go too: they cannot act on them, or they refer
--- to the old firm's menu.
+-- to the old firm's menu. Anonymization (KVKK erasure) also fires it, even for an employee who was already inactive,
+-- so the notices never outlive the erasure (review of #178, S1). A trigger rather than a line in anonymize_employee:
+-- #171 re-creates that function, and a trigger holds whichever migration runs last.
 create function app.remove_selections_after_employee_change()
 returns trigger
 language plpgsql
@@ -481,13 +612,18 @@ end;
 $$;
 
 create trigger employees_remove_open_selections
-  after update of is_active, firm_id on public.employees
+  after update of is_active, firm_id, anonymized_at on public.employees
   for each row
-  when ((old.is_active and not new.is_active) or old.firm_id is distinct from new.firm_id)
+  when (
+    (old.is_active and not new.is_active)
+    or old.firm_id is distinct from new.firm_id
+    or (old.anonymized_at is null and new.anonymized_at is not null)
+  )
   execute function app.remove_selections_after_employee_change();
 
--- (a) A firm deactivated: its employees cannot sign in or choose. (e) A firm's package changed: its employees choose
--- from another menu now; they get a notice and can choose again until the cutoff.
+-- (a) A firm deactivated: its employees cannot sign in or choose; their notices go too (review of #178, S1). (e) A
+-- firm's package changed: its employees choose from another menu now; they get a notice and can choose again until
+-- the cutoff.
 create function app.remove_selections_after_firm_change()
 returns trigger
 language plpgsql
@@ -497,6 +633,9 @@ as $$
 begin
   if old.is_active and not new.is_active then
     perform app.remove_selections(array(select o.id from app.open_selections(p_firm_id => new.id) o), false);
+    delete from app.selection_notices n
+    using public.employees e
+    where e.id = n.employee_id and e.firm_id = new.id;
   elsif old.package_id is distinct from new.package_id then
     perform app.remove_selections(
       array(select o.id from app.open_selections(p_firm_id => new.id) o where o.package_id <> new.package_id), true);
@@ -570,6 +709,8 @@ $$;
 revoke execute on function public.daily_portions(date), public.firm_participation(date) from public, anon;
 grant execute on function public.daily_portions(date), public.firm_participation(date) to authenticated, service_role;
 
+-- Security definer (review of #178, S2): firm admins cannot read the menu that the counting rule needs. The scope
+-- check below is the only gate, and every query is limited to p_firm_id.
 create or replace function public.monthly_reconciliation(p_firm_id uuid, p_month date)
 returns table (
   day date,
@@ -581,7 +722,7 @@ returns table (
 )
 language plpgsql
 stable
-security invoker
+security definer
 set search_path = ''
 as $$
 #variable_conflict use_column
@@ -604,7 +745,7 @@ begin
   sel as (
     select s.day, count(distinct s.employee_id) as n
     from public.selections s
-    join app.counted_selection_keys(v_first, v_next - 1) k
+    join app.counted_selection_keys(v_first, v_next - 1, p_firm_id => p_firm_id) k
       on k.package_id = s.package_id and k.firm_id = s.firm_id and k.day = s.day
          and k.category_id = s.category_id and k.dish_id = s.dish_id
     where s.firm_id = p_firm_id and s.day >= v_first and s.day < v_next
@@ -863,7 +1004,9 @@ begin
   end if;
 
   return (
-    with counted as (select * from app.counted_selection_keys(v_week, v_week + 6))
+    with counted as (
+      select * from app.counted_selection_keys(v_week, v_week + 6, p_employee_id => v_s.employee_id)
+    )
     select jsonb_build_object(
       'ok', true,
       'week_start', v_week,
@@ -1053,8 +1196,8 @@ $$;
 
 -- For a week's status change:
 --   on_menu   selections whose dish is on this week's menu, on service days: they stop counting when the week
---             goes back to draft, and count again when it is published, except where the firm's cutoff for the day
---             passed while the week was a draft (c)
+--             goes back to draft, and count again when it is published, except the firm days missed while the week
+--             was a draft (c)
 --   off_menu  open selections whose dish is no longer on the menu: publishing removes them with a notice
 create function public.weekly_menu_selection_impact(p_weekly_menu_id uuid)
 returns table (on_menu integer, off_menu integer)
@@ -1069,7 +1212,7 @@ begin
   end if;
   return query
   with w as (
-    select wm.id, wm.package_id, wm.week_start, wm.published_at, wm.unpublished_at
+    select wm.id, wm.package_id, wm.week_start, wm.status, wm.unpublished_at
     from public.weekly_menus wm
     where wm.id = p_weekly_menu_id
   ),
@@ -1078,21 +1221,36 @@ begin
     from w cross join generate_series(0, 6) as g(i)
     where public.is_service_day(w.week_start + g.i)
   ),
+  -- Firm days that do not count (again): recorded when the week was republished, or, for a week that is a draft
+  -- now, those whose cutoff has passed since it went back to draft. The deadline is computed once per firm and day
+  -- (review of #178, D7).
+  firm_days as materialized (
+    select fd.firm_id, fd.day,
+           case
+             when w.status = 'published' then exists (
+               select 1 from app.weekly_menu_missed_days md
+               where md.weekly_menu_id = w.id and md.firm_id = fd.firm_id and md.day = fd.day)
+             when w.unpublished_at is null then false
+             else app.cutoff_passed_while_draft(public.selection_deadline(fd.firm_id, fd.day), w.unpublished_at, null)
+           end as missed
+    from w
+    cross join lateral (
+      select distinct s.firm_id, s.day
+      from public.selections s
+      join service_days sd on sd.day = s.day
+      where s.package_id = w.package_id and s.day between w.week_start and w.week_start + 6
+    ) fd
+  ),
   listed as (
     select count(*) as n
     from w
     join public.selections s on s.package_id = w.package_id and s.day between w.week_start and w.week_start + 6
-    join service_days sd on sd.day = s.day
+    join firm_days fd on fd.firm_id = s.firm_id and fd.day = s.day and not fd.missed
     where exists (
       select 1 from public.menu_items mi
       where mi.weekly_menu_id = w.id
         and mi.day = s.day and mi.category_id = s.category_id and mi.dish_id = s.dish_id
     )
-      and case
-        when w.unpublished_at is null then true
-        else not app.cutoff_passed_while_draft(
-          public.selection_deadline(s.firm_id, s.day), w.unpublished_at, w.published_at)
-      end
   ),
   unlisted as (
     -- The same rows app.open_selections_off_menu removes once this week's items are the published menu.
@@ -1155,10 +1313,107 @@ to authenticated, service_role;
 -- (f) A day's open/closed state locks at its first cutoff
 -- ---------------------------------------------------------------------------
 
--- The day's first cutoff: the earlier of the tenant default cutoff and the earliest cutoff of an active firm, the same
--- moment menu_edit_deadline uses, across all packages. From then on the kitchen has a list for that day. Security
--- definer so that the result does not depend on which firms the caller can see.
+-- The day's first cutoff: the earlier of the tenant default cutoff and the earliest cutoff of an active firm or of a
+-- firm with selections that day, the same moment menu_edit_deadline uses, across all packages. From then on the
+-- kitchen has a list for that day.
 create function app.service_day_lock_time(p_day date)
+returns timestamptz
+language sql
+stable
+set search_path = ''
+as $$
+  select least(
+    (p_day + ts.default_cutoff_time) at time zone ts.timezone,
+    (select min(public.selection_deadline(f.id, p_day)) from public.firms f where f.is_active),
+    (
+      select min(public.selection_deadline(x.firm_id, p_day))
+      from (select distinct s.firm_id from public.selections s where s.day = p_day) x
+    )
+  )
+  from public.tenant_settings ts
+  where ts.id;
+$$;
+
+-- Days whose lock was recorded before a change that could have moved their first cutoff later (review of #178, D5).
+-- Only today can be in it (past days are locked by date, later days have not reached their cutoff); the nightly
+-- purge drops past rows.
+create table app.service_day_locks (
+  day date primary key,
+  locked_at timestamptz not null default now()
+);
+alter table app.service_day_locks enable row level security;
+revoke all on app.service_day_locks from public, anon, authenticated;
+
+-- Whether a day's open/closed state is locked by its first cutoff: the cutoff has passed, or the lock was recorded.
+-- Security definer: the past-day trigger runs as the caller, who cannot read firms of other admins' scope or the
+-- recorded locks. Returns a boolean only.
+create function app.service_day_locked(p_day date)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select now() >= app.service_day_lock_time(p_day)
+      or exists (select 1 from app.service_day_locks l where l.day = p_day);
+$$;
+
+-- Records today's lock if today's first cutoff has passed. Runs in BEFORE triggers on the settings that move the
+-- first cutoff (a firm's cutoff or activity; the tenant's default cutoff or time zone), so it still sees the values
+-- in force: a later cutoff or a deactivated firm then cannot reopen a day whose list the kitchen already has. Calling
+-- it can never lock a day early.
+create function app.record_today_service_day_lock()
+returns void
+language sql
+volatile
+security definer
+set search_path = ''
+as $$
+  insert into app.service_day_locks (day)
+  select t.today
+  from (select app.tenant_today() as today) t
+  where now() >= app.service_day_lock_time(t.today)
+  on conflict (day) do nothing;
+$$;
+
+-- Security invoker, so app.past_day_bypassed sees the caller: maintenance with the bypass changes settings without
+-- recording a lock.
+create function app.record_service_day_lock_before_change()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if not app.past_day_bypassed() then
+    perform app.record_today_service_day_lock();
+  end if;
+  return new;
+end;
+$$;
+
+create trigger firms_record_service_day_lock
+  before update of cutoff_time, is_active on public.firms
+  for each row
+  when (old.cutoff_time is distinct from new.cutoff_time or old.is_active is distinct from new.is_active)
+  execute function app.record_service_day_lock_before_change();
+
+create trigger tenant_settings_record_service_day_lock
+  before update of default_cutoff_time, timezone on public.tenant_settings
+  for each row
+  when (old.default_cutoff_time is distinct from new.default_cutoff_time or old.timezone is distinct from new.timezone)
+  execute function app.record_service_day_lock_before_change();
+
+revoke execute on function app.service_day_lock_time(date) from public, anon, authenticated;
+revoke execute on function app.service_day_locked(date) from public, anon;
+grant execute on function app.service_day_locked(date) to authenticated, service_role;
+revoke execute on function app.record_today_service_day_lock() from public, anon;
+grant execute on function app.record_today_service_day_lock() to authenticated, service_role;
+revoke execute on function app.record_service_day_lock_before_change() from public, anon, authenticated;
+
+-- (D2) The menu lock also counts the firms that have selections of the package that day: as in migration
+-- weekly_menu_planning (#14), plus that term. A firm that moved to another package or was deactivated after its
+-- cutoff keeps the day locked, so its final selections keep their menu.
+create or replace function public.menu_edit_deadline(p_package_id uuid, p_day date)
 returns timestamptz
 language sql
 stable
@@ -1167,13 +1422,21 @@ set search_path = ''
 as $$
   select least(
     (p_day + ts.default_cutoff_time) at time zone ts.timezone,
-    (select min(public.selection_deadline(f.id, p_day)) from public.firms f where f.is_active)
+    (
+      select min(public.selection_deadline(f.id, p_day))
+      from public.firms f
+      where f.package_id = p_package_id and f.is_active
+    ),
+    (
+      select min(public.selection_deadline(x.firm_id, p_day))
+      from (
+        select distinct s.firm_id from public.selections s where s.package_id = p_package_id and s.day = p_day
+      ) x
+    )
   )
   from public.tenant_settings ts
   where ts.id;
 $$;
-revoke execute on function app.service_day_lock_time(date) from public, anon;
-grant execute on function app.service_day_lock_time(date) to authenticated, service_role;
 
 -- As in migration past_day_lock (#100), plus: today, once its first cutoff has passed, is locked like a past day
 -- (hint day_locked). A past day keeps hint past_day. Only the note can change; maintenance bypass unchanged.
@@ -1210,7 +1473,7 @@ begin
     if v_day < v_today then
       raise exception 'The service state of a past day cannot change' using errcode = 'P0001', hint = 'past_day';
     end if;
-    if now() >= app.service_day_lock_time(v_day) then
+    if app.service_day_locked(v_day) then
       raise exception 'The day''s first cutoff has passed; its service state cannot change'
         using errcode = 'P0001', hint = 'day_locked';
     end if;
@@ -1246,7 +1509,7 @@ begin
     date_trunc('month', v_first)::date,
     (v_today - make_interval(months => new.selection_retention_months))::date
   );
-  v_to := case when now() >= app.service_day_lock_time(v_today) then v_today else v_today - 1 end;
+  v_to := case when app.service_day_locked(v_today) then v_today else v_today - 1 end;
   if v_from > v_to then
     return null;
   end if;
@@ -1298,9 +1561,67 @@ begin
   delete from app.selection_notices where day < app.tenant_today();
   get diagnostics v_notices = row_count;
 
+  delete from app.service_day_locks where day < app.tenant_today();
+
   return jsonb_build_object(
     'login_attempts', v_attempts, 'employee_sessions', v_sessions, 'selections', v_selections,
     'selection_notices', v_notices
   );
+end;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- One-off clean-up of rows made before this migration (review of #178, D1)
+-- ---------------------------------------------------------------------------
+
+-- Open selections that the triggers above would already have removed: (a) the employee or the firm is inactive, or
+-- the employee has moved to another firm (no notice); (e) chosen under a package the firm no longer has (notice);
+-- (b) the dish is not on the published week of its package (notice). A draft week keeps its selections (c). Kept as
+-- a function so pgTAP can run it on its own fixtures.
+create function app.remove_stale_open_selections()
+returns integer
+language plpgsql
+volatile
+security definer
+set search_path = ''
+as $$
+declare
+  v_removed integer;
+begin
+  v_removed := app.remove_selections(array(
+    select o.id
+    from app.open_selections() o
+    join public.employees e on e.id = o.employee_id
+    join public.firms f on f.id = o.firm_id
+    where not e.is_active or not f.is_active or e.firm_id <> o.firm_id
+  ), false);
+
+  v_removed := v_removed + app.remove_selections(array(
+    select o.id
+    from app.open_selections() o
+    join public.firms f on f.id = o.firm_id
+    where o.package_id <> f.package_id
+  ), true);
+
+  v_removed := v_removed + app.remove_selections(array(
+    select o.id
+    from app.open_selections() o
+    join public.weekly_menus wm
+      on wm.package_id = o.package_id and wm.status = 'published'
+     and o.day between wm.week_start and wm.week_start + 6
+    where not exists (
+      select 1 from public.menu_items mi
+      where mi.weekly_menu_id = wm.id
+        and mi.day = o.day and mi.category_id = o.category_id and mi.dish_id = o.dish_id
+    )
+  ), true);
+  return v_removed;
+end;
+$$;
+revoke execute on function app.remove_stale_open_selections() from public, anon, authenticated;
+
+do $$
+begin
+  perform app.remove_stale_open_selections();
 end;
 $$;

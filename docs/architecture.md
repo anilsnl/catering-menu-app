@@ -142,14 +142,31 @@ Migration `selection_basis_changes`; plan `docs/plans/2026-12-05-selection-basis
 
 - **Open and final.** A selection is *open* until its firm's cutoff for that day (`selection_deadline`). After that it
   is *final* (printed and delivered) and nothing below changes it; past days are final too.
-- **Counted selection** (one rule, `app.counted_selection_keys(from, to)`, keys per package, firm, day, category
-  and dish): a selection counts when, on a service day, its dish is on the *published* menu of the package it was
-  chosen from, and its firm's cutoff for that day did not pass while the week was back in draft
-  (`app.cutoff_passed_while_draft`: after `weekly_menus.unpublished_at`, no later than `published_at`). `selections.package_id` records that
-  package (`validate_selection` sets it from the firm, like `firm_id`); without it a package change would rewrite the
-  firm's history. Selections whose package was deleted count as stored. Every reader uses the rule:
-  `daily_portions`, `firm_participation`, `monthly_reconciliation`, `print_firms`, `print_portions`,
+- **Counted selection** (one rule, `app.counted_selection_keys(from, to, firm?, employee?)`, keys per package, firm,
+  day, category and dish): a selection counts when, on a service day, its dish is on the *published* menu of the
+  package it was chosen from, and that firm day is not recorded as missed while the week was a draft
+  (`app.weekly_menu_missed_days`). `selections.package_id` records that package (`validate_selection` sets it from
+  the firm, like `firm_id`); without it a package change would rewrite the firm's history. Selections whose package
+  does not exist count as stored: a deleted package, or `app.legacy_package_id()` (below). Every reader uses the
+  rule: `daily_portions`, `firm_participation`, `monthly_reconciliation`, `print_firms`, `print_portions`,
   `print_selections` and `employee_week › selections`; `dish_future_usage` counts by `selections.package_id`.
+  `employee_week` passes the employee and `monthly_reconciliation` the firm, so they build only the keys they join.
+  The rule is security invoker; `monthly_reconciliation` is security definer (its scope check is the gate) because
+  firm admins cannot read the menu. `daily_portions` and `firm_participation` stay invoker: they are catering admin
+  reports.
+- **Final selections keep their menu.** `menu_edit_deadline(package, day)`, and so the menu item and week locks, also
+  takes the cutoffs of the firms that have selections of that package that day. A firm moved to another package or
+  deactivated after its cutoff keeps the day locked, so a dish cannot be removed and the week cannot be reverted or
+  deleted under its final selections.
+- **Rows made before #151.** The migration rebuilds `package_id` from the firm's package history in `settings_audit`
+  at the time of the choice (`app.firm_package_at`, `app.backfill_selection_package`). A final row whose package's
+  published menu does not list the dish (removed before #151) gets `app.legacy_package_id()`, an id no package can
+  have (`packages_id_not_legacy`), so it keeps counting exactly as before; no other package is guessed. Open rows
+  the triggers would already have removed are removed once (`app.remove_stale_open_selections`), with a notice where
+  the employee can choose again. Tests: `selection_package_backfill.test.sql`.
+- **Concurrency.** `validate_selection` holds the employee and firm rows `FOR SHARE` until the choice commits, so a
+  concurrent deactivation, move or package change waits and its trigger sees the choice. A choice waits while an
+  Excel import holds the firm row.
 - **Per case** (after triggers, so every path behaves the same; final selections are never touched):
 
   | Change | Selections | Notice |
@@ -165,12 +182,16 @@ Migration `selection_basis_changes`; plan `docs/plans/2026-12-05-selection-basis
 
   A firm's day whose cutoff passed while the week was a draft is not counted after republishing: the kitchen never
   got that list (owner decision). `weekly_menus.unpublished_at` records when the week last went back to draft
-  (server-owned; maintenance may set it with `app.bypass_menu_lock`). The week lock lets a week go back to draft only
-  before its first cutoff, so in practice these are the firms whose cutoff passed before the week was published
-  again.
+  (server-owned; maintenance may set it with `app.bypass_menu_lock`). On republishing, the firm days with selections
+  whose cutoff fell between `unpublished_at` and the new `published_at` (`app.cutoff_passed_while_draft`) are
+  written to `app.weekly_menu_missed_days`; the decision is not recomputed later, so a cutoff or package change
+  cannot bring such a day back. Deleting a week that went back to draft removes the open selections it kept, with
+  a notice.
 - **Day lock at the first cutoff** (owner decision): a day's open/closed state cannot change once its first cutoff
   has passed (`app.service_day_lock_time(day)`: the earlier of the tenant default cutoff and the earliest cutoff of
-  an active firm, the moment `menu_edit_deadline` uses, across all packages). The past-day trigger rejects it with
+  an active firm or of a firm with selections that day, the moment `menu_edit_deadline` uses, across all packages).
+  The lock is monotonic: before a firm's cutoff or activity, or the tenant's default cutoff or time zone, changes,
+  today's lock is recorded in `app.service_day_locks` if it has passed (`app.service_day_locked` checks both). The past-day trigger rejects it with
   hint `day_locked` (past days keep `past_day`); Settings › calendar and the weekly menu map it to a dictionary
   message. A default workdays change freezes today too once its first cutoff has passed
   (`app.freeze_past_service_days`). Maintenance bypass as for past days (`app.bypass_past_day`). So closing a day
@@ -179,7 +200,8 @@ Migration `selection_basis_changes`; plan `docs/plans/2026-12-05-selection-basis
   it from `employee_week › days[].removed_selections`: `[{ category_id, dish: { id, name_i18n }, removed_at }]`
   (`EmployeeRemovedSelection` in `@cma/supabase`). It is returned until the employee chooses again in that category
   or clears it (`employee_select` with `p_dish_id = null` dismisses it), and never after the day's cutoff. The nightly
-  purge drops past days. The menu screen for it is a follow-up.
+  purge drops past days. Anonymization and firm deactivation delete the notices directly (trigger), whatever the
+  employee's state. The menu screen for it is a follow-up.
 - **Previews** for confirm dialogs (read-only; 42501 for other roles):
 
   | Function | Who | Returns |
@@ -191,7 +213,7 @@ Migration `selection_basis_changes`; plan `docs/plans/2026-12-05-selection-basis
   | `service_day_selection_impact(day)` | Catering admin | Selections that closing the day stops counting (and reopening restores) |
 
 - `daily_portions` and `firm_participation` are no longer executable by `anon` (RLS gave it nothing anyway).
-- Tests: `supabase/tests/database/selection_basis.test.sql`.
+- Tests: `supabase/tests/database/selection_basis.test.sql`, `selection_package_backfill.test.sql`.
 
 ## Firmalar (#15)
 
@@ -223,6 +245,7 @@ Migration `selection_basis_changes`; plan `docs/plans/2026-12-05-selection-basis
 - `/haftalik-menu?hafta=<pazartesi>&paket=<id>`; varsayılan bu hafta (#79) ve ilk aktif paket. Kolonlar haftanın servis günleri: varsayılan iş günleri her zaman (kapatılmışsa soluk "Kapalı"), diğer günler yalnızca açıldıysa. Gün başlığındaki menüden `service_days` yazılır.
 - Kategoriler ve boş yuvalar paket kuralından (`package_rules.option_count`); eksik/fazla uyarıları gün ve kategori adıyla, uyarı varken yayın onay ister. Sürükle-bırak yok; her satırda klavyeyle kullanılabilen işlem menüsü (yukarı/aşağı, başka güne taşı, çıkar).
 - **Menü kapanışı** `menu_edit_deadline(paket, gün)`: paketi kullanan aktif firmaların en erken kapanışı ile tenant varsayılanının küçüğü. Yayındaki haftada bu an geçmiş günün `menu_items` satırı eklenemez, değiştirilemez, silinemez; kilitli günü olan yayındaki hafta taslağa alınamaz, silinemez (`menu_locked`). Taslak serbest. Yayın zamanı (`published_at`) trigger'da yazılır. Bakım: `app.bypass_menu_lock` (yalnızca postgres/service_role).
+  - Amendment (#151): the minimum also includes the cutoffs of the firms with selections of that package that day, so a firm that moved package or was deactivated keeps its final selections' menu locked.
 - **Önceki haftayı kopyala** `copy_week(paket, kaynak, hedef)`: yalnızca catering admin, tek işlem; hedef taslak ve boş olmalı (`menu_published`, `week_not_empty`, `source_empty`); pasif yemekleri ve hedefte kapalı günleri atlar.
 - **Dish deactivation (#80):** `dish_future_usage(dish)` lists the dish's menu days from today on, whether each is locked, and how many employees chose the dish that day (by the package the selection was chosen from, #151). `deactivate_dish(dish, remove_from_menus)` deactivates the dish in one transaction. With "remove" it also deletes the menu items of days that are not locked; the menu triggers then remove the open selections of published days with a notice and the employee chooses again (› Selections when their basis changes). A draft day keeps its selections until the week is published again. Locked days and the past are not touched. Catering admin only. Decision: open questions 24.
   - **UI** (Dishes form, `features/dishes/DeactivateDialog.tsx`): saving an active dish as inactive first reads `dish_future_usage`. With no upcoming usage the dish is saved directly (`dishes` PATCH, `is_active: false`). Otherwise a dialog lists the affected menu days (date, package, published/draft, locked, employee choices), the total number of choices and the two options; focus starts on the safe option ("Keep on menus") and each option's consequence is its accessible description (`aria-describedby`). On a choice the other fields are saved first (without `is_active`), then `deactivate_dish(dish, remove)` runs; the result sentence is announced through the page's `role="status"` region ("Sütlaç pasife alındı. 2 menü satırı ve 2 çalışan seçimi kaldırıldı; kilitli 1 gün değişmedi.") and focus moves to the dish card, now in the inactive section. Dismissing the dialog saves nothing and returns focus to "Save". Errors stay in the dialog (`role="alert"`) and can be retried; the `not_found` hint maps to its own message.

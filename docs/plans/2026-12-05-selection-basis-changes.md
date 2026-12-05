@@ -74,3 +74,18 @@ the current week). Existing fixtures that select dishes that were never on a men
 - **Tests first.** `selection_basis.test.sql` gains both cases (red: the column did not exist; mutations of the rule
   and of the lock time fail 8 and 5 assertions). Fixtures that open or close today use `app.bypass_past_day`, and
   `past_day_lock.test.sql` uses tomorrow for "not yet locked", so the suite does not depend on the time of day.
+
+## Addendum: engineering review of PR #178 (`eng-audit/pr178-review.md`)
+
+- **D1 backfill:** package from the firm's history in `settings_audit` at the time of the choice; final rows that
+  match no published menu get `app.legacy_package_id()` (counted as stored, as before); one-off clean-up of open rows
+  (`app.remove_stale_open_selections`). pgTAP `selection_package_backfill.test.sql`, including the reproduction.
+- **D2:** `menu_edit_deadline` also takes the firms with selections of the package that day.
+- **D5:** missed draft days are recorded on republishing (`app.weekly_menu_missed_days`); today's day lock is recorded
+  before a cutoff, activity or time zone change can move it (`app.service_day_locks`).
+- **D3:** `validate_selection` locks the employee and firm rows `FOR SHARE`.
+- **D4:** `counted_selection_keys` takes optional firm and employee filters.
+- **S1/S2/D7/D8/D6/C1/C3:** notices removed on anonymization and firm deactivation by trigger; the rule is security
+  invoker and `monthly_reconciliation` security definer; per firm-day deadlines in the week preview; deleting a
+  reverted week removes the kept open selections; time-independent fixtures and a "today not yet locked" test; the
+  dish deactivation dialog counts only published days' choices; English titles on rewritten pgTAP lines.

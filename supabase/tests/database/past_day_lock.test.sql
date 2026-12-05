@@ -5,7 +5,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(20);
+select plan(22);
 
 update public.tenant_settings
 set default_workdays = '{1,2,3,4,5}', timezone = 'Europe/Istanbul', selection_retention_months = 24
@@ -67,19 +67,19 @@ set local role authenticated;
 -- Geçmiş gün değiştirilemez
 select throws_ok(
   $$insert into public.service_days (day, is_open) values ((select today - 1 from k), false)$$,
-  'P0001', 'The service state of a past day cannot change', 'dün kapatılamaz');
+  'P0001', 'The service state of a past day cannot change', 'yesterday cannot be closed');
 select throws_ok(
   $$insert into public.service_days (day, is_open) values ((select mon - 2 from k), true)$$,
-  'P0001', 'The service state of a past day cannot change', 'geçmiş Cumartesi açılamaz');
+  'P0001', 'The service state of a past day cannot change', 'a past Saturday cannot be opened');
 select throws_ok(
   $$update public.service_days set is_open = true where day = (select mon - 4 from k)$$,
-  'P0001', 'The service state of a past day cannot change', 'geçmiş istisna tersine çevrilemez');
+  'P0001', 'The service state of a past day cannot change', 'a past exception cannot be reversed');
 select throws_ok(
   $$delete from public.service_days where day = (select mon - 4 from k)$$,
-  'P0001', 'The service state of a past day cannot change', 'geçmiş istisna silinemez (varsayılana dönemez)');
+  'P0001', 'The service state of a past day cannot change', 'a past exception cannot be deleted (back to the default)');
 select throws_ok(
   $$update public.service_days set day = (select mon + 10 from k) where day = (select mon - 4 from k)$$,
-  'P0001', 'The service state of a past day cannot change', 'geçmiş istisna geleceğe taşınamaz');
+  'P0001', 'The service state of a past day cannot change', 'a past exception cannot be moved to the future');
 
 do $$
 declare v text;
@@ -100,11 +100,26 @@ select lives_ok(
 set local app.bypass_past_day = 'on';
 select throws_ok(
   $$insert into public.service_days (day, is_open) values ((select today - 1 from k), false)$$,
-  'P0001', 'The service state of a past day cannot change', 'atlatma ayarı yalnızca bakım rolünde geçerli');
+  'P0001', 'The service state of a past day cannot change', 'the bypass only works for the maintenance roles');
 reset app.bypass_past_day;
 
--- Days whose first cutoff has not passed are free; today after its first cutoff is locked too (#151,
--- selection_basis.test.sql), so tomorrow stands for "not yet locked" here.
+-- Today before its first cutoff can still be closed and reset (#151; the locked side is in selection_basis.test.sql).
+-- Every cutoff, seed firms included, is moved to the end of the day through maintenance, which records no lock.
+reset role;
+set local app.bypass_past_day = 'on';
+update public.firms set cutoff_time = null where cutoff_time is not null;
+update public.tenant_settings set default_cutoff_time = '23:59:59.999999' where id;
+reset app.bypass_past_day;
+set local role authenticated;
+select lives_ok(
+  $$insert into public.service_days (day, is_open) values ((select today from k), false)
+    on conflict (day) do update set is_open = false$$,
+  'today can be closed before its first cutoff');
+select lives_ok(
+  $$delete from public.service_days where day = (select today from k)$$,
+  'today can go back to the default before its first cutoff');
+
+-- Later days are free.
 select lives_ok(
   $$insert into public.service_days (day, is_open) values ((select today + 1 from k), false)$$,
   'tomorrow can be closed');
@@ -116,7 +131,7 @@ select lives_ok(
   'gelecek gün açılabilir');
 select throws_ok(
   $$update public.service_days set day = (select mon - 9 from k) where day = (select mon + 20 from k)$$,
-  'P0001', 'The service state of a past day cannot change', 'gelecek gün geçmişe taşınamaz');
+  'P0001', 'The service state of a past day cannot change', 'a future day cannot be moved into the past');
 
 -- Varsayılan iş günleri: Çarşamba çıkıyor, Cumartesi giriyor
 update public.tenant_settings set default_workdays = '{1,2,4,5,6}' where id;
