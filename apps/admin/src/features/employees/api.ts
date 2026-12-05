@@ -4,6 +4,7 @@
 import type { EmployeeImportResult, EmployeeImportRow } from "@cma/supabase";
 import { supabase } from "../../supabase.ts";
 import type { Conflict, Employee, EmployeeInput, FirmInfo } from "./logic.ts";
+import { SEARCH_PAGE_SIZE, type SearchHit } from "./search.ts";
 
 const EMPLOYEE_COLUMNS =
   "id, firm_id, first_name, last_name, phone_last4, is_active, anonymized_at, created_at";
@@ -76,6 +77,20 @@ export async function loadFirmData(firmId: string): Promise<FirmData> {
     conflicts: conflicts.data,
     lastSelections,
   };
+}
+
+/**
+ * One page of the cross-firm search (#101). The server matches the start of a first or last name, scopes
+ * the rows to the caller's firms and caps the page, so no full list is downloaded.
+ */
+export async function searchEmployees(query: string, offset: number): Promise<SearchHit[]> {
+  const { data, error } = await supabase.rpc("search_employees", {
+    p_query: query,
+    p_limit: SEARCH_PAGE_SIZE,
+    p_offset: offset,
+  });
+  if (error) throw error;
+  return data ?? [];
 }
 
 export async function createEmployee(firmId: string, input: EmployeeInput): Promise<void> {
