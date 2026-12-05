@@ -180,6 +180,21 @@ for (const [name, reject, message] of [
   });
 }
 
+test("dish detail: an inactive choose button stays focusable and does nothing (#119)", async ({
+  page,
+  mock,
+}) => {
+  mock.selections.set(today(), new Map([[2, dishId(today(), 2)]]));
+  await page.goto("/aksoy/menu");
+  await page.getByRole("link", { name: `${dishName(2)} detayı` }).click();
+  const chosen = page.getByRole("dialog").getByRole("button", { name: "Seçimin bu" });
+  await expect(chosen).toHaveAttribute("aria-disabled", "true");
+  await chosen.focus();
+  await page.keyboard.press("Enter");
+  await expect(chosen).toBeFocused();
+  expect(mock.calls.filter((c) => c.fn === "employee_select")).toEqual([]);
+});
+
 test("dish detail: opening another option moves focus to the new title (#119)", async ({ page }) => {
   await page.goto("/aksoy/menu");
   await page.getByRole("link", { name: `${dishName(2)} detayı` }).click();

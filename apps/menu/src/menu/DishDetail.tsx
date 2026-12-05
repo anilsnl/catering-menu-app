@@ -50,6 +50,7 @@ export function DishDetail({
   const name = text(dish.name_i18n);
   const chosen = selectionFor(day, category.id) === dish.id;
   const open = isOpenForSelection(day, now);
+  const inactive = !open || chosen || busy;
 
   async function choose() {
     setBusy(true);
@@ -75,16 +76,17 @@ export function DishDetail({
           <p id={errorId} className="menu-detail__error" role="alert">
             {error ? t(`menu.errors.${error}`) : null}
           </p>
-          {/* While saving, the choice is already shown (optimistic). `aria-disabled` rather than `disabled`
-              keeps focus on the button, so a failure can be announced and retried from here. */}
+          {/* `aria-disabled`, never `disabled`: the button flips state under the user's finger (optimistic
+              choice while saving, the cutoff passing while the sheet is open), and a disabled button would drop
+              focus to <body>. */}
           <Button
             variant="primary"
             size="lg"
             block
-            disabled={!open || (chosen && !busy)}
-            aria-disabled={busy || undefined}
+            className="menu-detail__choose"
+            aria-disabled={inactive || undefined}
             aria-describedby={error ? errorId : undefined}
-            onClick={() => !busy && void choose()}
+            onClick={() => !inactive && void choose()}
           >
             {chosen ? t("menu.detail.chosen") : t("menu.detail.choose")}
           </Button>

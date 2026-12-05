@@ -865,7 +865,7 @@
   outline-offset: var(--focus-offset);
   transform: none;
 }
-/* Programatik odaklanan başlık (sayfa değişimi): halka gösterilmez, tıklanamaz öğe */
-h1[tabindex="-1"]:focus {
+/* Heading focused from script (route change, panel content swapped in place): not interactive, so no ring */
+:is(h1, .cma-panel__title)[tabindex="-1"]:focus {
   outline: none;
 }
