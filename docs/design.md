@@ -49,7 +49,8 @@ Uygulamalar `@cma/ui/tokens.css` ve `@cma/ui/components.css`'i içe aktarır, bi
 Kurallar:
 - `GlassPanel` layout (#119, #120): only the body scrolls; the title, close button and `footer` stay in view, and the
   footer keeps `env(safe-area-inset-bottom)` clear. Put a panel's primary and destructive actions in `footer`, not at
-  the end of the body. Above 720 px a `sheet` is a centred sheet at most 640 px wide. A panel opened over another one
+  the end of the body. A body that overflows with nothing focusable inside becomes a Tab stop, so it can be scrolled
+  from the keyboard. Above 720 px a `sheet` is a centred sheet at most 640 px wide. A panel opened over another one
   gets a denser surface. Closing always goes through `close()` and returns focus to the opener, even when the screen
   removes the panel while it is open; errors from actions in a panel are shown inside it.
 - Paket içinde sabit metin yok; her etiket ve erişilebilir ad prop olarak sözlükten gelir.
