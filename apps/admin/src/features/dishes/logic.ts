@@ -138,3 +138,56 @@ export function validateDish(
   if (categoryId === null) errors.category = "required";
   return errors;
 }
+
+// ---------------------------------------------------------------------------
+// Deactivation: upcoming menus (#80)
+// ---------------------------------------------------------------------------
+
+/** A `dish_future_usage` row: one package menu day, today or later, that contains the dish. */
+export type FutureUsage = {
+  day: string;
+  package_id: string;
+  package_name_i18n: unknown;
+  published: boolean;
+  /** Published day past its menu cut-off; the server never changes it. */
+  locked: boolean;
+  /** Employee choices of this dish on that day, across the firms on the package. */
+  selections: number;
+};
+
+/** Result of `deactivate_dish`. */
+export type DeactivateResult = { removed_items: number; removed_selections: number; kept_locked: number };
+
+/** Totals shown in the dialog. "Remove" only touches unlocked days. */
+export function usageSummary(rows: readonly FutureUsage[]) {
+  const open = rows.filter((r) => !r.locked);
+  const sum = (list: readonly FutureUsage[]) => list.reduce((n, r) => n + r.selections, 0);
+  return {
+    rows: rows.length,
+    selections: sum(rows),
+    locked: rows.length - open.length,
+    removable: open.length,
+    removableSelections: sum(open),
+  };
+}
+
+type T = (key: string, options?: Record<string, unknown>) => string;
+
+/**
+ * Announcement of the outcome, e.g. "Rice pudding deactivated. Removed 3 menu rows and 2 employee choices;
+ * 1 locked day was left unchanged." Templates and plurals live in the dictionary
+ * (`admin.dishes.deactivate.result.*`).
+ */
+export function deactivationMessage(t: T, dish: string, remove: boolean, r: DeactivateResult): string {
+  const k = (key: string, o?: Record<string, unknown>) => t(`admin.dishes.deactivate.result.${key}`, o);
+  if (!remove) return k("kept", { dish });
+  const items = k("items", { count: r.removed_items });
+  const detail = !r.removed_items
+    ? k("nothingRemoved")
+    : r.removed_selections
+      ? k("removed", { items, selections: k("selections", { count: r.removed_selections }) })
+      : k("removedItems", { items });
+  return r.kept_locked
+    ? k("sentence", { dish, detail, locked: k("locked", { count: r.kept_locked }) })
+    : k("sentenceShort", { dish, detail });
+}
