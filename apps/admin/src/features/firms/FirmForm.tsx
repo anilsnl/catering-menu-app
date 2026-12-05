@@ -1,0 +1,203 @@
+import { Button, Select, Switch, TextField } from "@cma/ui";
+import { useState, type FormEvent } from "react";
+import tenant from "virtual:tenant";
+import type { FirmRow, PackageOption } from "./api.ts";
+import {
+  errorKey,
+  menuHost,
+  slugify,
+  toTimeInput,
+  validateFirm,
+  type FirmErrors,
+  type FirmForm as Form,
+  type FirmValue,
+} from "./logic.ts";
+import { useText } from "./useText.ts";
+
+const fromRow = (f: FirmRow | null): Form => ({
+  name: f?.name ?? "",
+  slug: f?.slug ?? "",
+  packageId: f?.package_id ?? "",
+  quota: String(f?.quota ?? 0),
+  cutoff: toTimeInput(f?.cutoff_time),
+  delivery: toTimeInput(f?.delivery_time),
+  active: f?.is_active ?? true,
+});
+
+const ID = {
+  name: "fm-name",
+  slug: "fm-slug",
+  package: "fm-package",
+  quota: "fm-quota",
+  cutoff: "fm-cutoff",
+  delivery: "fm-delivery",
+} as const;
+
+/**
+ * Firma alanları (#15): ad, adres (addan otomatik, düzenlenebilir), paket, kontenjan (aktif çalışanın altına
+ * inemez), kapanış saati (boşsa tenant varsayılanı), teslim saati, aktif. Kurallar sunucuda da var.
+ */
+export function FirmForm({
+  firm,
+  packages,
+  activeCount,
+  defaultCutoff,
+  save,
+  onSaved,
+}: {
+  firm: FirmRow | null;
+  packages: readonly PackageOption[];
+  activeCount: number;
+  defaultCutoff: string | null;
+  save: (value: FirmValue) => Promise<FirmRow>;
+  onSaved: (firm: FirmRow) => void;
+}) {
+  const { t, text, number } = useText();
+  const [form, setForm] = useState<Form>(() => fromRow(firm));
+  // Yeni firmada adres, adres alanına dokunulana kadar addan türer
+  const [slugTouched, setSlugTouched] = useState(firm !== null);
+  const [errors, setErrors] = useState<FirmErrors | null>(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const set = (patch: Partial<Form>) => setForm((f) => ({ ...f, ...patch }));
+  const slugChanged = firm !== null && form.slug.trim() !== firm.slug;
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (busy) return;
+    setError("");
+    const v = validateFirm(form, { activeCount });
+    if (!v.ok) {
+      setErrors(v.errors);
+      const first = v.errors.name
+        ? ID.name
+        : v.errors.slug
+          ? ID.slug
+          : v.errors.package
+            ? ID.package
+            : v.errors.quota
+              ? ID.quota
+              : ID.cutoff;
+      document.getElementById(first)?.focus();
+      return;
+    }
+    setErrors(null);
+    setBusy(true);
+    try {
+      const saved = await save(v.value);
+      onSaved(saved);
+    } catch (err) {
+      setError(t(errorKey(err), { count: activeCount }));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form className="fm-form" noValidate onSubmit={(e) => void submit(e)}>
+      <TextField
+        id={ID.name}
+        label={t("admin.firms.form.name")}
+        autoComplete="off"
+        required
+        maxLength={120}
+        value={form.name}
+        onChange={(e) =>
+          set(
+            slugTouched ? { name: e.target.value } : { name: e.target.value, slug: slugify(e.target.value) },
+          )
+        }
+        error={errors?.name ? t("admin.firms.form.errors.name") : undefined}
+      />
+      <TextField
+        id={ID.slug}
+        label={t("admin.firms.form.slug")}
+        hint={
+          slugChanged
+            ? t("admin.firms.form.slugChanged")
+            : t("admin.firms.form.slugHint", { host: menuHost(tenant.domains), slug: form.slug || "…" })
+        }
+        autoComplete="off"
+        autoCapitalize="none"
+        spellCheck={false}
+        required
+        maxLength={61}
+        value={form.slug}
+        onChange={(e) => {
+          setSlugTouched(true);
+          set({ slug: e.target.value.toLowerCase() });
+        }}
+        error={errors?.slug ? t("admin.firms.form.errors.slug") : undefined}
+      />
+      <Select
+        id={ID.package}
+        label={t("admin.firms.form.package")}
+        placeholder={t("admin.firms.form.packagePlaceholder")}
+        required
+        options={packages.map((p) => ({ value: p.id, label: text(p.name_i18n) }))}
+        value={form.packageId}
+        onChange={(e) => set({ packageId: e.target.value })}
+        error={errors?.package ? t("admin.firms.form.errors.package") : undefined}
+      />
+      <TextField
+        id={ID.quota}
+        label={t("admin.firms.form.quota")}
+        hint={t("admin.firms.form.quotaHint", { count: activeCount, active: number(activeCount) })}
+        type="number"
+        inputMode="numeric"
+        min={activeCount}
+        step={1}
+        required
+        value={form.quota}
+        onChange={(e) => set({ quota: e.target.value })}
+        error={
+          errors?.quota
+            ? t(`admin.firms.form.errors.quota_${errors.quota}`, { active: number(activeCount) })
+            : undefined
+        }
+      />
+      <div className="fm-form__times">
+        <TextField
+          id={ID.cutoff}
+          label={t("admin.firms.form.cutoff")}
+          hint={
+            defaultCutoff
+              ? t("admin.firms.form.cutoffHint", { time: toTimeInput(defaultCutoff) })
+              : t("admin.firms.form.cutoffHintNoDefault")
+          }
+          type="time"
+          value={form.cutoff}
+          onChange={(e) => set({ cutoff: e.target.value })}
+          error={errors?.times ? t("admin.firms.form.errors.times") : undefined}
+        />
+        <TextField
+          id={ID.delivery}
+          label={t("admin.firms.form.delivery")}
+          hint={t("admin.firms.form.deliveryHint")}
+          type="time"
+          value={form.delivery}
+          onChange={(e) => set({ delivery: e.target.value })}
+        />
+      </div>
+      <Switch
+        label={t("admin.firms.form.active")}
+        description={t("admin.firms.form.activeHint")}
+        checked={form.active}
+        onChange={(active) => set({ active })}
+      />
+      {error ? (
+        <p role="alert" className="fm-error">
+          {error}
+        </p>
+      ) : null}
+      <Button type="submit" variant="primary" block aria-disabled={busy || undefined}>
+        {busy
+          ? t("admin.firms.form.saving")
+          : firm
+            ? t("admin.firms.form.save")
+            : t("admin.firms.form.create")}
+      </Button>
+    </form>
+  );
+}

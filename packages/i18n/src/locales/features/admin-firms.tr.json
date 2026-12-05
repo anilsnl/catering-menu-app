@@ -1,0 +1,124 @@
+{
+  "admin": {
+    "firms": {
+      "summary_one": "{{count}} firma · {{quota}} kişilik kontenjan",
+      "summary_other": "{{count}} firma · {{quota}} kişilik kontenjan",
+      "new": "Yeni firma",
+      "newTitle": "Yeni firma",
+      "newEyebrow": "Firma ekle",
+      "listTitle": "Firma listesi",
+      "detail": "Firma detayı",
+      "empty": "Henüz firma yok. “Yeni firma” ile ekle.",
+      "quotaText": "{{active}} / {{quota}} kişi",
+      "status": {
+        "active": "Aktif",
+        "inactive": "Pasif"
+      },
+      "copy": "Kopyala",
+      "result": {
+        "created": "{{name}} eklendi. QR kodu ve firma kodu hazır.",
+        "saved": "{{name}} kaydedildi."
+      },
+      "qr": {
+        "title": "QR kodu",
+        "label": "{{firm}} QR kodu",
+        "png": "PNG indir",
+        "poster": "A4 afiş",
+        "address": "Giriş adresi",
+        "copyAddress": "Giriş adresini kopyala",
+        "copied": "Giriş adresi kopyalandı.",
+        "copyFailed": "Panoya erişilemedi. Tarayıcının pano iznini kontrol et.",
+        "code": "Firma kodu",
+        "codeHint": "{{host}} adresinde girilir"
+      },
+      "form": {
+        "title": "Firma bilgileri",
+        "name": "Firma adı",
+        "slug": "Adres",
+        "slugHint": "{{host}}/{{slug}}",
+        "slugChanged": "Adres değişirse basılı QR'lar çalışmaz; kaydettikten sonra afişi yeniden bas. Firma kodu çalışmaya devam eder.",
+        "package": "Paket",
+        "packagePlaceholder": "Paket seç",
+        "quota": "Kontenjan",
+        "quotaHint_one": "Şu an {{active}} aktif çalışan var; kontenjan bunun altına inemez.",
+        "quotaHint_other": "Şu an {{active}} aktif çalışan var; kontenjan bunun altına inemez.",
+        "cutoff": "Kapanış saati",
+        "cutoffHint": "Boşsa varsayılan: {{time}} (Ayarlar)",
+        "cutoffHintNoDefault": "Boşsa Ayarlar'daki varsayılan",
+        "delivery": "Teslim saati",
+        "deliveryHint": "Çıktılar teslim sırasına göre dizilir.",
+        "active": "Aktif",
+        "activeHint": "Pasif firmanın çalışanları giriş ve seçim yapamaz.",
+        "save": "Kaydet",
+        "create": "Firmayı ekle",
+        "saving": "Kaydediliyor…",
+        "errors": {
+          "name": "Firma adı 2–120 karakter olmalı.",
+          "slug": "Adres küçük harf, rakam ve tireden oluşmalı (en az 2 karakter).",
+          "package": "Bir paket seç.",
+          "quota_invalid": "Kontenjan 0 ya da daha büyük bir tam sayı olmalı.",
+          "quota_belowActive": "Kontenjan {{active}} aktif çalışanın altına inemez. Önce çalışanları pasife al.",
+          "times": "Kapanış saati teslim saatinden önce olmalı."
+        }
+      },
+      "admins": {
+        "title": "Firma yetkilileri",
+        "pending": "Davet bekliyor",
+        "active": "Aktif",
+        "empty": "Henüz yetkili yok.",
+        "add": "Yetkili ekle",
+        "manage": "Yöneticiler'de aç"
+      },
+      "rotate": {
+        "title": "QR'ı yenile",
+        "note": "Eski QR ve firma kodu hemen geçersiz olur; yeni afişi basıp asman gerekir. Giriş yapmış çalışanların oturumu sürer.",
+        "button": "QR'ı yenile",
+        "confirmTitle": "QR yenilensin mi?",
+        "confirmBody": "{{firm}} için yeni QR kodu ve yeni firma kodu üretilir. Basılı afişlerdeki QR ve {{code}} kodu hemen geçersiz olur.",
+        "confirmYes": "QR'ı yenile",
+        "done": "QR yenilendi. Yeni firma kodu {{code}}; eski QR ve {{old}} artık geçersiz. Yeni afişi bas."
+      },
+      "errors": {
+        "load": "Firmalar yüklenemedi.",
+        "quota_below_active": "Kontenjan aktif çalışan sayısının altına inemez.",
+        "firm_not_found": "Firma bulunamadı; liste yenilenmiş olabilir.",
+        "slugTaken": "Bu adres başka bir firmada kullanılıyor.",
+        "cutoffAfterDelivery": "Kapanış saati teslim saatinden önce olmalı.",
+        "slug": "Adres geçersiz.",
+        "forbidden": "Bu işlem için yetkin yok.",
+        "generic": "İşlem tamamlanamadı. Biraz sonra tekrar dene."
+      },
+      "poster": {
+        "title": "A4 afiş · {{firm}}",
+        "language": "Afiş dili",
+        "print": "Yazdır / PDF olarak kaydet",
+        "png": "QR'ı PNG indir",
+        "printHint": "Yazdırırken A4, dikey ve kenar boşluğu “Yok” seç.",
+        "preview": "{{firm}} afiş önizlemesi",
+        "pngSaved": "QR, PNG olarak indirildi.",
+        "pngError": "PNG oluşturulamadı.",
+        "for": "{{firm}} çalışanları için",
+        "headline": "Yemeğini telefonundan seç",
+        "lead": "Haftanın menüsü bir QR uzağında. Her gün seçimini kapanış saatine kadar yap.",
+        "qrLabel": "{{firm}} menü QR kodu",
+        "steps": {
+          "scan": {
+            "title": "Okut",
+            "body": "Telefonunun kamerasıyla QR kodu okut."
+          },
+          "login": {
+            "title": "Giriş yap",
+            "body": "Soyadını ve telefonunun son 4 hanesini yaz."
+          },
+          "pick": {
+            "title": "Seç",
+            "body": "Günün menüsünden kapanış saatine kadar seç."
+          }
+        },
+        "noScan": "QR okutamıyor musun?",
+        "typeAddress": "Tarayıcına yaz:",
+        "code": "Firma kodu:"
+      }
+    }
+  }
+}

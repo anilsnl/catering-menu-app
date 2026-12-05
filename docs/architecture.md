@@ -78,6 +78,7 @@ Catering firmasının birden fazla yöneticisi, her firmanın birden fazla yetki
 - "Şifremi unuttum" hesabın var olup olmadığını söylemez.
 - Telefon genişliğinde kenar menü yerine üst çubuk ve alttan açılan menü.
 - Birden fazla firması olan firma yetkilisi (#70): kenar menüde (telefonda menü sayfasında) firma seçici; tek firması olana gösterilmez. Seçim adreste `?firma=<id>`; bölüm bağlantıları seçimi taşır, yoksa ya da geçersiz/yetkisizse adres ilk firmaya düzeltilir. Ekranlar seçili firmayı `useSelectedFirm()` (`apps/admin/src/layout/useSelectedFirm.ts`) ile okur. Yetki yine RLS'de.
+- Firma yetkilisinin bölümleri: Çalışanlarım, Günlük mutabakat, QR afişi (#77).
 - Yöneticiler (`/yoneticiler`, #70, yalnızca catering yöneticisi): ekleme önce `grant_admin`; `invite_required` ise `invite-user`; davet 409 `user_exists` dönerse `grant_admin` bir kez daha. `?firma=<id>` firma yetkililerini süzer (firma detayı #15 buraya bu filtreyle bağlanacak). Hata ipuçları `admin.admins.errors.<hint>` metnine eşlenir. Veri kuralları: › Yönetici yönetimi (#72).
 
 ### Ortak yardımcılar (#73)
@@ -118,6 +119,23 @@ QR okutamayan cihazlar için afişin altında elle yazılan kısa kod (`7Q4-X9M`
 - Seçim penceresi: içinde bulunulan hafta, her gün kendi kapanış saatine kadar (sunucu: `validate_selection`, `not_open_yet`).
 - Seçim iyimser uygulanır, sunucu reddederse geri alınır; istekler sırayla gider.
 - Alerjenler anahtar olarak saklanır (`gluten`, `milk`, … AB'nin 14 alerjeni); etiketler sözlükte (`menu.allergens.*`).
+
+## Firmalar (#15)
+
+- Admin `/firmalar`: liste (baş harf, paket, aktif çalışan / kontenjan çubuğu, durum) ve detay (masaüstünde sağda, telefonda alt sayfa). İstekler: `firms`, `packages`, `tenant_settings.default_cutoff_time`, `admin_users()` (firma yetkilileri), aktif çalışan sayısı `firm_participation(bugün)` (yalnızca aktif firmalar) + pasif firmalar için `employees` HEAD `count=exact` (satır çekilmez).
+- Kontenjan aktif çalışan sayısının altına indirilemez: arayüz uyarır ve göndermez; sunucu da reddeder (`quota_below_active`). Kapanış saati boşsa tenant varsayılanı; teslim saatinden önce olmalı (`firms_cutoff_before_delivery`).
+- Adres (slug) yeni firmada addan türer (Türkçe karakterler sadeleşir); düzenlenebilir. Değişirse basılı QR çalışmaz (arayüz uyarır); firma kodu çalışmaya devam eder.
+- QR: `https://menu.<alan-adı>/<slug>?q=<qr_token>`, `uqr` ile (tembel yüklenir), hata düzeltme H, ortada tenant ikonu (`brand.favicon`, genişliğin %22'si). PNG canvas ile (~1200 px, sessiz bölge 4 modül). "QR'ı yenile" onaylı, `rotate_firm_qr`.
+- Firma yetkilileri: Yöneticiler ekranının formu (`features/admins/AddForm`) firma seçili açılır; `/yoneticiler?firma=<id>` bağlantısı.
+- Firma logosu yükleme kapsam dışı: ortak görsel modülü (#73) sonrası #23.
+
+### QR afişi (#15, #77)
+
+- `features/firms/poster/`: A4 dikey, açık zemin (koyu tema kâğıtta mürekkep harcar). Tenant logosu (açık zemin sürümü `brand.logo`), firma adı, 95 mm QR (≥ 8 cm), üç adım, alt bilgi `menu.<alan-adı>` + `XXX-XXX`. Afiş dili tenant dillerinden seçilir (`i18n.getFixedT`), arayüz dilinden bağımsız. Renkler palet/tema token'larından.
+- Ölçüler `em`: baskıda 1em = 4 mm, ekranda kapsayıcı genişliğine göre (`cqi`).
+- "Yazdır / PDF olarak kaydet" tarayıcı yazdırmasıdır. Kâğıda giden kopya `body` altında ayrı durur; baskı stili (`@page A4, margin 0`, uygulamanın gizlenmesi) yalnızca afiş açıkken `<link>` ile bağlanır, başka ekranların yazdırmasını etkilemez (CSP: satır içi `<style>` yok).
+- Firma yetkilisi: `/qr-afisi` (`navigation.ts › qrPoster`), seçili firma `useSelectedFirm()`, satır RLS'ten.
+- Testler: `apps/admin/e2e/firms.spec.ts`, `qrPoster.spec.ts` (baskı emülasyonu: `#root` gizli, QR ≥ 8 cm, `page.pdf()` tek sayfa).
 
 ## Paketler (#13)
 

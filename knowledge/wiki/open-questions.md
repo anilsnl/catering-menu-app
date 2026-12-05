@@ -27,3 +27,4 @@
 | 23 | Haftalık menü ekranı varsayılan olarak hangi haftayla açılsın? | Haftalık menü ekranı | **Karar:** bu hafta. Uygulandı (#79). Kaynak: `raw/2026-12-04-kararlar-roller-menu-pwa.md` |
 | 24 | Pasife alınan yemek ileri tarihli (kapanmamış) menülerde duruyorsa ne olsun? | Yemek kütüphanesi, haftalık menü | **Karar:** uyarı versin, yönetici ne yapacağını seçsin (menülerden çıkar / bırak). Veri tarafı #80'de (`dish_future_usage`, `deactivate_dish`); ekran #73'ten sonra. Kaynak: `raw/2026-12-04-kararlar-roller-menu-pwa.md` |
 | 25 | Yemek kartındaki "son kullanım" yalnızca geçmiş/yayınlanmış menüyü mü saymalı? | Yemek kütüphanesi (`dish_last_used`) | Açık (#12). Şu an gelecekteki günü de sayıyor |
+| 26 | Firma adresi (slug) değişince basılı QR çalışmaz (QR `/<slug>?q=<token>` gösterir). Adres sonradan düzenlenebilsin mi, yoksa ilk kayıttan sonra kilitlensin mi? | Firmalar (#15), QR afişi | Açık. Şu an düzenlenebilir; arayüz uyarır, firma kodu çalışmaya devam eder |

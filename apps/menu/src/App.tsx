@@ -9,6 +9,8 @@ import { ScanPage } from "./pages/ScanPage.tsx";
 const MenuRoot = lazy(() => loadMenu().then((m) => ({ default: m.MenuRoot })));
 const MenuPage = lazy(() => loadMenu().then((m) => ({ default: m.MenuPage })));
 const ConfirmPage = lazy(() => loadMenu().then((m) => ({ default: m.ConfirmPage })));
+// Firma koduyla doğrudan bağlantı (#77): nadiren açılır, ilk yüke girmez
+const CodePage = lazy(() => import("./pages/CodePage.tsx").then((m) => ({ default: m.CodePage })));
 
 function Loading() {
   const { t } = useTranslation();
@@ -35,6 +37,7 @@ function AppRoutes() {
     <Suspense fallback={<Loading />}>
       <Routes>
         <Route path="/" element={<ScanPage />} />
+        <Route path="/k/:code" element={<CodePage />} />
         <Route path="/:firmSlug" element={<LoginPage />} />
         <Route path="/:firmSlug/menu" element={<MenuRoot />}>
           <Route index element={<MenuPage />} />

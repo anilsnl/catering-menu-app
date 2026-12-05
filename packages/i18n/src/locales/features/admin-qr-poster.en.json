@@ -1,0 +1,13 @@
+{
+  "admin": {
+    "qrPoster": {
+      "intro": "Print the poster and put it up where employees will see it. People who can't scan sign in with the address and company code at the bottom.",
+      "noFirm": "You're not an admin of any company. Contact the catering admin.",
+      "inactive": "This company is inactive: employees can't sign in right now.",
+      "renewNote": "If the catering company renews the QR code, the old poster stops working; print the new one here.",
+      "errors": {
+        "load": "Couldn't load the poster details."
+      }
+    }
+  }
+}

@@ -60,12 +60,12 @@ test("catering admin dokuz bölümü görür", async ({ page }) => {
   await expect(nav.getByText("Catering yöneticisi")).toBeVisible();
 });
 
-test("firma yetkilisi yalnızca kendi iki bölümünü, firma adını ve rol rozetini görür", async ({ page }) => {
+test("firma yetkilisi yalnızca kendi üç bölümünü, firma adını ve rol rozetini görür", async ({ page }) => {
   await signInAs(page, "yetkili");
   await page.goto("/");
   await expect(page).toHaveURL(/\/calisanlarim$/);
   const nav = await openNav(page);
-  await expect(nav.getByRole("link")).toHaveText(["Çalışanlarım", "Günlük mutabakat"]);
+  await expect(nav.getByRole("link")).toHaveText(["Çalışanlarım", "Günlük mutabakat", "QR afişi"]);
   await expect(nav.getByText("Aksoy Lojistik")).toBeVisible();
   await expect(nav.getByText("Firma yetkilisi")).toBeVisible();
   // Tek firması olana firma seçici gösterilmez, adres firma taşımaz

@@ -1,0 +1,32 @@
+/*
+ * Afiş baskısı (#15, #77): A4 dikey, kenar boşluğu yok, tek sayfa. Bu dosya yalnızca afiş görünürken
+ * <link> ile bağlanır (PosterView); başka ekranların yazdırmasını etkilemez.
+ */
+@page {
+  size: A4 portrait;
+  margin: 0;
+}
+
+@media print {
+  html,
+  body {
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: var(--palette-white) !important;
+  }
+  /* Uygulama (#root, açık pencereler dahil) basılmaz; yalnızca afişin kâğıt kopyası */
+  body > :not(.qp-print) {
+    display: none !important;
+  }
+  .qp-print {
+    display: block !important;
+  }
+  .qp-print .qp-sheet {
+    width: 210mm;
+    height: 296mm;
+    font-size: 4mm;
+    break-after: avoid;
+    break-inside: avoid;
+  }
+}

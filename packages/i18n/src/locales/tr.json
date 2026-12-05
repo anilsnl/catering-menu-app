@@ -30,7 +30,8 @@
       "settings": "Ayarlar",
       "admins": "Yöneticiler",
       "myEmployees": "Çalışanlarım",
-      "reconciliation": "Günlük mutabakat"
+      "reconciliation": "Günlük mutabakat",
+      "qrPoster": "QR afişi"
     },
     "role": {
       "catering_admin": "Catering yöneticisi",
