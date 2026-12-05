@@ -1,7 +1,7 @@
 // Haftalık menü planlama (#14). Tasarım: tuval "Main". Kurallar sunucuda (kilit, kopyalama, RLS);
 // bu ekran deneyimdir: kolonlar, kütüphaneden seçim, klavye ile sıralama/taşıma, uyarılar ve yayın.
 import { Button, DishImage, GlassCard, GlassPanel, IconButton, SegmentedControl, StatusPill } from "@cma/ui";
-import { imageUrl } from "@cma/supabase/images";
+import { safeImageProps } from "@cma/supabase/images";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useSearchParams } from "react-router-dom";
 import tenant from "virtual:tenant";
@@ -416,7 +416,7 @@ export default function WeeklyMenuPage() {
             label: (
               <span className="wm-pkg">
                 <DishImage
-                  src={p.cover_path ? safeImage("packages", p.cover_path) : null}
+                  {...safeImageProps(tenant.supabase.url, "packages", p.cover_path)}
                   alt=""
                   size="sm"
                   shape="circle"
@@ -565,12 +565,4 @@ export default function WeeklyMenuPage() {
       </GlassPanel>
     </div>
   );
-}
-
-function safeImage(bucket: "packages", key: string): string | null {
-  try {
-    return imageUrl(tenant.supabase.url, bucket, key, 400);
-  } catch {
-    return null;
-  }
 }

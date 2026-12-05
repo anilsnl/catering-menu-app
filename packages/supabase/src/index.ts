@@ -1,4 +1,4 @@
-export { createSupabase, type CmaClient, type Session } from "./client";
+export { createSupabase, type AuthChangeEvent, type CmaClient, type Session } from "./client";
 export type { Database, Json, Tables, TablesInsert, TablesUpdate } from "./database.types";
 
 /** Çevrilebilir alan: {"tr": "...", "en": "..."}. Eksik dilde varsayılan dile düşer. */

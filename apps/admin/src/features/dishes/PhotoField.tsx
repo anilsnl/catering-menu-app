@@ -1,5 +1,7 @@
+import { safeImageProps } from "@cma/supabase/images";
 import { Button, DishImage, IconButton } from "@cma/ui";
 import { useEffect, useId, useRef, useState, type PointerEvent } from "react";
+import tenant from "virtual:tenant";
 import {
   DEFAULT_CROP,
   cropRect,
@@ -10,7 +12,6 @@ import {
   type SourceImage,
 } from "../../shared/images/index.ts";
 import { useText } from "../../shared/useText.ts";
-import { dishImageProps } from "./DishCard.tsx";
 
 export type PhotoValue =
   { kind: "keep" } | { kind: "remove" } | { kind: "new"; source: SourceImage; crop: Crop };
@@ -154,7 +155,9 @@ export function PhotoField({
             alt={hasPhoto ? t("admin.dishes.photo.preview") : ""}
             size="fill"
             className="dishes-photo__image"
-            {...(value.kind === "keep" ? dishImageProps(existingKey, "300px", 800) : {})}
+            {...(value.kind === "keep"
+              ? safeImageProps(tenant.supabase.url, "dishes", existingKey, { size: 800, sizes: "300px" })
+              : {})}
           />
         )}
         <div className="dishes-photo__actions">

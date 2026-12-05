@@ -5,6 +5,7 @@
 export {
   imageSrcSet,
   imageUrl,
+  isImageKey,
   logoBackdrop,
   type ImageBucket,
 } from "../../../../packages/supabase/src/images.ts";

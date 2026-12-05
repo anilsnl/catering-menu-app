@@ -11,8 +11,9 @@ import { AuthLayout } from "./AuthLayout.tsx";
 export const MIN_PASSWORD = 10;
 
 /**
- * Davet ve şifre sıfırlama bağlantısının döndüğü ekran. Bağlantıdaki oturumu Supabase istemcisi
- * adresten alır; oturum yoksa bağlantı geçersiz ya da süresi dolmuştur.
+ * Where invitation and password-reset links land. The Supabase client takes the link's session from the
+ * address; only without a session is the link invalid or expired. Setting a password needs the session alone,
+ * so a failed profile load (`status: "error"`) still shows the form; "/" offers the retry afterwards.
  */
 export function SetPasswordPage() {
   const auth = useAuth();

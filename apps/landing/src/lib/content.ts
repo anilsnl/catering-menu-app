@@ -11,7 +11,7 @@
 //                                so a transient error cannot overwrite the live site with empty content.
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { createRpc, type ImageBucket } from "./supabase.ts";
+import { createRpc, isImageKey, type ImageBucket } from "./supabase.ts";
 
 export type I18n = Record<string, string>;
 
@@ -51,8 +51,6 @@ export type LandingContent = {
 
 const E164 = /^\+[1-9][0-9]{7,14}$/;
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
-/** Same rule as `@cma/supabase/images › imageUrl`: the key is a folder name. */
-const IMAGE_KEY = /^[A-Za-z0-9_/-]+$/;
 const BUCKETS: readonly ImageBucket[] = ["landing", "dishes"];
 
 type Obj = Record<string, unknown>;
@@ -65,7 +63,7 @@ const i18n = (v: unknown): I18n =>
   );
 const imageKey = (v: unknown): string | null => {
   const k = str(v);
-  return k && IMAGE_KEY.test(k) && !k.includes("..") ? k : null;
+  return k && isImageKey(k) ? k : null;
 };
 const https = (v: unknown): string | null => {
   const s = str(v);
