@@ -67,19 +67,19 @@ set local role authenticated;
 -- Geçmiş gün değiştirilemez
 select throws_ok(
   $$insert into public.service_days (day, is_open) values ((select today - 1 from k), false)$$,
-  'P0001', 'Geçmiş günün servis durumu değiştirilemez', 'dün kapatılamaz');
+  'P0001', 'The service state of a past day cannot change', 'dün kapatılamaz');
 select throws_ok(
   $$insert into public.service_days (day, is_open) values ((select mon - 2 from k), true)$$,
-  'P0001', 'Geçmiş günün servis durumu değiştirilemez', 'geçmiş Cumartesi açılamaz');
+  'P0001', 'The service state of a past day cannot change', 'geçmiş Cumartesi açılamaz');
 select throws_ok(
   $$update public.service_days set is_open = true where day = (select mon - 4 from k)$$,
-  'P0001', 'Geçmiş günün servis durumu değiştirilemez', 'geçmiş istisna tersine çevrilemez');
+  'P0001', 'The service state of a past day cannot change', 'geçmiş istisna tersine çevrilemez');
 select throws_ok(
   $$delete from public.service_days where day = (select mon - 4 from k)$$,
-  'P0001', 'Geçmiş günün servis durumu değiştirilemez', 'geçmiş istisna silinemez (varsayılana dönemez)');
+  'P0001', 'The service state of a past day cannot change', 'geçmiş istisna silinemez (varsayılana dönemez)');
 select throws_ok(
   $$update public.service_days set day = (select mon + 10 from k) where day = (select mon - 4 from k)$$,
-  'P0001', 'Geçmiş günün servis durumu değiştirilemez', 'geçmiş istisna geleceğe taşınamaz');
+  'P0001', 'The service state of a past day cannot change', 'geçmiş istisna geleceğe taşınamaz');
 
 do $$
 declare v text;
@@ -100,22 +100,23 @@ select lives_ok(
 set local app.bypass_past_day = 'on';
 select throws_ok(
   $$insert into public.service_days (day, is_open) values ((select today - 1 from k), false)$$,
-  'P0001', 'Geçmiş günün servis durumu değiştirilemez', 'atlatma ayarı yalnızca bakım rolünde geçerli');
+  'P0001', 'The service state of a past day cannot change', 'atlatma ayarı yalnızca bakım rolünde geçerli');
 reset app.bypass_past_day;
 
--- Bugün ve sonrası serbest
+-- Days whose first cutoff has not passed are free; today after its first cutoff is locked too (#151,
+-- selection_basis.test.sql), so tomorrow stands for "not yet locked" here.
 select lives_ok(
-  $$insert into public.service_days (day, is_open) values ((select today from k), false)$$,
-  'bugün kapatılabilir');
+  $$insert into public.service_days (day, is_open) values ((select today + 1 from k), false)$$,
+  'tomorrow can be closed');
 select lives_ok(
-  $$delete from public.service_days where day = (select today from k)$$,
-  'bugünün istisnası silinebilir');
+  $$delete from public.service_days where day = (select today + 1 from k)$$,
+  'tomorrow''s exception can be removed');
 select lives_ok(
   $$insert into public.service_days (day, is_open) values ((select mon + 20 from k), true)$$,
   'gelecek gün açılabilir');
 select throws_ok(
   $$update public.service_days set day = (select mon - 9 from k) where day = (select mon + 20 from k)$$,
-  'P0001', 'Geçmiş günün servis durumu değiştirilemez', 'gelecek gün geçmişe taşınamaz');
+  'P0001', 'The service state of a past day cannot change', 'gelecek gün geçmişe taşınamaz');
 
 -- Varsayılan iş günleri: Çarşamba çıkıyor, Cumartesi giriyor
 update public.tenant_settings set default_workdays = '{1,2,4,5,6}' where id;
@@ -144,9 +145,9 @@ select results_eq(
 select ok(public.is_service_day((select mon + 12 from k)), 'gelecek Cumartesi yeni kurala göre açık');
 select ok(not public.is_service_day((select mon + 9 from k)), 'gelecek Çarşamba yeni kurala göre kapalı');
 select is(
-  public.is_service_day((select today from k)),
-  extract(isodow from (select today from k))::smallint = any ('{1,2,4,5,6}'::smallint[]),
-  'bugün yeni kurala uyar');
+  public.is_service_day((select today + 1 from k)),
+  extract(isodow from (select today + 1 from k))::smallint = any ('{1,2,4,5,6}'::smallint[]),
+  'tomorrow follows the new rule');
 
 select * from finish();
 rollback;

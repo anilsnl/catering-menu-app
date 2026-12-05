@@ -59,3 +59,18 @@ selection's package).
 pgTAP `selection_basis.test.sql` first (red on the stand-in), then the migration. Far-future (2094) days for open
 selections, a 2020 day for final ones, and the current week for the employee RPC path (`employee_select` only accepts
 the current week). Existing fixtures that select dishes that were never on a menu get a published menu.
+
+## Addendum: owner answers of 2026-12-05 (`knowledge/raw/2026-12-05-owner-answers-sessions-and-days.md`)
+
+- **Republished week.** A firm's day whose cutoff passed while the week was a draft is not counted after
+  republishing. `weekly_menus.unpublished_at` (server-owned) records when the week last went back to draft;
+  `app.cutoff_passed_while_draft(deadline, unpublished_at, published_at)` is the test. `app.counted_selection_keys`
+  gains `firm_id` (the cutoff is per firm) and is built from the distinct selection keys in the range; every reader
+  joins on the firm too. `weekly_menu_selection_impact.on_menu` applies the same test.
+- **Day lock.** A day's open/closed state locks at its first cutoff (`app.service_day_lock_time`, the earlier of the
+  default cutoff and the earliest active firm cutoff). `enforce_past_day_lock` raises hint `day_locked` (past days keep
+  `past_day`; messages now English); `freeze_past_service_days` also freezes today once it is locked. UI: the hint is
+  mapped in Settings › calendar and the weekly menu.
+- **Tests first.** `selection_basis.test.sql` gains both cases (red: the column did not exist; mutations of the rule
+  and of the lock time fail 8 and 5 assertions). Fixtures that open or close today use `app.bypass_past_day`, and
+  `past_day_lock.test.sql` uses tomorrow for "not yet locked", so the suite does not depend on the time of day.

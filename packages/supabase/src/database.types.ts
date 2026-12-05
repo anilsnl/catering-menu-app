@@ -690,6 +690,7 @@ export type Database = {
           package_id: string
           published_at: string | null
           status: string
+          unpublished_at: string | null
           updated_at: string
           week_start: string
         }
@@ -700,6 +701,7 @@ export type Database = {
           package_id: string
           published_at?: string | null
           status?: string
+          unpublished_at?: string | null
           updated_at?: string
           week_start: string
         }
@@ -709,6 +711,7 @@ export type Database = {
           package_id?: string
           published_at?: string | null
           status?: string
+          unpublished_at?: string | null
           updated_at?: string
           week_start?: string
         }

@@ -11,6 +11,7 @@ describe("sunucu hatası → sözlük anahtarı", () => {
       "category_mismatch",
       "dish_inactive",
       "past_day",
+      "day_locked",
     ]) {
       expect(errorKey({ hint, code: "P0001", message: "x" })).toBe(`admin.weeklyMenu.errors.${hint}`);
     }

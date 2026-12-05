@@ -37,6 +37,8 @@ export const dbErrorHints = [
   "short_code_readonly",
   // #100 geçmiş gün kilidi
   "past_day",
+  // #151 a day's open/closed state locks at its first cutoff
+  "day_locked",
   // #99 firma adresi kilidi
   "slug_readonly",
 ] as const;

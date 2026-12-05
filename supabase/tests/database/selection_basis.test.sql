@@ -1,11 +1,13 @@
 -- #151 Selections when their basis changes: open selections (before the firm's cutoff) that can never be valid
 -- again are removed, a week back in draft or a closed day only stops counting, final (locked or past) selections never
--- change, and every reader of selection counts applies the same rule. Owner decisions: open questions 39–42.
+-- change, and every reader of selection counts applies the same rule. Owner decisions: open questions 39–42, and the
+-- later owner answers on sessions and days in knowledge/raw (a firm's day missed while its week was a draft is not
+-- counted; a day's open/closed state locks at its first cutoff).
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(68);
+select plan(93);
 
 -- ---------------------------------------------------------------------------
 -- Fixtures (as postgres). Open selections live in May 2094 (same calendar as May 2027: Monday 3 May), final ones
@@ -27,6 +29,9 @@ grant select on k to public;
 -- Results of employee RPC calls made as anon.
 create temp table r (name text primary key, v jsonb);
 grant all on r to public;
+-- SQLSTATE and hint of calls that are expected to fail, by case.
+create temp table h (name text primary key, state text, hint text);
+grant all on h to public;
 
 insert into auth.users (id, email, aud, role) values
   ('00000000-0000-0000-0000-0000000151a1', 'admin151@test.local', 'authenticated', 'authenticated'),
@@ -38,18 +43,23 @@ insert into public.profiles (user_id, role, full_name) values
 insert into public.packages (id, name_i18n) values
   ('00000000-0000-0000-0000-00000151a001', '{"tr":"Standart"}'),
   ('00000000-0000-0000-0000-00000151a002', '{"tr":"Premium"}'),
-  ('00000000-0000-0000-0000-00000151a003', '{"tr":"Diyet"}');
+  ('00000000-0000-0000-0000-00000151a003', '{"tr":"Diyet"}'),
+  ('00000000-0000-0000-0000-00000151a004', '{"tr":"Ekonomik"}');
 insert into public.dishes (id, category_id, name_i18n) values
   ('00000000-0000-0000-0000-00000151d001', (select c_main from k), '{"tr":"Nohut"}'),
   ('00000000-0000-0000-0000-00000151d002', (select c_main from k), '{"tr":"Karnıyarık"}'),
   ('00000000-0000-0000-0000-00000151d003', (select c_soup from k), '{"tr":"Mercimek"}'),
   ('00000000-0000-0000-0000-00000151d004', (select c_main from k), '{"tr":"Mantı"}'),
-  ('00000000-0000-0000-0000-00000151d005', (select c_main from k), '{"tr":"Kuru fasulye"}');
+  ('00000000-0000-0000-0000-00000151d005', (select c_main from k), '{"tr":"Kuru fasulye"}'),
+  ('00000000-0000-0000-0000-00000151d006', (select c_main from k), '{"tr":"Etli nohut"}');
 insert into public.firms (id, name, slug, package_id, quota, cutoff_time) values
   ('00000000-0000-0000-0000-00000151f001', 'Aksoy', 'test151-aksoy', '00000000-0000-0000-0000-00000151a001', 10, null),
   ('00000000-0000-0000-0000-00000151f002', 'Bereket', 'test151-bereket', '00000000-0000-0000-0000-00000151a001', 10, null),
   ('00000000-0000-0000-0000-00000151f003', 'Deniz', 'test151-deniz', '00000000-0000-0000-0000-00000151a002', 10, null),
-  ('00000000-0000-0000-0000-00000151f004', 'Kuzey', 'test151-kuzey', '00000000-0000-0000-0000-00000151a003', 10, '23:59:59');
+  ('00000000-0000-0000-0000-00000151f004', 'Kuzey', 'test151-kuzey', '00000000-0000-0000-0000-00000151a003', 10, '23:59:59'),
+  -- Package a004, current week: f005's cutoff for today has passed (also today's first cutoff), f006's has not.
+  ('00000000-0000-0000-0000-00000151f005', 'Ekin', 'test151-ekin', '00000000-0000-0000-0000-00000151a004', 10, '00:00:01'),
+  ('00000000-0000-0000-0000-00000151f006', 'Fidan', 'test151-fidan', '00000000-0000-0000-0000-00000151a004', 10, '23:59:59');
 insert into public.firm_admins (user_id, firm_id) values
   ('00000000-0000-0000-0000-0000000151b1', '00000000-0000-0000-0000-00000151f001');
 insert into public.employees (id, firm_id, first_name, last_name, phone_last4) values
@@ -58,9 +68,14 @@ insert into public.employees (id, firm_id, first_name, last_name, phone_last4) v
   ('00000000-0000-0000-0000-00000151e003', '00000000-0000-0000-0000-00000151f002', 'Can', 'Öz', '1513'),
   ('00000000-0000-0000-0000-00000151e004', '00000000-0000-0000-0000-00000151f003', 'Deniz', 'Er', '1514'),
   ('00000000-0000-0000-0000-00000151e005', '00000000-0000-0000-0000-00000151f004', 'Elif', 'Su', '1515'),
-  ('00000000-0000-0000-0000-00000151e006', '00000000-0000-0000-0000-00000151f001', 'Fatma', 'Ay', '1516');
+  ('00000000-0000-0000-0000-00000151e006', '00000000-0000-0000-0000-00000151f001', 'Fatma', 'Ay', '1516'),
+  ('00000000-0000-0000-0000-00000151e007', '00000000-0000-0000-0000-00000151f005', 'Gul', 'Er', '1517'),
+  ('00000000-0000-0000-0000-00000151e008', '00000000-0000-0000-0000-00000151f006', 'Hale', 'Uz', '1518');
+-- Today's first cutoff has passed (f005), so opening today needs maintenance.
+set local app.bypass_past_day = 'on';
 insert into public.service_days (day, is_open) values ((select today from k), true)
   on conflict (day) do update set is_open = true;
+reset app.bypass_past_day;
 
 -- The 2020 week is locked; its setup bypasses the menu lock (postgres only).
 set local app.bypass_menu_lock = 'on';
@@ -68,7 +83,8 @@ insert into public.weekly_menus (id, package_id, week_start, status) values
   ('00000000-0000-0000-0000-0000151b0001', '00000000-0000-0000-0000-00000151a001', '2094-05-03', 'published'),
   ('00000000-0000-0000-0000-0000151b0002', '00000000-0000-0000-0000-00000151a002', '2094-05-03', 'published'),
   ('00000000-0000-0000-0000-0000151b0003', '00000000-0000-0000-0000-00000151a001', '2020-01-06', 'published'),
-  ('00000000-0000-0000-0000-0000151b0004', '00000000-0000-0000-0000-00000151a003', (select this_mon from k), 'published');
+  ('00000000-0000-0000-0000-0000151b0004', '00000000-0000-0000-0000-00000151a003', (select this_mon from k), 'published'),
+  ('00000000-0000-0000-0000-0000151b0005', '00000000-0000-0000-0000-00000151a004', (select this_mon from k), 'published');
 insert into public.menu_items (id, weekly_menu_id, day, category_id, dish_id) values
   ('00000000-0000-0000-0000-000001510101', '00000000-0000-0000-0000-0000151b0001', '2094-05-03', (select c_main from k), '00000000-0000-0000-0000-00000151d001'),
   ('00000000-0000-0000-0000-000001510102', '00000000-0000-0000-0000-0000151b0001', '2094-05-03', (select c_main from k), '00000000-0000-0000-0000-00000151d002'),
@@ -81,7 +97,8 @@ insert into public.menu_items (id, weekly_menu_id, day, category_id, dish_id) va
   ('00000000-0000-0000-0000-000001510108', '00000000-0000-0000-0000-0000151b0003', '2020-01-06', (select c_main from k), '00000000-0000-0000-0000-00000151d001'),
   ('00000000-0000-0000-0000-000001510110', '00000000-0000-0000-0000-0000151b0004', (select today from k), (select c_main from k), '00000000-0000-0000-0000-00000151d004'),
   ('00000000-0000-0000-0000-000001510111', '00000000-0000-0000-0000-0000151b0004', (select today from k), (select c_main from k), '00000000-0000-0000-0000-00000151d001'),
-  ('00000000-0000-0000-0000-000001510112', '00000000-0000-0000-0000-0000151b0004', (select today from k), (select c_main from k), '00000000-0000-0000-0000-00000151d002');
+  ('00000000-0000-0000-0000-000001510112', '00000000-0000-0000-0000-0000151b0004', (select today from k), (select c_main from k), '00000000-0000-0000-0000-00000151d002'),
+  ('00000000-0000-0000-0000-000001510113', '00000000-0000-0000-0000-0000151b0005', (select today from k), (select c_main from k), '00000000-0000-0000-0000-00000151d006');
 reset app.bypass_menu_lock;
 
 -- Selections outside the current week only exist through maintenance; the rules themselves are in schema.test.sql.
@@ -99,14 +116,17 @@ select e::uuid, d::date, c, m::uuid from (values
   ('00000000-0000-0000-0000-00000151e003', '2020-01-06', (select c_main from k), '00000000-0000-0000-0000-00000151d001'),
   ('00000000-0000-0000-0000-00000151e004', '2094-05-03', (select c_main from k), '00000000-0000-0000-0000-00000151d001'),
   ('00000000-0000-0000-0000-00000151e004', '2094-05-04', (select c_main from k), '00000000-0000-0000-0000-00000151d005'),
-  ('00000000-0000-0000-0000-00000151e006', '2094-05-04', (select c_main from k), '00000000-0000-0000-0000-00000151d001')
+  ('00000000-0000-0000-0000-00000151e006', '2094-05-04', (select c_main from k), '00000000-0000-0000-0000-00000151d001'),
+  ('00000000-0000-0000-0000-00000151e007', (select today::text from k), (select c_main from k), '00000000-0000-0000-0000-00000151d006'),
+  ('00000000-0000-0000-0000-00000151e008', (select today::text from k), (select c_main from k), '00000000-0000-0000-0000-00000151d006')
 ) v(e, d, c, m);
 reset app.bypass_selection_rules;
 
 -- Employee sessions (ADR 0003): the database stores the sha256 of the token.
 insert into app.employee_sessions (token_hash, employee_id, firm_id, expires_at) values
   (sha256(convert_to(repeat('a', 64), 'UTF8')), '00000000-0000-0000-0000-00000151e001', '00000000-0000-0000-0000-00000151f001', now() + interval '1 hour'),
-  (sha256(convert_to(repeat('b', 64), 'UTF8')), '00000000-0000-0000-0000-00000151e005', '00000000-0000-0000-0000-00000151f004', now() + interval '1 hour');
+  (sha256(convert_to(repeat('b', 64), 'UTF8')), '00000000-0000-0000-0000-00000151e005', '00000000-0000-0000-0000-00000151f004', now() + interval '1 hour'),
+  (sha256(convert_to(repeat('c', 64), 'UTF8')), '00000000-0000-0000-0000-00000151e007', '00000000-0000-0000-0000-00000151f005', now() + interval '1 hour');
 
 -- Test-scoped views of the notices and selections (as postgres; app.selection_notices is not exposed).
 create temp view notices as
@@ -463,6 +483,162 @@ select results_eq(
   $$select day from notices where employee = '00000000-0000-0000-0000-00000151e005'$$,
   $$select today::text from k$$,
   'the nightly purge drops notices of past days and keeps today''s');
+
+-- ---------------------------------------------------------------------------
+-- A week republished after a firm's cutoff passed while it was a draft (owner decision): the
+-- kitchen never got that firm's list for the day, so its kept selections are not counted. Package a004, today: f005's
+-- cutoff (00:00:01) has passed, f006's (23:59:59) has not.
+-- ---------------------------------------------------------------------------
+-- Today's first cutoff has passed, so unpublishing the week takes maintenance (menu lock). now() is fixed within the
+-- transaction, so the time the week went back to draft is then set to yesterday, before both cutoffs, which is when
+-- the lock allows it in real use.
+set local app.bypass_menu_lock = 'on';
+update public.weekly_menus set status = 'draft' where id = '00000000-0000-0000-0000-0000151b0005';
+select is((select unpublished_at from public.weekly_menus where id = '00000000-0000-0000-0000-0000151b0005'), now(),
+  'going back to draft records when');
+update public.weekly_menus set unpublished_at = now() - interval '1 day' where id = '00000000-0000-0000-0000-0000151b0005';
+reset app.bypass_menu_lock;
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000151a1","role":"authenticated"}';
+select is((select on_menu from public.weekly_menu_selection_impact('00000000-0000-0000-0000-0000151b0005')), 1,
+  'preview: publishing again would count only the firm whose cutoff has not passed');
+select lives_ok($$update public.weekly_menus set status = 'published' where id = '00000000-0000-0000-0000-0000151b0005'$$,
+  'the admin publishes the week again after one firm''s cutoff passed');
+select results_eq(
+  $$select portions::int from public.daily_portions((select today from k)) where dish_id = '00000000-0000-0000-0000-00000151d006'$$,
+  $$values (1)$$,
+  'kitchen list: the firm whose cutoff passed while the week was a draft is not counted');
+select results_eq(
+  $$select firm_id::text, selected_employees::int from public.firm_participation((select today from k))
+    where firm_id in ('00000000-0000-0000-0000-00000151f005', '00000000-0000-0000-0000-00000151f006') order by 1$$,
+  $$values ('00000000-0000-0000-0000-00000151f005', 0), ('00000000-0000-0000-0000-00000151f006', 1)$$,
+  'day summary: the missed firm counts 0, the other firm counts');
+select results_eq(
+  $$select firm_id::text, boxes::int from public.print_firms((select today from k))
+    where firm_id in ('00000000-0000-0000-0000-00000151f005', '00000000-0000-0000-0000-00000151f006') order by 1$$,
+  $$values ('00000000-0000-0000-0000-00000151f005', 0), ('00000000-0000-0000-0000-00000151f006', 1)$$,
+  'boxes: the missed firm has none');
+select results_eq(
+  $$select firm_id::text, portions::int from public.print_portions((select today from k),
+      array['00000000-0000-0000-0000-00000151f005'::uuid, '00000000-0000-0000-0000-00000151f006'::uuid])$$,
+  $$values ('00000000-0000-0000-0000-00000151f006', 1)$$,
+  'kitchen print: only the firm whose cutoff had not passed');
+select results_eq(
+  $$select employee_id::text from public.print_selections((select today from k),
+      array['00000000-0000-0000-0000-00000151f005'::uuid, '00000000-0000-0000-0000-00000151f006'::uuid])$$,
+  $$values ('00000000-0000-0000-0000-00000151e008')$$,
+  'labels: only the firm whose cutoff had not passed');
+select is(
+  (select selected_employees::int from k, public.monthly_reconciliation('00000000-0000-0000-0000-00000151f005', k.today) r
+   where r.day = k.today),
+  0, 'reconciliation: the missed firm''s day counts 0');
+select is(
+  (select selected_employees::int from k, public.monthly_reconciliation('00000000-0000-0000-0000-00000151f006', k.today) r
+   where r.day = k.today),
+  1, 'reconciliation: the other firm''s day counts');
+reset role;
+set local role anon;
+insert into r values ('e7_republished', public.employee_week(repeat('c', 64), (select this_mon from k)));
+reset role;
+select is(
+  (select jsonb_array_length(d -> 'selections') from r, k, jsonb_array_elements(v -> 'days') d
+   where name = 'e7_republished' and d ->> 'day' = k.today::text),
+  0, 'employee_week: the uncounted choice is not shown as chosen');
+select is(
+  (select count(*)::int from public.selections where day = (select today from k)
+     and employee_id in ('00000000-0000-0000-0000-00000151e007', '00000000-0000-0000-0000-00000151e008')),
+  2, 'both selections are kept');
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000151a1","role":"authenticated"}';
+update public.weekly_menus set unpublished_at = null where id = '00000000-0000-0000-0000-0000151b0005';
+reset role;
+select is(
+  (select unpublished_at from public.weekly_menus where id = '00000000-0000-0000-0000-0000151b0005'),
+  now() - interval '1 day', 'the time the week went back to draft is kept by the server');
+
+-- The week went back to draft only after f005's cutoff (possible only through maintenance): f005's list had gone to
+-- the kitchen, so it counts.
+set local app.bypass_menu_lock = 'on';
+update public.weekly_menus set unpublished_at = now() where id = '00000000-0000-0000-0000-0000151b0005';
+reset app.bypass_menu_lock;
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000151a1","role":"authenticated"}';
+select is(
+  (select portions::int from public.daily_portions((select today from k)) where dish_id = '00000000-0000-0000-0000-00000151d006'),
+  2, 'a cutoff that passed before the week went back to draft still counts');
+
+-- ---------------------------------------------------------------------------
+-- A day's open/closed state locks at its first cutoff (owner decision): today's first cutoff (f005)
+-- has passed; tomorrow's has not.
+-- ---------------------------------------------------------------------------
+do $$
+declare s text; v text;
+begin
+  update public.service_days set is_open = false where day = (select today from k);
+exception when others then
+  get stacked diagnostics s = returned_sqlstate, v = pg_exception_hint;
+  insert into h values ('close_today', s, v);
+end;
+$$;
+select results_eq($$select state, hint from h where name = 'close_today'$$, $$values ('P0001'::text, 'day_locked'::text)$$,
+  'today cannot be closed after its first cutoff (hint day_locked)');
+do $$
+declare s text; v text;
+begin
+  delete from public.service_days where day = (select today from k);
+exception when others then
+  get stacked diagnostics s = returned_sqlstate, v = pg_exception_hint;
+  insert into h values ('reset_today', s, v);
+end;
+$$;
+select results_eq($$select state, hint from h where name = 'reset_today'$$, $$values ('P0001'::text, 'day_locked'::text)$$,
+  'today cannot go back to the default workdays after its first cutoff');
+do $$
+declare s text; v text;
+begin
+  insert into public.service_days (day, is_open) values ((select today - 1 from k), false);
+exception when others then
+  get stacked diagnostics s = returned_sqlstate, v = pg_exception_hint;
+  insert into h values ('close_yesterday', s, v);
+end;
+$$;
+select results_eq($$select state, hint from h where name = 'close_yesterday'$$, $$values ('P0001'::text, 'past_day'::text)$$,
+  'a past day keeps its own hint (past_day)');
+select lives_ok($$update public.service_days set note = 'Late delivery' where day = (select today from k)$$,
+  'the note of a locked day can still change');
+select is(public.is_service_day((select today from k)), true, 'today is still open');
+select lives_ok($$insert into public.service_days (day, is_open) values ((select today + 1 from k), false)
+                  on conflict (day) do update set is_open = false$$,
+  'tomorrow can be closed (its first cutoff has not passed)');
+select lives_ok($$delete from public.service_days where day = (select today + 1 from k)$$,
+  'tomorrow can go back to the default workdays');
+reset role;
+set local request.jwt.claims = '{}';
+select throws_ok($$update public.service_days set is_open = false where day = (select today from k)$$,
+  'P0001', null, 'maintenance without the bypass is locked out too');
+set local app.bypass_past_day = 'on';
+select lives_ok($$update public.service_days set is_open = true where day = (select today from k)$$,
+  'maintenance with app.bypass_past_day can still correct the day');
+
+-- Changing the default workdays after today's first cutoff freezes today's state like a past day's; a later day with
+-- the same weekday follows the new rule.
+delete from public.service_days where day in ((select today from k), (select today + 7 from k));
+reset app.bypass_past_day;
+create temp table wd as
+select extract(isodow from k.today)::smallint as dow,
+       extract(isodow from k.today)::smallint = any (ts.default_workdays) as was_open
+from k, public.tenant_settings ts where ts.id;
+update public.tenant_settings ts
+set default_workdays = case when wd.was_open then array_remove(ts.default_workdays, wd.dow)
+                            else ts.default_workdays || wd.dow end
+from wd where ts.id;
+select results_eq($$select is_open from public.service_days where day = (select today from k)$$,
+  $$select was_open from wd$$,
+  'a default workdays change keeps today''s state once its first cutoff has passed');
+select is(public.is_service_day((select today + 7 from k)), (select not was_open from wd),
+  'next week''s same weekday follows the new default workdays');
 
 select * from finish();
 rollback;

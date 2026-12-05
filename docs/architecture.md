@@ -135,13 +135,16 @@ QR okutamayan cihazlar için afişin altında elle yazılan kısa kod (`7Q4-X9M`
 
 ## Selections when their basis changes (#151)
 
-Owner decisions of 2026-12-05 (open questions 39–42, `knowledge/raw/2026-12-05-security-and-design-decisions.md`).
+Owner decisions of 2026-12-05 (open questions 39–42, `knowledge/raw/2026-12-05-security-and-design-decisions.md`;
+later answers in `knowledge/raw/2026-12-05-owner-answers-sessions-and-days.md`).
 Migration `selection_basis_changes`; plan `docs/plans/2026-12-05-selection-basis-changes.md`.
 
 - **Open and final.** A selection is *open* until its firm's cutoff for that day (`selection_deadline`). After that it
   is *final* (printed and delivered) and nothing below changes it; past days are final too.
-- **Counted selection** (one rule, `app.counted_selection_keys(from, to)`): a selection counts when, on a service
-  day, its dish is on the *published* menu of the package it was chosen from. `selections.package_id` records that
+- **Counted selection** (one rule, `app.counted_selection_keys(from, to)`, keys per package, firm, day, category
+  and dish): a selection counts when, on a service day, its dish is on the *published* menu of the package it was
+  chosen from, and its firm's cutoff for that day did not pass while the week was back in draft
+  (`app.cutoff_passed_while_draft`: after `weekly_menus.unpublished_at`, no later than `published_at`). `selections.package_id` records that
   package (`validate_selection` sets it from the firm, like `firm_id`); without it a package change would rewrite the
   firm's history. Selections whose package was deleted count as stored. Every reader uses the rule:
   `daily_portions`, `firm_participation`, `monthly_reconciliation`, `print_firms`, `print_portions`,
@@ -154,14 +157,23 @@ Migration `selection_basis_changes`; plan `docs/plans/2026-12-05-selection-basis
   | Firm deactivated | Open ones deleted | No |
   | Dish removed from, or moved within, a published week (also `deactivate_dish` "remove") | Open ones of that dish and day deleted; other categories of the day stay (a partial day is delivered as chosen) | Yes |
   | Published week back to draft | Kept, not counted while draft | No |
-  | Week published again | Count again for dishes still on the menu; open ones whose dish left the menu deleted | Yes |
+  | Week published again | Count again for dishes still on the menu, except a firm's day whose cutoff passed while the week was a draft; open ones whose dish left the menu deleted | Yes |
   | Published week deleted (no day locked) | Open ones deleted | Yes |
   | Service day closed | Kept, not counted while closed; reopening restores them (undo, #125) | No |
   | Firm's package changed | Open ones chosen under the old package deleted; final ones keep counting under it | Yes |
 
-  A week republished after some of its days locked counts the kept selections of those days again (owner
-  decision). Closing today after a firm's cutoff hides that firm's final selections too, as `monthly_reconciliation`
-  already did for closed days (e.g. a day that could not be delivered); past days cannot change (#100).
+  A firm's day whose cutoff passed while the week was a draft is not counted after republishing: the kitchen never
+  got that list (owner decision). `weekly_menus.unpublished_at` records when the week last went back to draft
+  (server-owned; maintenance may set it with `app.bypass_menu_lock`). The week lock lets a week go back to draft only
+  before its first cutoff, so in practice these are the firms whose cutoff passed before the week was published
+  again.
+- **Day lock at the first cutoff** (owner decision): a day's open/closed state cannot change once its first cutoff
+  has passed (`app.service_day_lock_time(day)`: the earlier of the tenant default cutoff and the earliest cutoff of
+  an active firm, the moment `menu_edit_deadline` uses, across all packages). The past-day trigger rejects it with
+  hint `day_locked` (past days keep `past_day`); Settings › calendar and the weekly menu map it to a dictionary
+  message. A default workdays change freezes today too once its first cutoff has passed
+  (`app.freeze_past_service_days`). Maintenance bypass as for past days (`app.bypass_past_day`). So closing a day
+  never hides selections that were already printed.
 - **Notice** (`app.selection_notices`, one row per employee, day and category; not exposed to the API). The menu reads
   it from `employee_week › days[].removed_selections`: `[{ category_id, dish: { id, name_i18n }, removed_at }]`
   (`EmployeeRemovedSelection` in `@cma/supabase`). It is returned until the employee chooses again in that category
@@ -174,7 +186,7 @@ Migration `selection_basis_changes`; plan `docs/plans/2026-12-05-selection-basis
   | `employee_selection_impact(employee)` | Catering admin; firm admin for their employees (another firm's employee returns 0) | Open selections removed by deactivating or moving the employee |
   | `firm_selection_impact(firm)` | Catering admin | Open selections removed by deactivating the firm or changing its package |
   | `menu_item_selection_impact(menu_item)` | Catering admin | Open selections removed by removing or moving the item (0 in a draft week) |
-  | `weekly_menu_selection_impact(weekly_menu)` | Catering admin | `on_menu`: selections on the week's menu on service days (stop counting when reverted, count again when published); `off_menu`: open selections no longer on the menu (removed with a notice when published) |
+  | `weekly_menu_selection_impact(weekly_menu)` | Catering admin | `on_menu`: selections on the week's menu on service days (stop counting when reverted, count again when published, except firm days whose cutoff passed while it was a draft); `off_menu`: open selections no longer on the menu (removed with a notice when published) |
   | `service_day_selection_impact(day)` | Catering admin | Selections that closing the day stops counting (and reopening restores) |
 
 - `daily_portions` and `firm_participation` are no longer executable by `anon` (RLS gave it nothing anyway).
@@ -228,6 +240,7 @@ Migration `selection_basis_changes`; plan `docs/plans/2026-12-05-selection-basis
 
 - `/ayarlar?ay=YYYY-MM`, yalnızca catering yöneticisi. Ekran `apps/admin/src/features/settings/`.
 - **Servis takvimi** `service_calendar(ay)`'dan. Güne dokununca istek hemen gider (iyimser, hata olursa geri alınır): yeni durum varsayılan iş günüyle aynıysa `service_days` satırı silinir, değilse `upsert`. Böylece varsayılan iş günleri sonradan değişince eski satırlar günü sabitlemez. Varsayılandan farklı gün turuncu çerçeveli; not ve "varsayılana döndür" takvimin altındaki istisnalar listesinde. Geçmiş günler değiştirilemez; kural sunucuda (#100, open-questions 31): geçmiş gün için `service_days` satırı eklenemez, açık/kapalı değeri değiştirilemez, silinemez, başka güne taşınamaz (`past_day`); not serbest. Varsayılan iş günleri değişince durumu değişecek geçmiş günler eski kurala göre `service_days` satırı olarak sabitlenir (ilk kullanım ayının başından düne, seçim saklama süresiyle sınırlı); böylece geçmiş mutabakat değişmez. Bakım: `app.bypass_past_day` (yalnızca postgres/service_role).
+  - Amendment (#151): once a day's first cutoff has passed it is locked the same way (hint `day_locked`, message `admin.settings.calendar.lockedError`), and a default workdays change freezes it like a past day (› Selections when their basis changes). The calendar does not disable such a day yet; the server rejects the change and the optimistic update is rolled back with that message.
 - **Varsayılanlar** (iş günleri, kapanış saati, hatalı giriş sınırı, kilit süresi) ve **KVKK** (aydınlatma metni bağlantısı yalnızca `https://`, seçim saklama süresi): `tenant_settings`'e yalnızca değişen kolonlar yazılır. Kapanış saati ve servis günü kuralları her çağrıda okunur (`selection_deadline`, `is_service_day`); menü uygulamasının geri sayımı ve sunucu kontrolü yeni değeri hemen kullanır (`settings_rules.test.sql`).
 - **Değişiklik kaydı** `settings_audit`, sayfa başı 20 (`id < son`). Kişi adları `admin_users()`'tan, kaldırılmış kişinin adı kaydın kendi `profiles` satırından; yapan boşsa "Sistem". `profiles` ve `firm_admins` satırları cümleye çevrilir ("Serap Aksoy, Nova Yazılım firmasına yetkili olarak eklendi"), firma ve paket adları `firms` / `packages`'tan. Çeviri: `features/settings/audit.ts`.
 
