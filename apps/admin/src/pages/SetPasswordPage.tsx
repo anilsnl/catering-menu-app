@@ -24,7 +24,12 @@ export function SetPasswordPage() {
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
 
-  if (auth.status === "loading") return <p className="admin-loading">{t("common.loading")}</p>;
+  if (auth.status === "loading")
+    return (
+      <p className="admin-loading" role="status">
+        {t("common.loading")}
+      </p>
+    );
 
   if (auth.status === "signedOut") {
     return (

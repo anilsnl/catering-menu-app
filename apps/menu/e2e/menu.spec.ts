@@ -1,5 +1,15 @@
 import { axe, axeSummary, hasHorizontalScroll } from "@cma/ui/e2e/axe";
-import { buildWeek, dishId, dishName, expect, signedIn, test, today, yesterday } from "./fixtures.ts";
+import {
+  SUPABASE,
+  buildWeek,
+  dishId,
+  dishName,
+  expect,
+  signedIn,
+  test,
+  today,
+  yesterday,
+} from "./fixtures.ts";
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("cma.locale", "tr"));
@@ -359,4 +369,23 @@ test("ekran görüntüleri (gözle kontrol için)", async ({ page }, info) => {
   await page.getByRole("dialog").getByRole("button", { name: "Bunu seç" }).click();
   await expect(page.getByRole("dialog").getByRole("alert")).not.toBeEmpty();
   await page.screenshot({ path: info.outputPath("detay-hata.png") });
+});
+
+test("an invalid image key shows the plate placeholder on the card and in the detail (#211)", async ({
+  page,
+  mock,
+}) => {
+  // Nothing in the database constrains the key format yet: a bad row must not break the menu
+  await page.route(`${SUPABASE}/rest/v1/rpc/employee_week`, (route) => {
+    const week = buildWeek(new Map());
+    for (const day of week.days) for (const item of day.items) item.dish.image_path = "photo.jpg";
+    return route.fulfill({ json: week });
+  });
+  await page.goto("/aksoy/menu");
+  await expect(card(page, 0)).toBeVisible();
+  await expect(card(page, 0).locator("img")).toHaveCount(0);
+  await page.getByRole("link", { name: `${dishName(0)} detayı` }).click();
+  await expect(page.getByRole("dialog", { name: dishName(0) })).toBeVisible();
+  await expect(page.getByRole("dialog").locator("img")).toHaveCount(0);
+  expect(mock.images).toEqual([]);
 });

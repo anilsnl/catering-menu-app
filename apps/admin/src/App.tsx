@@ -1,10 +1,11 @@
 import { useTranslation } from "@cma/i18n/react";
-import { Suspense } from "react";
+import { Suspense, useMemo, useRef, useState } from "react";
 import { RouteAnnouncer } from "@cma/ui";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { AuthErrorScreen } from "./auth/AuthErrorScreen.tsx";
 import { useAuth } from "./auth/AuthProvider.tsx";
 import { PageErrorBoundary } from "./errors/fallbacks.tsx";
+import { RecoveredPageMarker, RecoveryProvider, useAuthRecovery, type Recovery } from "./errors/focus.ts";
 import { featurePages } from "./features/registry.ts";
 import { Shell } from "./layout/Shell.tsx";
 import { AUTH_PATHS, ROUTES, homeFor } from "./navigation.ts";
@@ -24,8 +25,7 @@ function Loading() {
 
 function Home() {
   const auth = useAuth();
-  const { t } = useTranslation();
-  if (auth.status === "loading") return <p className="admin-loading">{t("common.loading")}</p>;
+  if (auth.status === "loading") return <Loading />;
   if (auth.status === "error") return <AuthErrorScreen />;
   return auth.status === "ready" ? (
     <Navigate to={homeFor(auth.role)} replace />
@@ -36,12 +36,33 @@ function Home() {
 
 export function App() {
   const { pathname } = useLocation();
+  const auth = useAuth();
+  // A successful retry swaps the content in place; it is announced like a route change once the page is shown (#211)
+  const [recoveries, setRecoveries] = useState(0);
+  const pending = useRef(false);
+  const recovery = useMemo<Recovery>(
+    () => ({
+      expect: () => {
+        pending.current = true;
+      },
+      cancel: () => {
+        pending.current = false;
+      },
+      pageShown: () => {
+        if (!pending.current) return;
+        pending.current = false;
+        setRecoveries((n) => n + 1);
+      },
+    }),
+    [],
+  );
+  useAuthRecovery(auth.status, recovery);
   return (
-    <>
+    <RecoveryProvider value={recovery}>
       <AppRoutes />
-      {/* Sayfa değişimini ekran okuyucuya duyurur, odağı h1'e taşır (#65) */}
-      <RouteAnnouncer routeKey={pathname} />
-    </>
+      {/* Announces a page change to screen readers and moves focus to the h1 (#65) */}
+      <RouteAnnouncer routeKey={`${pathname}#${recoveries}`} />
+    </RecoveryProvider>
   );
 }
 
@@ -63,6 +84,7 @@ function AppRoutes() {
                   <Suspense fallback={<Loading />}>
                     <PageErrorBoundary navKey={r.key}>
                       <Page />
+                      <RecoveredPageMarker />
                     </PageErrorBoundary>
                   </Suspense>
                 ) : (

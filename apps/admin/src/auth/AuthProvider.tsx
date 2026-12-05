@@ -1,8 +1,15 @@
 import type { AuthChangeEvent, Session } from "@cma/supabase";
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import type { Role } from "../navigation.ts";
 import { supabase } from "../supabase.ts";
-import { settleFailure, visibleAuthState, type AuthState, type Loaded, type ProfileState } from "./state.ts";
+import {
+  reloadsProfile,
+  settleFailure,
+  visibleAuthState,
+  type AuthState,
+  type Loaded,
+  type ProfileState,
+} from "./state.ts";
 
 export type { AuthState } from "./state.ts";
 
@@ -13,12 +20,6 @@ type AuthContextValue = AuthState & {
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
-
-/**
- * Events after which the profile is read again even for the same user id: a new sign-in (also from another tab)
- * and a changed user. Token refreshes do not reload it.
- */
-const RELOAD_EVENTS: ReadonlySet<AuthChangeEvent> = new Set(["SIGNED_IN", "USER_UPDATED"]);
 
 /** Profile and firms; RLS returns only the user's own rows. Throws on a failed request. */
 async function loadProfile(userId: string, email: string): Promise<ProfileState> {
@@ -45,13 +46,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Each increment asks for a fresh profile load (sign-in, user update, retry)
   const [request, setRequest] = useState(0);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
+  // Read inside the auth listener, which is subscribed once: the last access token it saw, and whether the
+  // latest settled load failed (see `reloadsProfile`)
+  const lastToken = useRef<string | undefined>(undefined);
+  const loadFailed = useRef(false);
+  useEffect(() => {
+    loadFailed.current = loaded?.state.status === "error";
+  }, [loaded]);
 
   useEffect(() => {
     // No Supabase call is awaited inside onAuthStateChange (client lock); the profile loads in its own effect
-    const { data } = supabase.auth.onAuthStateChange((event, s) => {
+    const { data } = supabase.auth.onAuthStateChange((event: AuthChangeEvent, s) => {
+      const token = s?.access_token;
+      const reload = s !== null && reloadsProfile(event, token, lastToken.current, loadFailed.current);
+      lastToken.current = token;
       setSession(s);
       if (!s) setLoaded(null);
-      else if (RELOAD_EVENTS.has(event)) setRequest((n) => n + 1);
+      else if (reload) setRequest((n) => n + 1);
     });
     return () => data.subscription.unsubscribe();
   }, []);

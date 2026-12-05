@@ -25,7 +25,9 @@ export function firmBadge(
   { enabled, supabaseUrl }: { enabled: boolean; supabaseUrl: string },
 ): FirmBadgeModel | null {
   if (!enabled) return null;
+  if (!firm.logo_path) return { name: firm.name, logo: null };
+  // An invalid key (a bad row) also leaves the name only
   const { src } = safeImageProps(supabaseUrl, "firm-logos", firm.logo_path);
-  if (!src || !firm.logo_path) return { name: firm.name, logo: null };
+  if (!src) return { name: firm.name, logo: null };
   return { name: firm.name, logo: { src, capsule: logoBackdrop(firm.logo_path) === "light" } };
 }

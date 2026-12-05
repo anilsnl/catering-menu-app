@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { settleFailure, visibleAuthState, type Loaded } from "./state.ts";
+import { reloadsProfile, settleFailure, visibleAuthState, type Loaded } from "./state.ts";
 
 const ready: Loaded["state"] = {
   status: "ready",
@@ -55,5 +55,29 @@ describe("settleFailure", () => {
       request: 1,
       state: { status: "error" },
     });
+  });
+});
+
+describe("reloadsProfile (#211)", () => {
+  it("reloads after a user update, whatever the token", () => {
+    expect(reloadsProfile("USER_UPDATED", "t1", "t1", false)).toBe(true);
+  });
+
+  it("reloads on a sign-in with a new token: a real sign-in, here or in another tab", () => {
+    expect(reloadsProfile("SIGNED_IN", "t2", "t1", false)).toBe(true);
+    expect(reloadsProfile("SIGNED_IN", "t1", undefined, false)).toBe(true);
+  });
+
+  it("does not reload when SIGNED_IN repeats the current session (tab refocus)", () => {
+    expect(reloadsProfile("SIGNED_IN", "t1", "t1", false)).toBe(false);
+  });
+
+  it("treats a repeated SIGNED_IN as a retry while the last load failed", () => {
+    expect(reloadsProfile("SIGNED_IN", "t1", "t1", true)).toBe(true);
+  });
+
+  it("never reloads on token refreshes or other events", () => {
+    for (const event of ["TOKEN_REFRESHED", "INITIAL_SESSION", "PASSWORD_RECOVERY", "SIGNED_OUT"] as const)
+      expect(reloadsProfile(event, "t2", "t1", true)).toBe(false);
   });
 });

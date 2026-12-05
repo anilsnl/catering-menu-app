@@ -65,7 +65,12 @@ export function Shell() {
     if (multiple && firm && requested !== firm.id) select(firm.id, { replace: true });
   }, [multiple, firm, requested, select]);
 
-  if (auth.status === "loading") return <p className="admin-loading">{t("common.loading")}</p>;
+  if (auth.status === "loading")
+    return (
+      <p className="admin-loading" role="status">
+        {t("common.loading")}
+      </p>
+    );
   // Valid session, profile not loaded: retry in place, keeping the address
   if (auth.status === "error") return <AuthErrorScreen />;
   if (auth.status !== "ready") return <Navigate to={AUTH_PATHS.login} replace state={{ from: pathname }} />;
