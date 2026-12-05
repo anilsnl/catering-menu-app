@@ -96,6 +96,7 @@ Birden fazla ekranın kullandığı kod ekran klasörlerinde değil, tek yerde:
 | Paket kuralı → menü uyarısı | `apps/admin/src/shared/menuRules.ts` | Haftalık menü |
 | Metin kancası (`t`, `lang`, `text`, `fmt`, dil adları) | `@cma/i18n/react › useLocaleText`; admin'de tenant'a bağlı `shared/useText.ts`, menüde `menu/useText.ts` | Tüm ekranlar; ekrana özel biçimler (gün adları vb.) bunun üstüne kurulur |
 | Telefon genişliği | `@cma/ui › useNarrow` / `useMediaQuery` (720 px, kabukla aynı) | Yemekler, Paketler, Yöneticiler |
+| Web Storage that never throws (in-memory fallback when blocked, #166) | `@cma/config/storage › safeStorage` | Menu (session, QR token, install offer, stale-chunk reload), admin and menu locale preference |
 
 ## Menü girişi (#20)
 
@@ -104,6 +105,7 @@ Birden fazla ekranın kullandığı kod ekran klasörlerinde değil, tek yerde:
 - Girişten önce `firm_login_info(slug, qr)`: firma adı, logo, aydınlatma metni bağlantısı. Yalnızca https bağlantı gösterilir.
 - Menü uygulaması supabase-js kullanmaz. `@cma/supabase/rpc` ile `fetch` → `/rest/v1/rpc/*`. Publishable key yalnızca `apikey` başlığında gider, çerez gönderilmez.
 - Oturum token'ı: "beni hatırla" açıksa `localStorage`, değilse `sessionStorage`. Çıkış sunucuda oturumu siler.
+- Blocked storage (#166): with "Block all cookies" (Safari, Chrome) or a managed-device policy, reading `localStorage`/`sessionStorage` throws. Every storage access goes through `@cma/config/storage › safeStorage("local" | "session")`, which falls back to memory for the page's lifetime. Sign-in and selections still work. "Remember me" is disabled and sent as `false`; a note under it (also the submit button's description) says that closing or reloading the page loses the sign-in and how to allow site data. After a reload the firm must be verified again (QR or firm code, with a variant text saying why). The install offer is not shown (nothing could be remembered), and a stale chunk after a release offers the reload through the update notice instead of reloading by itself (the "reload once" guard cannot persist).
 - No QR token on the device (first launch of an iOS home screen app, cleared storage): the page asks for the firm code instead of calling `firm_login_info`; an invalid token shows the firm code form under the error. The token resolved from the code is stored and never put into the address (#24, › PWA).
 - Hata mesajı tek: yanlış soyad, yanlış hane, pasif çalışan ve çakışma ayırt edilmez (ADR 0003). Kilitte `retry_after`'dan geri sayım.
 - İlk yük JS bütçesi: menü 120 KB, admin 200 KB gzip (`pnpm check:budget`, CI).
@@ -122,7 +124,7 @@ QR okutamayan cihazlar için afişin altında elle yazılan kısa kod (`7Q4-X9M`
 
 - `firms.short_code`: 6 hane, Crockford base32 (0-9 ve I, L, O, U dışındaki harfler; 0/O ve 1/I/L karışmaz), büyük harf ve tiresiz saklanır, benzersiz. Eklemede sunucu üretir.
 - Kod QR token'ına bağlıdır: token hangi yoldan değişirse değişsin (`rotate_firm_qr` ya da doğrudan update) trigger kodu da yeniler; eski QR ve eski kod hemen geçersizdir. Kod tek başına değiştirilemez (`short_code_readonly`).
-- `rotate_firm_qr(firma)`: yalnızca catering yöneticisi (42501); yeni token (128 bit) ve yeni kodu döner. Açık çalışan oturumları sürer.
+- `rotate_firm_qr(firm)`: catering admin only (42501); returns the new token (128 bits) and the new code. Rotating the QR also ends every employee session of the firm (#144, owner decision of 2026-12-05): employees sign in again with the new poster. See "Session revocation" below.
 - `firm_code_login(kod)` oturumsuz: girdi normalize edilir (büyük/küçük harf, tire, boşluk, uzun tire, O → 0, I/L/ı/İ → 1). Dönüş `{ok, slug, qr_token}`; hata biçimi `firm_login_info` ile aynı (`invalid` / `inactive` + firma adı). Kod 30 bit olduğundan IP başına hatalı deneme sınırı vardır (giriş sınırının 4 katı, aynı pencere; `locked` + `retry_after`). Denemeler `app.firm_code_attempts`'te IP özetiyle, en fazla bir gün.
 - Menü: açılış ekranında "Firma kodunu gir" ve `/k/<kod>`; ikisi de `/<slug>?q=<qr_token>` giriş ekranına gider. İstemci normalize'ı `@cma/supabase/firm-code` (sunucuyla aynı kural, Vitest uyumu denetler).
 - Okuma yetkisi değişmedi: `firms` RLS'i firma yetkilisine yalnızca kendi firmalarının satırını (QR token ve kod dahil) verir; afiş buradan çizilir.
@@ -291,6 +293,17 @@ The employee menu and the admin panel (tablets) can be installed to the home scr
 
 Ayrıntı ve gerekçe: ADR 0003 (özel JWT yerine veritabanı RPC'leri).
 
+Session revocation (#144):
+
+- An employee's sessions are deleted when the employee is deactivated or their `last_name`, `phone_last4` or `firm_id` changes (trigger `employees_revoke_sessions`), and a firm's sessions when the firm is deactivated or its QR is rotated, i.e. any change of `qr_token`, through `rotate_firm_qr` or directly (`firms_revoke_sessions`; owner decision of 2026-12-05). The rows are gone, so reactivation does not revive old tokens. `employee_login` holds the matched employee row `FOR SHARE` until it commits (#142), so a change made while a login is in flight either waits for it and then revokes the new session, or commits first and the login fails.
+- `sign_out_employee(id)` deletes every session of one employee and returns how many. Scope as the employees RLS policy: catering admin any employee, firm admin employees of their own firms. Errors: 42501 `forbidden` (no admin role), `not_found` (no such employee in the caller's scope; another firm's employee is not distinguished from a missing one). The admin "Sign out" action is a separate UI change.
+- `settings_audit` entries per employee (`table_name` = `employees`, `row_key` = employee id, `action` = `update`, actor from `app.current_actor()` as in admin management), written by trigger `employees_audit` and by `sign_out_employee`:
+  - credential change: `firm_id` with old and new value; `last_name` and `phone_last4` as `{}` (changed, value withheld: the old values are credentials, and the audit holds no names or digits);
+  - admin sign-out that ended sessions: `{"sessions": {"old": <count>, "new": 0}}`;
+  - anonymization: `{"anonymized_at": {"old": null, "new": <time>}}`.
+- QR rotations are recorded per firm (`table_name` = `firms`, `row_key` = firm id, trigger `firms_audit_qr_rotation`) as `{"qr_token": {}}`: who and when, never the token. `firms_audit` still leaves `qr_token` out.
+- Retention (KVKK): the entries link an employee id to firms and dates, so `anonymize_employee` deletes them and only the anonymization entry (who, when) remains. Until the UI change, the Settings change log shows these entries in its generic form.
+
 Soyad + 4 hane tahmin edilebilir bir anahtar. Bu yüzden firma, soyad ve IP başına deneme sınırı ile geçici kilit zorunludur.
 
 ## Veri modeli
@@ -382,4 +395,5 @@ Envanter `docs/kvkk/veri-envanteri.md`, kararlar ADR 0002 ve ADR 0004.
 
 - `app.purge_old_data()` her gece pg_cron ile çalışır: 90 günden eski giriş denemeleri, süresi dolmuş oturumlar ve `selection_retention_months` (varsayılan 24) aydan eski seçimler silinir.
 - `anonymize_employee(id)`: yalnızca catering admin. Ad, soyad ve son 4 hane silinir, seçimler kalır; günlük sayılar değişmez.
+- Only `anonymize_employee` writes `anonymized_at` (#152). API roles have no INSERT or UPDATE privilege on that column (employees uses per-column grants for `anon`/`authenticated`; a new client-writable column needs its own grant). The `employees_anonymized_guard` trigger (BEFORE INSERT and UPDATE, hint `anonymized_readonly`) rejects any other role that sets it, such as `service_role`, and keeps anonymized rows frozen for everyone. Only the owner roles (`postgres`, `supabase_admin`) may insert an anonymized row, which a backup restore needs; on an anonymized row their only allowed change is completing its erasure (`app.repair_anonymized_employees()`, run by the migration and safe after a restore). Clients cannot upsert employees (`id` is insertable, not updatable); bulk writes go through `import_employees`. In `database.types.ts` the columns clients cannot write are `never` for Insert/Update, edited by hand; `database.types.test.ts` fails `pnpm typecheck` if a regeneration drops them.
 - `public_settings()`: oturumsuz çağrılır, menü giriş ekranına aydınlatma metni bağlantısını (`kvkk_url`) verir. Metin anahtarı `menu.privacyNotice`.

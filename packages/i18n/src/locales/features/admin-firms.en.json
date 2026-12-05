@@ -71,7 +71,7 @@
       },
       "rotate": {
         "title": "Renew QR code",
-        "note": "The old QR code and company code stop working immediately; you'll need to print and put up the new poster. Signed-in employees stay signed in.",
+        "note": "The old QR code and company code stop working immediately; you'll need to print and put up the new poster. Signed-in employees are signed out and sign in again with the new poster.",
         "button": "Renew QR code",
         "confirmTitle": "Renew the QR code?",
         "confirmBody": "A new QR code and a new company code are created for {{firm}}. The QR on printed posters and the code {{code}} stop working immediately.",

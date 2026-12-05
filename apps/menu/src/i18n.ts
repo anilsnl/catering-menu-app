@@ -1,9 +1,11 @@
+import { safeStorage } from "@cma/config/storage";
 import { createI18n } from "@cma/i18n";
 import features from "@cma/i18n/features/menu";
 import tenant from "virtual:tenant";
 
 /**
- * Yalnızca tenant'ın dilleri; sıra: kayıtlı tercih → tarayıcı dili → tenant varsayılanı.
- * Özellik sözlüklerinden yalnızca `menu-*` dosyaları bu uygulamaya girer (#75).
+ * The tenant's locales only; order: stored preference → browser language → tenant default. The preference is
+ * kept in `localStorage`, or in memory when the browser blocks it (#166).
+ * Of the feature dictionaries only the `menu-*` files enter this app (#75).
  */
-export const i18n = createI18n({ ...tenant.i18n, features });
+export const i18n = createI18n({ ...tenant.i18n, features, storage: safeStorage("local") });

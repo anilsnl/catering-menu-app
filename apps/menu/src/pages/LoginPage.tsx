@@ -1,9 +1,9 @@
 import { useTranslation } from "@cma/i18n/react";
 import { Button, DigitInput, GlassCard, Switch, TextField } from "@cma/ui";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { loadMenu } from "../menu/load.ts";
-import { employeeLogin, firmLoginInfo, sessions, type FirmLoginInfo } from "../api.ts";
+import { canRemember, employeeLogin, firmLoginInfo, sessions, type FirmLoginInfo } from "../api.ts";
 import { FirmBadge } from "../components/Brand.tsx";
 import { MenuLayout } from "../components/MenuLayout.tsx";
 import { installMoment } from "../pwa/state.ts";
@@ -57,6 +57,7 @@ function FirmLogin({ slug }: { slug: string }) {
   /** Lock duration (seconds) when the lock started: read out to screen readers once. */
   const [lockedFor, setLockedFor] = useState<number | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  const storageNoteId = useId();
 
   const firmKey = `${slug}|${qr}|${attempt}`;
   useEffect(() => {
@@ -111,7 +112,13 @@ function FirmLogin({ slug }: { slug: string }) {
     setBusy(true);
     setError(null);
     try {
-      const r = await employeeLogin({ slug, qr, lastName: lastName.trim(), last4: digits, remember });
+      const r = await employeeLogin({
+        slug,
+        qr,
+        lastName: lastName.trim(),
+        last4: digits,
+        remember: remember && canRemember,
+      });
       if (r.ok) {
         sessions.save(
           slug,
@@ -142,7 +149,8 @@ function FirmLogin({ slug }: { slug: string }) {
       <MenuLayout title={t("menu.pwa.verify.title")}>
         <GlassCard className="menu-card" padding="lg">
           <h1 className="menu-title">{t("menu.pwa.verify.title")}</h1>
-          <p className="secondary">{t("menu.pwa.verify.body")}</p>
+          {/* Without storage the token is gone after every reload: "type it once" would not hold (#166) */}
+          <p className="secondary">{t(canRemember ? "menu.pwa.verify.body" : "menu.storage.verifyBody")}</p>
           <FirmCodeForm intro={false} onFound={onFirmFound} />
         </GlassCard>
       </MenuLayout>
@@ -225,12 +233,21 @@ function FirmLogin({ slug }: { slug: string }) {
             onChange={(e) => setLastName(e.target.value)}
           />
           <DigitInput label={t("menu.login.last4")} value={digits} onChange={setDigits} />
+          {/* With storage blocked nothing outlives the page, so "remember me" cannot be offered (#166). A disabled
+              switch leaves the tab order, so the reason is a note of its own that also describes the submit button */}
           <Switch
+            className="menu-remember"
             label={t("menu.login.remember")}
-            description={t("menu.login.rememberHint")}
-            checked={remember}
+            description={canRemember ? t("menu.login.rememberHint") : undefined}
+            checked={remember && canRemember}
             onChange={setRemember}
+            disabled={!canRemember}
           />
+          {canRemember ? null : (
+            <p id={storageNoteId} className="menu-help">
+              {t("menu.storage.rememberBlocked")}
+            </p>
+          )}
           {locked && lockedFor ? (
             <div className="menu-error">
               <p className="visually-hidden" role="alert">
@@ -243,7 +260,14 @@ function FirmLogin({ slug }: { slug: string }) {
               {message}
             </p>
           ) : null}
-          <Button type="submit" variant="primary" size="lg" block disabled={!canSubmit}>
+          <Button
+            type="submit"
+            variant="primary"
+            size="lg"
+            block
+            disabled={!canSubmit}
+            aria-describedby={canRemember ? undefined : storageNoteId}
+          >
             {t("menu.login.submit")}
           </Button>
         </form>
