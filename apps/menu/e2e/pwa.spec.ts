@@ -512,28 +512,40 @@ test.describe("installed app", () => {
     page,
   }) => {
     await standalone(page);
-    /** The app is closed and opened again from the home screen: tab storage is empty, device storage stays. */
+    // Closing the app ends its tab session: the next launch starts with empty sessionStorage (cleared before
+    // the app's scripts run) while localStorage stays
+    await page.addInitScript(() => {
+      if (localStorage.getItem("e2e.relaunch") !== "1") return;
+      localStorage.removeItem("e2e.relaunch");
+      sessionStorage.clear();
+    });
     const relaunch = async () => {
-      await page.evaluate(() => sessionStorage.clear());
+      await page.evaluate(() => localStorage.setItem("e2e.relaunch", "1"));
       await page.goto(START);
     };
+    const title = page.getByRole("heading", { level: 1 });
     // Android: Chrome and the installed app share storage, so the token from the QR scan is on the device
     await page.goto(`/${FIRM.slug}?q=${QR}`);
+    await expect(title).toHaveText("Bugün ne yemek istersin?");
     await expect(page.getByText(FIRM.name)).toBeVisible();
     await expect(page).toHaveURL(`${ORIGIN}/${FIRM.slug}`); // the token is removed from the address
 
     await relaunch();
+    await expect(title).toHaveText("Bugün ne yemek istersin?");
     await expect(page.getByText(FIRM.name)).toBeVisible();
 
     // Remember me off: signing in is required again after a relaunch
     await login(page);
+    await expect(dish(page, 0)).toBeVisible(); // the week has loaded: nothing is in flight
     await relaunch();
+    await expect(title).toHaveText("Bugün ne yemek istersin?");
     await expect(page.getByLabel("Soyad")).toBeVisible();
 
     // On: a relaunch goes straight to the menu
     await login(page, { remember: true });
+    await expect(dish(page, 0)).toBeVisible();
     await relaunch();
-    await expect(page.getByRole("heading", { level: 1, name: "Bugün" })).toBeVisible();
+    await expect(title).toHaveText("Bugün");
     await expect(page).toHaveURL(`${ORIGIN}/${FIRM.slug}/menu`);
   });
 
