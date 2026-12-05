@@ -108,8 +108,13 @@ export function applyToggle(
   });
 }
 
-/** Gün kaydedilemedi: sunucu geçmiş günü reddettiyse (#100) ayrı mesaj, değilse genel mesaj. */
+/**
+ * The day could not be saved. The server's day locks get their own message: a past day (#100) and a day whose first
+ * cutoff has passed (#151); anything else gets the generic one.
+ */
 export function saveErrorKey(error: unknown): string {
   const hint = (error as { hint?: string | null } | null)?.hint;
-  return hint === "past_day" ? "admin.settings.calendar.pastError" : "admin.settings.calendar.saveError";
+  if (hint === "past_day") return "admin.settings.calendar.pastError";
+  if (hint === "day_locked") return "admin.settings.calendar.lockedError";
+  return "admin.settings.calendar.saveError";
 }

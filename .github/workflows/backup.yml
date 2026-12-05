@@ -10,17 +10,20 @@ on:
     - cron: "17 1 * * *" # her gün 04:17 (Türkiye)
   workflow_dispatch:
 
-permissions:
-  contents: read
+permissions: {}
 
 jobs:
   tenants:
     name: Tenant listesi
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     outputs:
       slugs: ${{ steps.list.outputs.slugs }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
       - id: list
         run: echo "slugs=$(ls tenants | jq -R . | jq -cs .)" >> "$GITHUB_OUTPUT"
 
@@ -29,12 +32,16 @@ jobs:
     needs: tenants
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
     strategy:
       fail-fast: false
       matrix:
         slug: ${{ fromJson(needs.tenants.outputs.slugs) }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
       # Veritabanına giden gerçek bir istek: proje 7 gün hareketsiz kalıp duraklamasın.
       - name: Veritabanına okuma isteği
         env:
@@ -53,6 +60,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment: tenant-${{ matrix.slug }}
+    # No checkout and no GITHUB_TOKEN use; artifact upload authenticates with the runner's own token.
+    permissions: {}
     strategy:
       fail-fast: false
       matrix:
@@ -69,19 +78,26 @@ jobs:
           if [ -n "$missing" ]; then
             echo "::error::Environment tenant-${{ matrix.slug }} eksik:$missing"; exit 1
           fi
-      - uses: supabase/setup-cli@v1
+      - uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb # v1.7.3
         with:
           version: 3.5.0 # sabit (#86); güncelleme bilinçli bir PR ile
       - name: age kur
         run: sudo apt-get update -qq && sudo apt-get install -y -qq age
-      - name: Döküm (roller, şema, veri)
+      - name: Dump roles, schema and data
         env:
           DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        # Keep the password out of every argv (any process on the runner can read argv): Python reads the URL from the
+        # environment and splits the password off, the CLI gets the URL without it and libpq falls back to PGPASSWORD.
         run: |
+          PGPASSWORD="$(python3 -I -c 'import os, urllib.parse as u; print(u.unquote(u.urlsplit(os.environ["DB_URL"]).password or ""))')"
+          echo "::add-mask::$PGPASSWORD"
+          export PGPASSWORD
+          dump_url="$(python3 -I -c 'import os, urllib.parse as u; p = u.urlsplit(os.environ["DB_URL"]); user, _, host = p.netloc.rpartition("@"); print(p._replace(netloc=user.split(":")[0] + "@" + host).geturl())')"
+          unset DB_URL
           mkdir -p dump
-          supabase db dump --remote="$DB_URL" --role-only -f dump/roles.sql
-          supabase db dump --remote="$DB_URL" -f dump/schema.sql
-          supabase db dump --remote="$DB_URL" --data-only --use-copy -f dump/data.sql
+          supabase db dump --remote="$dump_url" --role-only -f dump/roles.sql
+          supabase db dump --remote="$dump_url" -f dump/schema.sql
+          supabase db dump --remote="$dump_url" --data-only --use-copy -f dump/data.sql
           ls -la dump
           test -s dump/schema.sql && test -s dump/data.sql
       - name: Şifrele
@@ -92,7 +108,7 @@ jobs:
           tar -czf - -C dump . | age -r "$RECIPIENT" -o "$name.tar.gz.age"
           rm -rf dump
           echo "BACKUP_NAME=$name" >> "$GITHUB_ENV"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: yedek-${{ env.BACKUP_NAME }}
           path: ${{ env.BACKUP_NAME }}.tar.gz.age

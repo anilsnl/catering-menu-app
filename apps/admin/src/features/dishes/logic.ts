@@ -158,7 +158,10 @@ export type FutureUsage = {
 /** Result of `deactivate_dish`. */
 export type DeactivateResult = { removed_items: number; removed_selections: number; kept_locked: number };
 
-/** Totals shown in the dialog. "Remove" only touches unlocked days. */
+/**
+ * Totals shown in the dialog. "Remove" only touches unlocked days, and only deletes the choices of published days:
+ * a draft day keeps its choices until the week is published again (#151).
+ */
 export function usageSummary(rows: readonly FutureUsage[]) {
   const open = rows.filter((r) => !r.locked);
   const sum = (list: readonly FutureUsage[]) => list.reduce((n, r) => n + r.selections, 0);
@@ -167,7 +170,7 @@ export function usageSummary(rows: readonly FutureUsage[]) {
     selections: sum(rows),
     locked: rows.length - open.length,
     removable: open.length,
-    removableSelections: sum(open),
+    removableSelections: sum(open.filter((r) => r.published)),
   };
 }
 
