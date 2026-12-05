@@ -37,6 +37,8 @@ export const dbErrorHints = [
   "short_code_readonly",
   // #100 geçmiş gün kilidi
   "past_day",
+  // #99 firma adresi kilidi
+  "slug_readonly",
 ] as const;
 export type DbErrorHint = (typeof dbErrorHints)[number];
 
