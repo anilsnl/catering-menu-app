@@ -109,11 +109,13 @@ export function parseEmployeeSheet(rows: readonly (readonly Cell[])[], aliases: 
 /**
  * Why a split name needs the admin's eye: `many` when the cell has more than two words (the last word was
  * taken as the last name, but it may be two words, e.g. "Ayşe Ak Yıldız"), `single` when there is only one
- * word (a name is missing). `null` for a two-word cell or a file with separate name columns.
+ * word (a name is missing), `empty` when the name cell is empty (the row has only a phone). `null` for a
+ * two-word cell or a file with separate name columns.
  */
-export function nameReview(row: ParsedRow): "many" | "single" | null {
+export function nameReview(row: ParsedRow): "many" | "single" | "empty" | null {
   if (row.full_name === undefined) return null;
   const words = row.full_name.split(" ").filter(Boolean).length;
+  if (words === 0) return "empty";
   return words > 2 ? "many" : words < 2 ? "single" : null;
 }
 
@@ -125,6 +127,9 @@ export const renameRow = (row: ParsedRow, names: { first_name: string; last_name
   first_name: clean(names.first_name),
   last_name: clean(names.last_name),
 });
+
+/** The row with the names as typed in the review, trimmed and with single spaces. */
+export const cleanNames = (row: ParsedRow): ParsedRow => renameRow(row, row);
 
 /** `import_employees` girdisi: alanlar tek tek kurulur, böylece başka hiçbir değer (tam telefon) gitmez. */
 export const toImportPayload = (rows: readonly ParsedRow[]): EmployeeImportRow[] =>

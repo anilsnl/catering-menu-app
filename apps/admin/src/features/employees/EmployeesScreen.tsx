@@ -43,6 +43,15 @@ type Confirm = { kind: "deactivate" | "anonymize"; employee: Employee };
 /** Pencereler kapandıktan sonra: duyuru ve odak (açık modal pencerenin arkası ekran okuyucuya kapalı). */
 type After = { notice?: string; alert?: string; focus?: () => HTMLElement | null };
 
+/**
+ * Who renders the page header. `screen` (firm admin): the screen renders the title and its own search field.
+ * `page` (catering admin, #101): the page renders the header once, with the firm picker and this search
+ * field, so the picker stays the same element when the page switches to "All firms" and keeps focus.
+ */
+type Header =
+  | { header: "screen"; title: string; eyebrow?: ReactNode }
+  | { header: "page"; query: string; onQueryChange: (query: string) => void };
+
 const LIST_TITLE_ID = "emp-list-title";
 const ADD_TITLE_ID = "emp-add-title";
 
@@ -54,20 +63,14 @@ const ADD_TITLE_ID = "emp-add-title";
  */
 export function EmployeesScreen({
   mode,
-  title,
-  eyebrow,
   firm,
-  picker,
   onChanged,
   openEmployeeId,
   onEmployeeOpened,
-}: {
+  ...head
+}: Header & {
   mode: "catering" | "firm";
-  title: string;
-  eyebrow?: ReactNode;
   firm: { id: string; name: string } | null;
-  /** Başlıktaki firma seçici (catering yöneticisi). */
-  picker?: ReactNode;
   /** Bir değişiklik kaydedildi (ör. başlıktaki toplamı yenilemek için). */
   onChanged?: () => void;
   /**
@@ -84,7 +87,9 @@ export function EmployeesScreen({
 
   const [data, setData] = useState<Data>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
-  const [query, setQuery] = useState("");
+  const [ownQuery, setOwnQuery] = useState("");
+  const query = head.header === "page" ? head.query : ownQuery;
+  const setQuery = head.header === "page" ? head.onQueryChange : setOwnQuery;
   const [status, setStatus] = useState<StatusFilter>("active");
   const [editing, setEditing] = useState<{ id: string; session: number } | null>(null);
   const [panelError, setPanelError] = useState("");
@@ -118,6 +123,9 @@ export function EmployeesScreen({
           document.querySelector<HTMLElement>(`[data-employee-id="${e.id}"] .emp-row__actions button`) ??
           listTitle.current,
       };
+    } else {
+      // Moved to another firm or anonymized since the search: say so instead of landing silently
+      setAlert(t("admin.employees.errors.linkedNotFound"));
     }
     onEmployeeOpened?.();
   });
@@ -173,24 +181,18 @@ export function EmployeesScreen({
   const editingEmployee = editing ? (byId.get(editing.id) ?? null) : null;
   const now = new Date();
 
-  const header = (
-    <PageHeader
-      title={title}
-      eyebrow={eyebrow}
-      actions={
-        <div className="emp-header-actions">
-          {picker}
-          <SearchField
-            className="emp-search"
-            label={t("admin.employees.search.label")}
-            placeholder={t("admin.employees.search.placeholder")}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-        </div>
-      }
-    />
-  );
+  const header =
+    head.header === "screen" ? (
+      <PageHeader
+        title={head.title}
+        eyebrow={head.eyebrow}
+        actions={
+          <div className="emp-header-actions">
+            <EmployeeSearchField value={query} onChange={setQuery} />
+          </div>
+        }
+      />
+    ) : null;
 
   const liveRegions = (
     <>
@@ -206,7 +208,7 @@ export function EmployeesScreen({
   if (!firm) {
     return (
       <>
-        <PageHeader title={title} eyebrow={eyebrow} />
+        {head.header === "screen" ? <PageHeader title={head.title} eyebrow={head.eyebrow} /> : null}
         <GlassCard padding="md" className="admin-notice">
           <p>{t(mode === "catering" ? "admin.employees.noFirms" : "admin.employees.noFirm")}</p>
         </GlassCard>
@@ -559,5 +561,25 @@ export function EmployeesScreen({
         }}
       />
     </>
+  );
+}
+
+/** The per-firm list's search (name or last 4 digits, filtered in the browser). */
+export function EmployeeSearchField({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const { t } = useText();
+  return (
+    <SearchField
+      className="emp-search"
+      label={t("admin.employees.search.label")}
+      placeholder={t("admin.employees.search.placeholder")}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+    />
   );
 }

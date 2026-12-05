@@ -1,7 +1,7 @@
 import { axe, axeSummary, hasHorizontalScroll } from "@cma/ui/e2e/axe";
 import type { Page } from "@playwright/test";
 import { F, emp, mockEmployees, pgError, readDownload, xlsx, type Db } from "./employeesMock.ts";
-import { expect, signInAs, test } from "./fixtures.ts";
+import { SUPABASE, expect, signInAs, test } from "./fixtures.ts";
 
 // Çalışanlar (#16), catering yöneticisi; Excel (#17). Supabase taklidi: e2e/employeesMock.ts.
 
@@ -490,7 +490,7 @@ test("ekran görüntüleri (gözle kontrol için)", async ({ page }, info) => {
 // All firms (#101): cross-firm search on the server (`search_employees`)
 // ---------------------------------------------------------------------------
 
-const searchBox = (page: Page) => page.getByRole("searchbox", { name: "Tüm firmalarda çalışan ara" });
+const searchBox = (page: Page) => page.getByRole("searchbox", { name: "Tüm firmalarda ad veya soyad ara" });
 const results = (page: Page) => page.getByRole("region", { name: "Arama sonuçları" });
 const searches = (m: Awaited<ReturnType<typeof mockEmployees>>) =>
   m.calls.rpc.filter((c) => c.fn === "search_employees").map((c) => c.body);
@@ -548,6 +548,30 @@ test("all firms: debounced server search from two letters, firm names in results
   expect(m.calls.gets.length).toBe(gets);
 });
 
+test("all firms: switching the Firma select with the keyboard keeps focus on it and announces the mode", async ({
+  page,
+}) => {
+  await mockEmployees(page, seed());
+  await page.goto(`/calisanlar?firma=${F.aksoy}`);
+  await expect(list(page).getByRole("listitem").first()).toBeVisible();
+  const picker = page.getByRole("combobox", { name: "Firma" });
+  await picker.focus();
+  // "Tüm firmalar" is the option above the first firm
+  await page.keyboard.press("ArrowUp");
+  await expect(page).toHaveURL(/\/calisanlar\?firma=tumu$/);
+  await expect(searchBox(page)).toBeVisible();
+  await expect(picker).toBeFocused();
+  await expect(page.locator("#emp-mode-status")).toHaveText(
+    "Tüm firmalarda arama. Aramak için en az 2 harf yazın.",
+  );
+
+  await page.keyboard.press("ArrowDown");
+  await expect(picker).toHaveValue(F.aksoy);
+  await expect(list(page).getByRole("listitem").first()).toBeVisible();
+  await expect(picker).toBeFocused();
+  await expect(page.locator("#emp-mode-status")).toHaveText("Aksoy Lojistik çalışanları gösteriliyor.");
+});
+
 test("all firms: 1,200 matches are paged 50 at a time with Load more; focus moves to the first new row", async ({
   page,
 }) => {
@@ -570,6 +594,59 @@ test("all firms: 1,200 matches are paged 50 at a time with Load more; focus move
     { p_query: "bulut", p_limit: 50, p_offset: 100 },
   ]);
   expect(m.calls.gets).toEqual([]);
+  await expect(results(page).getByRole("status")).toHaveText("İlk 150 çalışan gösteriliyor.");
+
+  // A failed page keeps the rows and focus on the button; retrying appends the page
+  m.search.fail = true;
+  await more.click();
+  await expect(results(page).getByRole("alert")).toHaveText("Daha fazlası yüklenemedi. Tekrar deneyin.");
+  await expect(results(page).getByRole("listitem")).toHaveCount(150);
+  await expect(more).toBeFocused();
+  m.search.fail = false;
+  await more.click();
+  await expect(results(page).getByRole("listitem")).toHaveCount(200);
+  await expect(results(page).getByRole("alert")).toHaveCount(0);
+});
+
+test("all firms: a late Load more page never takes focus from the search field", async ({ page }) => {
+  await mockEmployees(page, withBulk(seed(), 160));
+  // Registered last, so it answers first: pages at a held offset wait until the test releases them
+  const held = new Map<number, () => void>();
+  const hold = (offset: number) => new Promise<void>((resolve) => held.set(offset, resolve));
+  const gates = new Map([
+    [50, hold(50)],
+    [100, hold(100)],
+  ]);
+  await page.route(`${SUPABASE}/rest/v1/rpc/search_employees`, async (route) => {
+    const offset = (route.request().postDataJSON() as { p_offset?: number }).p_offset ?? 0;
+    await gates.get(offset);
+    await route.fallback();
+  });
+  await page.goto("/calisanlar?firma=tumu&ara=bulut");
+  await expect(results(page).getByRole("listitem")).toHaveCount(50);
+  const more = results(page).getByRole("button", { name: "Daha fazla yükle" });
+
+  // The user goes back to the field while the page loads: the rows are added, focus stays in the field
+  await more.click();
+  await searchBox(page).click();
+  held.get(50)!();
+  await expect(results(page).getByRole("listitem")).toHaveCount(100);
+  await page.waitForTimeout(100);
+  await expect(searchBox(page)).toBeFocused();
+
+  // The user changes the search while the page loads: the late page is dropped and typing goes on
+  await more.click();
+  await searchBox(page).click();
+  await searchBox(page).press("End");
+  await searchBox(page).pressSequentially("x", { delay: 30 });
+  await expect(results(page).getByRole("status")).toHaveText(
+    "“bulutx” ile başlayan ad ya da soyad bulunamadı.",
+  );
+  held.get(100)!();
+  await page.waitForTimeout(100);
+  await searchBox(page).pressSequentially("y", { delay: 30 });
+  await expect(searchBox(page)).toBeFocused();
+  await expect(searchBox(page)).toHaveValue("bulutxy");
 });
 
 test("all firms: no match, a server error with retry, and back to the hint below two letters", async ({
@@ -585,6 +662,7 @@ test("all firms: no match, a server error with retry, and back to the hint below
   m.search.fail = false;
   await results(page).getByRole("button", { name: "Tekrar dene" }).click();
   await expect(results(page).getByRole("listitem")).toHaveCount(2);
+  await expect(results(page).getByRole("heading", { name: "Arama sonuçları" })).toBeFocused();
   await expect(results(page).getByRole("listitem")).toContainText(["Mehmet Kaya", "Selin Kaya"]);
 
   await searchBox(page).fill("k");
@@ -619,20 +697,47 @@ test("all firms: a result opens in its firm with the edit panel; Back returns to
   await page.goBack();
   await expect(page).toHaveURL(/\/calisanlar\?firma=tumu&ara=can$/);
   await expect(results(page).getByRole("listitem")).toHaveCount(1);
+  // The user lands back on the results, not at the top of the page
+  await expect(results(page).getByRole("heading", { name: "Arama sonuçları" })).toBeFocused();
 });
 
-test("screenshots: all firms search (hint, results with Load more, no match, error)", async ({
+test("all firms: a link to an employee no longer in the firm opens the list with a message, no panel", async ({
+  page,
+}) => {
+  await mockEmployees(page, seed());
+  await page.goto(`/calisanlar?firma=${F.nova}&calisan=00000000-0000-0000-0000-0000000fffff`);
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Bağlantıdaki çalışan bu firmada bulunamadı." }),
+  ).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Çalışanı düzenle" })).toHaveCount(0);
+  await expect(page).toHaveURL(new RegExp(`/calisanlar\\?firma=${F.nova}$`));
+  await expect(rowOf(page, "Can Yıldız")).toBeVisible();
+});
+
+test("screenshots: all firms search (hint, results with Load more, failed Load more, no match, error)", async ({
   page,
 }, info) => {
   const m = await mockEmployees(page, withBulk(seed(), 60));
   const shot = (name: string) =>
     page.screenshot({ path: info.outputPath(name), fullPage: true, animations: "disabled" });
+  /** Long lists: the viewport around `target` (a full-page shot of 50 rows on a phone exceeds Chrome's limit). */
+  const shotAt = async (name: string, target: ReturnType<Page["locator"]>) => {
+    await target.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: info.outputPath(name), animations: "disabled" });
+  };
   await page.goto("/calisanlar?firma=tumu");
   await expect(page.getByText(SEARCH_HINT)).toBeVisible();
   await shot("all-firms-hint.png");
   await searchBox(page).fill("bulut");
-  await expect(results(page).getByRole("button", { name: "Daha fazla yükle" })).toBeVisible();
-  await shot("all-firms-results.png");
+  const more = results(page).getByRole("button", { name: "Daha fazla yükle" });
+  await expect(more).toBeVisible();
+  await page.screenshot({ path: info.outputPath("all-firms-results.png"), animations: "disabled" });
+  await shotAt("all-firms-results-end.png", more);
+  m.search.fail = true;
+  await more.click();
+  await expect(results(page).getByRole("alert")).toBeVisible();
+  await shotAt("all-firms-more-error.png", more);
+  m.search.fail = false;
   await searchBox(page).fill("zz");
   await expect(results(page).getByRole("status")).toContainText("bulunamadı");
   await shot("all-firms-empty.png");
@@ -670,7 +775,10 @@ test("Excel with one name column: split shown per row, corrected inline, correct
 
   const check = dialog.getByRole("region", { name: "Kontrol edilecek satırlar: 2" });
   const ayse = check.getByRole("group", { name: "Satır 2: Ayşe Ak Yıldız" });
-  await expect(ayse).toHaveAccessibleDescription("İkiden fazla kelime: soyad iki kelime olabilir.");
+  for (const label of ["Ad", "Soyad"])
+    await expect(ayse.getByLabel(label, { exact: true })).toHaveAccessibleDescription(
+      "İkiden fazla kelime: soyad iki kelime olabilir.",
+    );
   await expect(ayse.getByLabel("Ad", { exact: true })).toHaveValue("Ayşe Ak");
   await expect(ayse.getByLabel("Soyad")).toHaveValue("Yıldız");
   await expect(check.getByRole("group", { name: "Satır 4: Ali Rıza Tan" }).getByLabel("Soyad")).toHaveValue(
@@ -712,22 +820,110 @@ test("Excel with one name column: split shown per row, corrected inline, correct
   expect(db.employees.find((e) => e.last_name === "Ak Yıldız")).toMatchObject({ first_name: "Ayşe" });
 });
 
+test("Excel name review at 390 px: a field focused with Tab is never under the panel footer", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const db = seed();
+  db.firms[0]!.quota = 40;
+  await mockEmployees(page, db);
+  await page.goto(`/calisanlar?firma=${F.aksoy}`);
+  const rows = Array.from({ length: 8 }, (_, i) => [`Ad${i} İkinci Soyad${i}`, `0532 111 22 ${10 + i}`]);
+  await page.getByLabel("Dosya seç").setInputFiles(await xlsx(rows, ["Ad Soyad", "Telefon"]));
+  const dialog = page.getByRole("dialog", { name: "Excel'den içe aktar" });
+  const footer = dialog.locator(".cma-panel__footer");
+  const field = (line: number, label: "Ad" | "Soyad") =>
+    dialog.getByRole("group", { name: `Satır ${line}: ` }).getByLabel(label, { exact: true });
+  await field(2, "Ad").focus();
+  for (let step = 0; step < rows.length * 2; step++) {
+    if (step) await page.keyboard.press("Tab");
+    const focused = await page.locator(":focus").boundingBox();
+    const bar = await footer.boundingBox();
+    expect(focused!.y + focused!.height, `focus step ${step}`).toBeLessThanOrEqual(bar!.y);
+  }
+  await expect(field(rows.length + 1, "Soyad")).toBeFocused();
+});
+
 test("Excel with one name column: a single-word cell is flagged and can be completed", async ({ page }) => {
   const db = seed();
   db.firms[0]!.quota = 20;
   const m = await mockEmployees(page, db);
   await page.goto(`/calisanlar?firma=${F.aksoy}`);
-  await page
-    .getByLabel("Dosya seç")
-    .setInputFiles(await xlsx([["Kaya", "0532 111 22 33"]], ["Adı Soyadı", "Cep telefonu"]));
+  await page.getByLabel("Dosya seç").setInputFiles(
+    await xlsx(
+      [
+        ["Kaya", "0532 111 22 33"],
+        ["", "0532 999 88 77"],
+      ],
+      ["Adı Soyadı", "Cep telefonu"],
+    ),
+  );
   const dialog = page.getByRole("dialog", { name: "Excel'den içe aktar" });
+  await expect(
+    dialog.getByRole("group", { name: "Satır 3:" }).getByLabel("Soyad"),
+  ).toHaveAccessibleDescription("Ad ve soyad boş.");
   const kaya = dialog.getByRole("group", { name: "Satır 2: Kaya" });
-  await expect(kaya).toHaveAccessibleDescription("Tek kelime: ad ya da soyad eksik.");
+  await expect(kaya.getByLabel("Ad", { exact: true })).toHaveAccessibleDescription(
+    "Tek kelime: ad ya da soyad eksik.",
+  );
   await expect(kaya.getByLabel("Ad", { exact: true })).toHaveValue("");
   await kaya.getByLabel("Ad", { exact: true }).fill("Oya");
   await dialog.getByRole("button", { name: "Devam et" }).click();
   await expect(dialog.getByRole("listitem").filter({ hasText: "Eklenecek: 1" })).toBeVisible();
   expect(m.calls.rpc.find((c) => c.fn === "import_employees")?.body.p_rows).toEqual([
     { first_name: "Oya", last_name: "Kaya", last4: "2233" },
+    { first_name: "", last_name: "", last4: "8877" },
   ]);
+});
+
+test("Excel name review: a failed check returns to the names with the corrections kept", async ({
+  page,
+}, info) => {
+  const db = seed();
+  db.firms[0]!.quota = 20;
+  const m = await mockEmployees(page, db);
+  let failures = 1;
+  await page.route(`${SUPABASE}/rest/v1/rpc/import_employees`, (route) =>
+    failures-- > 0 ? route.fulfill({ status: 500, json: { message: "boom" } }) : route.fallback(),
+  );
+  await page.goto(`/calisanlar?firma=${F.aksoy}`);
+  await page
+    .getByLabel("Dosya seç")
+    .setInputFiles(await xlsx([["Ayşe Ak Yıldız", "0532 111 22 33"]], ["Ad Soyad", "Telefon"]));
+  const dialog = page.getByRole("dialog", { name: "Excel'den içe aktar" });
+  const ayse = dialog.getByRole("group", { name: "Satır 2: Ayşe Ak Yıldız" });
+  await ayse.getByLabel("Ad", { exact: true }).fill("Ayşe");
+  await ayse.getByLabel("Soyad").fill("Ak Yıldız");
+  await dialog.getByRole("button", { name: "Devam et" }).click();
+  await expect(dialog.getByRole("alert")).toHaveText(
+    "İşlem tamamlanamadı. Bağlantını kontrol edip tekrar dene.",
+  );
+  await expect(ayse.getByLabel("Ad", { exact: true })).toHaveValue("Ayşe");
+  await expect(ayse.getByLabel("Soyad")).toHaveValue("Ak Yıldız");
+  await page.screenshot({ path: info.outputPath("import-name-split-error.png"), animations: "disabled" });
+
+  await dialog.getByRole("button", { name: "Devam et" }).click();
+  await expect(dialog.getByRole("listitem").filter({ hasText: "Eklenecek: 1" })).toBeVisible();
+  expect(m.calls.rpc.filter((c) => c.fn === "import_employees").map((c) => c.body.p_rows)).toEqual([
+    [{ first_name: "Ayşe", last_name: "Ak Yıldız", last4: "2233" }],
+  ]);
+});
+
+test("Excel name review: a long flagged list renders 50 rows, the rest on request with focus on the first", async ({
+  page,
+}) => {
+  const db = seed();
+  db.firms[0]!.quota = 100;
+  await mockEmployees(page, db);
+  await page.goto(`/calisanlar?firma=${F.aksoy}`);
+  const rows = Array.from({ length: 52 }, (_, i) => [`Ad${i} İkinci Soyad${i}`, `0532 111 ${1000 + i}`]);
+  await page.getByLabel("Dosya seç").setInputFiles(await xlsx(rows, ["Ad Soyad", "Telefon"]));
+  const dialog = page.getByRole("dialog", { name: "Excel'den içe aktar" });
+  const check = dialog.getByRole("region", { name: "Kontrol edilecek satırlar: 52" });
+  await expect(check.getByRole("group")).toHaveCount(50);
+  await check.getByRole("button", { name: "Kalan 2 satırı göster" }).click();
+  await expect(check.getByRole("group")).toHaveCount(52);
+  await expect(
+    check.getByRole("group", { name: "Satır 52: Ad50 İkinci Soyad50" }).getByLabel("Ad", { exact: true }),
+  ).toBeFocused();
 });

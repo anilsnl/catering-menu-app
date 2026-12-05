@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SEARCH_PAGE_SIZE, appendPage, openInFirmSearch, searchTerm, type SearchHit } from "./search.ts";
+import { SEARCH_PAGE_SIZE, appendPage, employeeInFirmSearch, searchTerm, type SearchHit } from "./search.ts";
 
 const hit = (id: string, over: Partial<SearchHit> = {}): SearchHit => ({
   id,
@@ -45,8 +45,8 @@ describe("appendPage", () => {
   });
 });
 
-describe("openInFirmSearch", () => {
+describe("employeeInFirmSearch", () => {
   it("links to the employee in their firm's list", () => {
-    expect(openInFirmSearch(hit("e1", { firm_id: "f2" }))).toBe("?firma=f2&calisan=e1");
+    expect(employeeInFirmSearch(hit("e1", { firm_id: "f2" }))).toBe("?firma=f2&calisan=e1");
   });
 });

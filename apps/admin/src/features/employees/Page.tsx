@@ -5,7 +5,7 @@ import { FIRM_PARAM, resolveFirm } from "../../layout/firmSelection.ts";
 import { PageHeader } from "../../layout/PageHeader.tsx";
 import { AllFirmsSearch } from "./AllFirmsSearch.tsx";
 import { countActiveEmployees, loadFirms } from "./api.ts";
-import { EmployeesScreen } from "./EmployeesScreen.tsx";
+import { EmployeeSearchField, EmployeesScreen } from "./EmployeesScreen.tsx";
 import { ALL_FIRMS, EMPLOYEE_PARAM, SEARCH_PARAM } from "./search.ts";
 import { useText } from "./useText.ts";
 
@@ -16,6 +16,9 @@ type Firms =
  * Employees (#16), catering admin: pick a firm (`?firma=<id>` in the URL; the firm detail links here) to
  * manage its employees, quota and login conflicts. "All firms" (`?firma=tumu`, #101) searches every firm on
  * the server instead; a result opens in its firm with `?calisan=<id>`, which opens the edit panel once.
+ *
+ * The page renders the header with the firm picker once and switches only the content below it, so the
+ * picker keeps focus when it changes the mode (WCAG 3.2.2); the change is announced in a status region.
  */
 export default function EmployeesPage() {
   const { t, fmt } = useText();
@@ -23,6 +26,9 @@ export default function EmployeesPage() {
   const [firms, setFirms] = useState<Firms>({ status: "loading" });
   const [total, setTotal] = useState<number | null>(null);
   const [attempt, setAttempt] = useState(0);
+  /** Search text of the per-firm list; it lives here because the page renders the header. */
+  const [firmQuery, setFirmQuery] = useState("");
+  const [modeNotice, setModeNotice] = useState("");
 
   const loadTotal = useCallback(() => {
     countActiveEmployees()
@@ -100,33 +106,53 @@ export default function EmployeesPage() {
         ...list.map((f) => ({ value: f.id, label: f.name })),
       ]}
       value={allFirms ? ALL_FIRMS : (firm?.id ?? "")}
-      // A new firm or mode starts clean: the search and a pending employee link belong to the previous one
-      onChange={(e) => setParams({ [FIRM_PARAM]: e.target.value }, { replace: true })}
+      onChange={(e) => {
+        const value = e.target.value;
+        // A new firm or mode starts clean: the search and a pending employee link belong to the previous one
+        setParams({ [FIRM_PARAM]: value }, { replace: true });
+        setModeNotice(
+          value === ALL_FIRMS
+            ? t("admin.employees.mode.all")
+            : t("admin.employees.mode.firm", { firm: list.find((f) => f.id === value)?.name ?? "" }),
+        );
+      }}
     />
   ) : null;
 
-  if (allFirms) {
-    return (
-      <AllFirmsSearch
+  return (
+    <>
+      <PageHeader
         title={t("admin.nav.employees")}
         eyebrow={eyebrow}
-        picker={picker}
-        query={params.get(SEARCH_PARAM) ?? ""}
-        onQueryChange={(query) => setParam(SEARCH_PARAM, query)}
+        actions={
+          picker ? (
+            <div className="emp-header-actions">
+              {picker}
+              {allFirms ? null : <EmployeeSearchField value={firmQuery} onChange={setFirmQuery} />}
+            </div>
+          ) : undefined
+        }
       />
-    );
-  }
-
-  return (
-    <EmployeesScreen
-      mode="catering"
-      title={t("admin.nav.employees")}
-      eyebrow={eyebrow}
-      firm={firm}
-      onChanged={loadTotal}
-      picker={picker}
-      openEmployeeId={params.get(EMPLOYEE_PARAM)}
-      onEmployeeOpened={() => setParam(EMPLOYEE_PARAM, null)}
-    />
+      <p id="emp-mode-status" role="status" className="visually-hidden">
+        {modeNotice}
+      </p>
+      {allFirms ? (
+        <AllFirmsSearch
+          query={params.get(SEARCH_PARAM) ?? ""}
+          onQueryChange={(query) => setParam(SEARCH_PARAM, query)}
+        />
+      ) : (
+        <EmployeesScreen
+          mode="catering"
+          header="page"
+          query={firmQuery}
+          onQueryChange={setFirmQuery}
+          firm={firm}
+          onChanged={loadTotal}
+          openEmployeeId={params.get(EMPLOYEE_PARAM)}
+          onEmployeeOpened={() => setParam(EMPLOYEE_PARAM, null)}
+        />
+      )}
+    </>
   );
 }

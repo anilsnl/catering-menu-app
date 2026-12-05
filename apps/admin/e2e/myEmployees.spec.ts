@@ -203,6 +203,6 @@ test("firm admin screen has no all-firms mode and never calls the cross-firm sea
   await expect(page).toHaveURL(new RegExp(`/calisanlarim\\?firma=${F.aksoy}`));
   await expect(names(page)).toHaveText(["Elif Demir", "Mehmet Kaya", "Ayşe Yılmaz"]);
   await expect(page.getByRole("option", { name: "Tüm firmalar" })).toHaveCount(0);
-  await expect(page.getByRole("searchbox", { name: "Tüm firmalarda çalışan ara" })).toHaveCount(0);
+  await expect(page.getByRole("searchbox", { name: "Tüm firmalarda ad veya soyad ara" })).toHaveCount(0);
   expect(m.calls.rpc.filter((c) => c.fn === "search_employees")).toEqual([]);
 });

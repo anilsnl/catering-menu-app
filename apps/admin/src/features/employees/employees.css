@@ -238,6 +238,17 @@
     min-width: 0;
   }
 }
+/* Search results on a narrow card (a phone at 400 % zoom): the link moves under the name, so the name and
+   firm keep the full width */
+@container (max-width: 400px) {
+  .emp-row--hit {
+    grid-template-areas:
+      "avatar text"
+      ". meta"
+      ". actions";
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+}
 
 /* ---------- All firms (#101): server-side search across firms ---------- */
 .emp-all {
@@ -428,12 +439,20 @@
 }
 
 /* ---------- İçe aktarma penceresi ---------- */
-/* Uzun önizlemede onay düğmeleri görünür kalsın */
+/*
+ * The body is the scroll container and the footer sits below it, so the buttons stay visible on a long
+ * preview and a focused field can never be hidden under the footer (WCAG 2.4.11).
+ */
+.emp-import .cma-panel__surface {
+  overflow: hidden;
+}
+.emp-import .cma-panel__body {
+  min-height: 0;
+  overflow: auto;
+}
 .emp-import .cma-panel__footer {
-  position: sticky;
-  bottom: 0;
+  flex: none;
   flex-wrap: wrap;
-  background: var(--glass-bg-panel);
 }
 .emp-import__progress,
 .emp-import__status,
@@ -534,16 +553,16 @@
   padding: 0;
   list-style: none;
 }
+/* Rows are separated by a line, not a filled card: on a fill the inputs would lose their contrast */
 .emp-name {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
   min-width: 0;
   margin: 0;
-  padding: var(--space-3);
+  padding: var(--space-3) 0;
   border: 0;
-  border-radius: var(--radius-md);
-  background: var(--fill-subtle);
+  border-top: 1px solid var(--separator);
 }
 .emp-name__legend {
   float: left; /* keeps the legend inside the padded box instead of on the border */
@@ -562,6 +581,9 @@
 }
 .emp-name__note svg {
   flex: none;
+}
+.emp-names__more {
+  align-self: flex-start;
 }
 .emp-name__fields {
   display: grid;

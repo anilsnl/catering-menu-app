@@ -6,16 +6,21 @@
       "eyebrowEmployees_one": "{{value}} aktif çalışan",
       "eyebrowEmployees_other": "{{value}} aktif çalışan",
       "firmSelect": "Firma",
+      "mode": {
+        "all": "Tüm firmalarda arama. Aramak için en az 2 harf yazın.",
+        "firm": "{{firm}} çalışanları gösteriliyor."
+      },
       "allFirms": {
         "option": "Tüm firmalar",
-        "searchLabel": "Tüm firmalarda çalışan ara",
+        "searchLabel": "Tüm firmalarda ad veya soyad ara",
         "placeholder": "Ad veya soyad",
         "hint": "En az 2 harf yazın. Ad ya da soyadın başından arar.",
         "title": "Arama sonuçları",
         "searching": "Aranıyor…",
-        "found_one": "{{count}} çalışan bulundu.",
-        "found_other": "{{count}} çalışan bulundu.",
-        "showing": "İlk {{shown}} çalışan gösteriliyor.",
+        "found_one": "{{value}} çalışan bulundu.",
+        "found_other": "{{value}} çalışan bulundu.",
+        "showing_one": "İlk {{value}} çalışan gösteriliyor.",
+        "showing_other": "İlk {{value}} çalışan gösteriliyor.",
         "empty": "“{{query}}” ile başlayan ad ya da soyad bulunamadı.",
         "error": "Arama yapılamadı. Bağlantınızı kontrol edin.",
         "more": "Daha fazla yükle",
@@ -133,7 +138,8 @@
         "quota_exceeded": "Kontenjan dolu: bu firmada daha fazla aktif çalışan olamaz. Yer açmak için önce birini pasife alın.",
         "forbidden": "Bu işlem için yetkin yok.",
         "invalid": "Bilgiler geçersiz. Alanları kontrol edin.",
-        "generic": "İşlem tamamlanamadı. Bağlantını kontrol edip tekrar dene."
+        "generic": "İşlem tamamlanamadı. Bağlantını kontrol edip tekrar dene.",
+        "linkedNotFound": "Bağlantıdaki çalışan bu firmada bulunamadı. Listeden arayın."
       },
       "excel": {
         "title": "Excel ile toplu ekle",
@@ -182,8 +188,11 @@
           "row": "Satır {{line}}: {{name}}",
           "many": "İkiden fazla kelime: soyad iki kelime olabilir.",
           "single": "Tek kelime: ad ya da soyad eksik.",
+          "empty": "Ad ve soyad boş.",
           "continue": "Devam et",
-          "edit": "Ad ve soyadı düzenle"
+          "edit": "Ad ve soyadı düzenle",
+          "showFlagged_one": "Kalan {{count}} satırı göster",
+          "showFlagged_other": "Kalan {{count}} satırı göster"
         },
         "doneTitle": "Sonuç",
         "summaryLabel": "Özet",

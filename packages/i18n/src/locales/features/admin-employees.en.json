@@ -6,16 +6,21 @@
       "eyebrowEmployees_one": "{{value}} active employee",
       "eyebrowEmployees_other": "{{value}} active employees",
       "firmSelect": "Company",
+      "mode": {
+        "all": "Search in all companies. Type at least 2 letters to search.",
+        "firm": "Showing {{firm}} employees."
+      },
       "allFirms": {
         "option": "All companies",
-        "searchLabel": "Search employees in all companies",
+        "searchLabel": "Search all companies by first or last name",
         "placeholder": "First or last name",
         "hint": "Type at least 2 letters. Matches the start of a first or last name.",
         "title": "Search results",
         "searching": "Searching…",
-        "found_one": "{{count}} employee found.",
-        "found_other": "{{count}} employees found.",
-        "showing": "Showing the first {{shown}} employees.",
+        "found_one": "{{value}} employee found.",
+        "found_other": "{{value}} employees found.",
+        "showing_one": "Showing the first {{value}} employee.",
+        "showing_other": "Showing the first {{value}} employees.",
         "empty": "No first or last name starts with “{{query}}”.",
         "error": "Couldn't search. Check your connection.",
         "more": "Load more",
@@ -133,7 +138,8 @@
         "quota_exceeded": "Quota is full: this company cannot have more active employees. Deactivate someone first to make room.",
         "forbidden": "You are not allowed to do this.",
         "invalid": "The details are invalid. Please check the fields.",
-        "generic": "Could not complete. Check your connection and try again."
+        "generic": "Could not complete. Check your connection and try again.",
+        "linkedNotFound": "The linked employee is not in this company. Search the list."
       },
       "excel": {
         "title": "Bulk add from Excel",
@@ -182,8 +188,11 @@
           "row": "Row {{line}}: {{name}}",
           "many": "More than two words: the last name may be two words.",
           "single": "One word: the first or last name is missing.",
+          "empty": "First and last name are empty.",
           "continue": "Continue",
-          "edit": "Edit first and last names"
+          "edit": "Edit first and last names",
+          "showFlagged_one": "Show the other {{count}} row",
+          "showFlagged_other": "Show the other {{count}} rows"
         },
         "doneTitle": "Result",
         "summaryLabel": "Summary",

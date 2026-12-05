@@ -4,6 +4,7 @@ import {
   MAX_IMPORT_ROWS,
   exportRows,
   groupImportResult,
+  cleanNames,
   nameReview,
   parseEmployeeSheet,
   problemRows,
@@ -144,9 +145,10 @@ describe("name split of a single name column (#101)", () => {
     return r.rows[0];
   };
 
-  it("flags rows whose split is a guess: more than two words, or a single word", () => {
+  it("flags rows whose split is a guess: more than two words, a single word, or no name at all", () => {
     expect(nameReview(fromCell("Ayşe Ak Yıldız"))).toBe("many");
     expect(nameReview(fromCell("Kaya"))).toBe("single");
+    expect(nameReview(fromCell(""))).toBe("empty");
     expect(nameReview(fromCell("Ayşe Yılmaz"))).toBeNull();
     expect(nameReview({ line: 2, first_name: "Ayşe Nur", last_name: "Ak Yıldız", last4: "2233" })).toBeNull();
   });
@@ -167,6 +169,11 @@ describe("name split of a single name column (#101)", () => {
       last4: "2233",
       full_name: "Ayşe Ak Yıldız",
     });
+  });
+
+  it("cleans names typed in the review the same way as a correction", () => {
+    const typed = { ...fromCell("Ayşe Ak Yıldız"), first_name: " Ayşe ", last_name: "Ak  Yıldız " };
+    expect(cleanNames(typed)).toEqual(renameRow(typed, { first_name: "Ayşe", last_name: "Ak Yıldız" }));
   });
 
   it("sends the corrected names and never the original cell", () => {

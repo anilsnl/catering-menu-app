@@ -5,7 +5,7 @@ import { importEmployees } from "./api.ts";
 import {
   groupImportResult,
   MAX_IMPORT_ROWS,
-  renameRow,
+  cleanNames,
   toImportPayload,
   type ImportGroups,
   type ParsedRow,
@@ -23,8 +23,15 @@ type Step =
   | { step: "names"; rows: ParsedRow[]; error?: string }
   | { step: "checking"; count: number }
   | { step: "error"; message: string }
-  | { step: "preview"; rows: ParsedRow[]; groups: ImportGroups; writeError?: string }
-  | { step: "writing"; rows: ParsedRow[]; groups: ImportGroups }
+  | {
+      step: "preview";
+      rows: ParsedRow[];
+      groups: ImportGroups;
+      /** The names were reviewed first (single name column), so the preview can go back to them. */
+      fullNameColumn: boolean;
+      writeError?: string;
+    }
+  | { step: "writing"; rows: ParsedRow[]; groups: ImportGroups; fullNameColumn: boolean }
   | { step: "done"; groups: ImportGroups };
 
 const ORDER: { status: EmployeeImportStatus; tone: StatusTone }[] = [
@@ -38,7 +45,8 @@ const ORDER: { status: EmployeeImportStatus; tone: StatusTone }[] = [
 
 const P = "admin.employees.import.";
 
-type Session = { active: boolean };
+/** One file's run: deactivated on close or when another file is chosen, so late answers are dropped. */
+type Run = { active: boolean };
 
 /**
  * Bulk add from Excel (#17). The file is read in the browser and the phone cell is cut to its last 4 digits;
@@ -64,29 +72,32 @@ export function ImportPanel({
 }) {
   const { t, i18n } = useText();
   const [state, setState] = useState<Step>({ step: "reading" });
-  /** The current file's session; it is deactivated on close or a new file, so late answers are dropped. */
-  const session = useRef<Session>({ active: false });
+  const run = useRef<Run>({ active: false });
   /** Step heading that receives focus after the admin moves between the names and the preview. */
   const heading = useRef<HTMLHeadingElement>(null);
   const focusHeading = useRef(false);
 
-  /** Dry run of the rows; from the name review, a failure returns there with the corrections kept. */
-  async function check(rows: ParsedRow[], current: Session, fromNames: boolean) {
+  /**
+   * Dry run of the rows. After a name review (`fullNameColumn`) a failure returns to the review with the
+   * corrections kept; otherwise it ends in the error step.
+   */
+  async function check(rows: ParsedRow[], current: Run, { fullNameColumn }: { fullNameColumn: boolean }) {
     setState({ step: "checking", count: rows.length });
     try {
       const result = await importEmployees(firmId, toImportPayload(rows), true);
-      if (current.active) setState({ step: "preview", rows, groups: groupImportResult(result, rows) });
+      if (current.active)
+        setState({ step: "preview", rows, groups: groupImportResult(result, rows), fullNameColumn });
     } catch (err) {
       if (!current.active) return;
       const message = t(errorKey(err));
-      setState(fromNames ? { step: "names", rows, error: message } : { step: "error", message });
+      setState(fullNameColumn ? { step: "names", rows, error: message } : { step: "error", message });
     }
   }
 
   useEffect(() => {
     if (!file) return;
-    const current: Session = { active: true };
-    session.current = current;
+    const current: Run = { active: true };
+    run.current = current;
     const set = (s: Step) => current.active && setState(s);
     set({ step: "reading" });
     void (async () => {
@@ -97,7 +108,7 @@ export function ImportPanel({
         return;
       }
       if (parsed.fullNameColumn) set({ step: "names", rows: parsed.rows });
-      else await check(parsed.rows, current, false);
+      else await check(parsed.rows, current, { fullNameColumn: false });
     })();
     return () => {
       current.active = false;
@@ -125,11 +136,7 @@ export function ImportPanel({
   function confirmNames() {
     if (state.step !== "names") return;
     focusHeading.current = true;
-    void check(
-      state.rows.map((r) => renameRow(r, r)),
-      session.current,
-      true,
-    );
+    void check(state.rows.map(cleanNames), run.current, { fullNameColumn: true });
   }
 
   function editNames() {
@@ -140,8 +147,8 @@ export function ImportPanel({
 
   async function write() {
     if (state.step !== "preview") return;
-    const { rows, groups } = state;
-    setState({ step: "writing", rows, groups });
+    const { rows, groups, fullNameColumn } = state;
+    setState({ step: "writing", rows, groups, fullNameColumn });
     try {
       // Önizlemedeki satırların aynısı; sunucu yeniden denetler (kontenjan bu arada dolmuş olabilir)
       const result = await importEmployees(firmId, toImportPayload(rows), false);
@@ -149,7 +156,7 @@ export function ImportPanel({
       setState({ step: "done", groups: final });
       onDone(final);
     } catch (err) {
-      setState({ step: "preview", rows, groups, writeError: t(errorKey(err)) });
+      setState({ step: "preview", rows, groups, fullNameColumn, writeError: t(errorKey(err)) });
     }
   }
 
@@ -171,9 +178,9 @@ export function ImportPanel({
   const section = (key: string, rows: ReportRow[], reason?: (r: ReportRow) => string, tone = "") =>
     rows.length ? (
       <section className={`emp-import__section ${tone}`} aria-labelledby={`emp-import-${key}`}>
-        <h3 id={`emp-import-${key}`} className="emp-import__title">
+        <h4 id={`emp-import-${key}`} className="emp-import__title">
           {t(`${P}sections.${key}`, { count: rows.length })}
-        </h3>
+        </h4>
         <ul className="emp-import__rows">{rows.map((r) => line(r, reason?.(r)))}</ul>
       </section>
     ) : null;
@@ -219,7 +226,7 @@ export function ImportPanel({
         <h3 ref={heading} tabIndex={-1} className="emp-import__heading">
           {t(state.step === "done" ? `${P}doneTitle` : `${P}previewTitle`)}
         </h3>
-        {state.step === "preview" && state.rows.some((r) => r.full_name !== undefined) ? (
+        {state.step === "preview" && state.fullNameColumn ? (
           <Button className="emp-import__edit-names" onClick={editNames}>
             {t(`${P}names.edit`)}
           </Button>
@@ -251,9 +258,9 @@ export function ImportPanel({
               <WarningIcon />
             </span>
             <div>
-              <h3 id="emp-import-conflict" className="emp-import__title">
+              <h4 id="emp-import-conflict" className="emp-import__title">
                 {t(`${P}conflictTitle`, { count: groups.loginConflicts.length })}
-              </h3>
+              </h4>
               <p className="emp-import__warning-text">{t(`${P}conflictBody`)}</p>
               <ul className="emp-import__rows">{groups.loginConflicts.map((r) => line(r))}</ul>
             </div>

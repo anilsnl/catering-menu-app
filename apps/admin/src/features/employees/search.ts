@@ -42,6 +42,6 @@ export function appendPage(
   };
 }
 
-/** Search string that opens the employee in their firm's list, with the edit panel open. */
-export const openInFirmSearch = (hit: Pick<SearchHit, "id" | "firm_id">) =>
+/** Query string of the link to an employee in their firm's list, where their edit panel opens. */
+export const employeeInFirmSearch = (hit: Pick<SearchHit, "id" | "firm_id">) =>
   `?${new URLSearchParams({ [FIRM_PARAM]: hit.firm_id, [EMPLOYEE_PARAM]: hit.id })}`;
