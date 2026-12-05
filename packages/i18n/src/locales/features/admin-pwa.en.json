@@ -1,0 +1,10 @@
+{
+  "admin": {
+    "pwa": {
+      "update": {
+        "ready": "A new version of the panel is ready. Save any unsaved changes first.",
+        "reload": "Reload"
+      }
+    }
+  }
+}

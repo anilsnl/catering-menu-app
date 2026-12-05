@@ -1,9 +1,15 @@
 ---
-import { t, type Locale } from "@cma/i18n";
-import Base from "../../layouts/Base.astro";
 import tenant from "virtual:tenant";
+import Header from "../../components/Header.astro";
+import Hero from "../../components/Hero.astro";
+import Sections from "../../components/Sections.astro";
+import { textFor } from "../../i18n.ts";
+import Base from "../../layouts/Base.astro";
+import { getContent } from "../../lib/data.ts";
+import { localBusiness, pathFor } from "../../lib/seo.ts";
+import { buildView } from "../../lib/view.ts";
 
-// Varsayılan dil kökte, diğer diller /<dil>/ altında. Yalnızca tenant'ın dilleri üretilir.
+// The default locale lives at the root, others under /<locale>/. Only the tenant's locales are built.
 export function getStaticPaths() {
   return tenant.i18n.locales.map((lang) => ({
     params: { locale: lang === tenant.i18n.defaultLocale ? undefined : lang },
@@ -11,16 +17,61 @@ export function getStaticPaths() {
   }));
 }
 
-const { lang } = Astro.props as { lang: Locale };
-const fallback = tenant.i18n.defaultLocale;
+const { lang } = Astro.props as { lang: string };
+const t = textFor(lang);
+const content = await getContent();
+const view = buildView(content, tenant, lang);
+
+const site = Astro.site?.href ?? `https://${tenant.domains.root}/`;
+const url = new URL(pathFor(lang, tenant.i18n.defaultLocale), site).href;
+const description = view.slogan
+  ? `${view.slogan}. ${t("landing.site.meta.description", { name: tenant.name })}`
+  : t("landing.site.meta.description", { name: tenant.name });
+const title = `${view.slogan || t("landing.title")} · ${tenant.name}`;
+const hasContact = view.contacts.length > 0 || !!view.address || !!view.mapUrl;
+
+const jsonLd = localBusiness({
+  name: tenant.name,
+  url,
+  description: view.slogan || null,
+  logo: tenant.brand.logo ? new URL(tenant.brand.logo, site).href : null,
+  images: view.slides.slice(0, 3).map((s) => s.src),
+  telephone: view.phone?.e164 ?? null,
+  address: view.address,
+  mapUrl: view.mapUrl,
+  languages: tenant.i18n.locales,
+  contacts: view.contacts.map((c) => ({ name: c.name, title: c.title, telephone: c.phone?.e164, email: c.email })),
+});
 ---
 
-<Base lang={lang} title={t("landing.title", lang, fallback)}>
-  <main class="app-shell">
-    <section class="glass card">
-      <p class="secondary">{tenant.name}</p>
-      <h1 class="large-title">{t("landing.title", lang, fallback)}</h1>
-      <p class="secondary">{t("common.scaffoldNote", lang, fallback)}</p>
-    </section>
+<Base lang={lang} title={title} description={description} image={view.slides[0]?.src} jsonLd={jsonLd}>
+  <a class="lp-skip" href="#main">{t("common.skipToContent")}</a>
+  <Header lang={lang} t={t} loginUrl={view.loginUrl} />
+  <main id="main" class="lp-main" data-has-bar={view.whatsapp || view.phone ? "true" : undefined}>
+    <Hero view={view} t={t} heading={view.slogan || t("landing.title")} contactHref={hasContact ? "#contact" : null} />
+    <Sections view={view} t={t} hasContact={hasContact} />
   </main>
+  <footer class="lp-footer">
+    <span>{t("landing.site.footer.rights", { year: new Date().getFullYear(), name: tenant.name })}</span>
+    <a href={view.loginUrl}>{t("landing.site.nav.login")}</a>
+  </footer>
+  {
+    (view.whatsapp || view.phone) && (
+      <nav class="lp-bar" aria-label={t("landing.site.bar.label")}>
+        {view.phone && (
+          <a class="lp-btn lp-btn--glass lp-bar__call" href={view.phone.tel}>
+            {t("landing.site.bar.call")}
+          </a>
+        )}
+        {view.whatsapp && (
+          <a class="lp-btn lp-btn--wa lp-bar__wa" href={view.whatsapp} rel="noopener">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+              <path d="M4 20l1.4-4A8 8 0 1 1 8 18.6L4 20z" />
+            </svg>
+            <span class="lp-bar__label">{t("landing.site.bar.whatsapp")}</span>
+          </a>
+        )}
+      </nav>
+    )
+  }
 </Base>

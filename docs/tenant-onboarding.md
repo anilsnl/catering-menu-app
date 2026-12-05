@@ -77,6 +77,21 @@ cp tenants/aroma-yemek/tenant.json tenants/<slug>/tenant.json
 
 `tenant.json`'da `slug`, `name`, `domains.root`, `brand.accent`, `supabase.projectRef`, `supabase.url`, `supabase.anonKey` (publishable key: *Project Settings › API Keys*), `supabase.region`, `cloudflare.accountId`, `cloudflare.zoneName` değiştirilir. Marka dosyaları `assets/` altına: `logo.svg`, `logo-dark.svg`, `favicon.png`.
 
+PWA icons (`brand.appIcons`, #24) are rendered from `app-icon.svg` and `app-icon-maskable.svg`, drawn by the developer from the customer's logo symbol:
+
+```bash
+cd tenants/<slug>/assets
+# app-icon.svg: icon with rounded corners; app-icon-maskable.svg: the same drawing on a full-bleed square,
+# symbol inside the central 80% circle (Android applies the mask itself)
+rsvg-convert -w 192 -h 192 app-icon.svg -o app-icon-192.png
+rsvg-convert -w 512 -h 512 app-icon.svg -o app-icon-512.png
+rsvg-convert -w 512 -h 512 app-icon-maskable.svg -o app-icon-maskable-512.png
+# iOS: 180 px, square and opaque (iOS rounds the corners itself and renders transparent pixels black)
+rsvg-convert -w 180 -h 180 -b "<background color>" app-icon-maskable.svg -o apple-touch-icon.png
+```
+
+The build and `pnpm tenant:validate` check the sizes.
+
 `slug` alanı klasör adıyla aynı olmalı. Marka yolları (`brand.logo`, `brand.favicon`, …) `tenants/<slug>/` altına göre yazılır.
 
 ```bash

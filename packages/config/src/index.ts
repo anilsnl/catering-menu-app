@@ -58,6 +58,19 @@ export const tenantSchema = z
         favicon: tenantFile,
         ogImage: tenantFile.optional(),
         accent: z.string().regex(/^#[0-9A-Fa-f]{6}$/),
+        /**
+         * PWA icons (square PNG): manifest and iOS home screen (#24). Sizes are checked at build time.
+         * Without them the app cannot be installed; `tenant:validate --strict` fails.
+         */
+        appIcons: z
+          .object({
+            any192: tenantFile,
+            any512: tenantFile,
+            maskable512: tenantFile,
+            appleTouch: tenantFile,
+          })
+          .strict()
+          .optional(),
       })
       .strict(),
     supabase: z
@@ -222,8 +235,9 @@ export function toPublicTenant(
 
 /** Tenant klasörüne göre marka dosyaları (kopyalanacaklar). */
 export function brandFiles(t: TenantConfig): string[] {
-  const { logo, logoDark, favicon, ogImage } = t.brand;
-  return [logo, logoDark, favicon, ogImage].filter((p): p is string => Boolean(p));
+  const { logo, logoDark, favicon, ogImage, appIcons } = t.brand;
+  const files = [logo, logoDark, favicon, ogImage, ...Object.values(appIcons ?? {})];
+  return [...new Set(files.filter((p): p is string => Boolean(p)))];
 }
 
 /** Var olmayan marka dosyaları (repo köküne göre yol). */

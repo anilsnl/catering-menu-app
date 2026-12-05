@@ -14,7 +14,15 @@ const focusInput = () => document.getElementById(INPUT_ID)?.focus();
  * QR okutamayan cihaz için firma kodu (#77). Tek, büyük alan; yazarken büyük harf ve otomatik tire.
  * Biçimsiz kod sunucuya gitmez; geçerliyse firmanın giriş ekranına geçilir.
  */
-export function FirmCodeForm() {
+export function FirmCodeForm({
+  intro = true,
+  onFound,
+}: {
+  /** Show the "or" divider, heading and hint; off where the page itself asks for the code. */
+  intro?: boolean;
+  /** Called with the resolved firm instead of opening its sign-in page (default). */
+  onFound?: (slug: string, qr: string) => void;
+} = {}) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [value, setValue] = useState("");
@@ -35,7 +43,8 @@ export function FirmCodeForm() {
     try {
       const r = await firmCodeLogin(code);
       if (r.ok) {
-        navigate(loginPath(r.slug, r.qr_token));
+        if (onFound) onFound(r.slug, r.qr_token);
+        else navigate(loginPath(r.slug, r.qr_token));
         return;
       }
       setError(codeErrorMessage(t, r));
@@ -48,14 +57,22 @@ export function FirmCodeForm() {
   }
 
   return (
-    <section className="menu-code" aria-labelledby="firm-code-title">
-      <p className="menu-code__or" aria-hidden="true">
-        <span>{t("menu.code.or")}</span>
-      </p>
-      <h2 id="firm-code-title" className="menu-code__title">
-        {t("menu.code.title")}
-      </h2>
-      <p className="secondary">{t("menu.code.body")}</p>
+    <section
+      className="menu-code"
+      aria-labelledby={intro ? "firm-code-title" : undefined}
+      aria-label={intro ? undefined : t("menu.code.title")}
+    >
+      {intro ? (
+        <>
+          <p className="menu-code__or" aria-hidden="true">
+            <span>{t("menu.code.or")}</span>
+          </p>
+          <h2 id="firm-code-title" className="menu-code__title">
+            {t("menu.code.title")}
+          </h2>
+          <p className="secondary">{t("menu.code.body")}</p>
+        </>
+      ) : null}
       <form className="menu-form" onSubmit={(e) => void submit(e)} noValidate>
         <TextField
           id={INPUT_ID}

@@ -16,22 +16,22 @@ set default_workdays = '{1,2,3,4,5}', default_cutoff_time = '10:30', timezone = 
 where id;
 
 -- Kapanış saati: firmada boşsa tenant varsayılanı, değişince yeni değer
-select is(public.selection_deadline('00000000-0000-0000-0000-00000000f001', '2027-05-03'),
-  '2027-05-03 10:30:00+03'::timestamptz, 'firma kapanışı boş: varsayılan 10:30');
+select is(public.selection_deadline('00000000-0000-0000-0000-00000000f001', '2094-05-03'),
+  '2094-05-03 10:30:00+03'::timestamptz, 'firma kapanışı boş: varsayılan 10:30');
 update public.tenant_settings set default_cutoff_time = '11:15' where id;
-select is(public.selection_deadline('00000000-0000-0000-0000-00000000f001', '2027-05-03'),
-  '2027-05-03 11:15:00+03'::timestamptz, 'varsayılan değişince kapanış yeni saati kullanır');
-select is(public.selection_deadline('00000000-0000-0000-0000-00000000f002', '2027-05-03'),
-  '2027-05-03 09:45:00+03'::timestamptz, 'kendi kapanış saati olan firma etkilenmez');
+select is(public.selection_deadline('00000000-0000-0000-0000-00000000f001', '2094-05-03'),
+  '2094-05-03 11:15:00+03'::timestamptz, 'varsayılan değişince kapanış yeni saati kullanır');
+select is(public.selection_deadline('00000000-0000-0000-0000-00000000f002', '2094-05-03'),
+  '2094-05-03 09:45:00+03'::timestamptz, 'kendi kapanış saati olan firma etkilenmez');
 
 -- Servis takvimi: kapatılan iş günü kapalı, açılan hafta sonu açık; varsayılan günler değişince de
 insert into public.service_days (day, is_open, note) values
-  ('2027-05-19', false, 'Bayram'), ('2027-05-01', true, 'Telafi');
-select ok(not public.is_service_day('2027-05-19'), 'takvimde kapatılan Çarşamba kapalı');
-select ok(public.is_service_day('2027-05-01'), 'takvimde açılan Cumartesi açık');
-select ok(not public.is_service_day('2027-05-08'), 'açılmamış Cumartesi kapalı');
+  ('2094-05-19', false, 'Bayram'), ('2094-05-01', true, 'Telafi');
+select ok(not public.is_service_day('2094-05-19'), 'takvimde kapatılan Çarşamba kapalı');
+select ok(public.is_service_day('2094-05-01'), 'takvimde açılan Cumartesi açık');
+select ok(not public.is_service_day('2094-05-08'), 'açılmamış Cumartesi kapalı');
 update public.tenant_settings set default_workdays = '{1,2,3,4,5,6}' where id;
-select ok(public.is_service_day('2027-05-08'), 'Cumartesi varsayılan iş günü olunca açık');
+select ok(public.is_service_day('2094-05-08'), 'Cumartesi varsayılan iş günü olunca açık');
 
 select * from finish();
 rollback;
