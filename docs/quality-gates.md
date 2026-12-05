@@ -22,7 +22,8 @@ Turkish is product content and stays where users see it:
 - tenant data (`tenants/<slug>/tenant.json`, assets) and database content (dish names, notes);
 - user-facing URL paths and query parameters (`/calisanlar`, `?firma=`), defined once as constants;
 - string literals that assert Turkish UI text in e2e tests, and fixtures that exercise Turkish normalization;
-- immutable sources in `knowledge/raw/` (quoted verbatim, with an English summary).
+- immutable sources in `knowledge/raw/` (quoted verbatim, with an English summary);
+- e-mail templates sent to users (`supabase/templates/`).
 
 User-facing error text lives in dictionaries; the database raises English messages with a stable `hint` code that the
 UI maps to a dictionary key. Applied migrations are never edited; Turkish left in older code is translated by separate
