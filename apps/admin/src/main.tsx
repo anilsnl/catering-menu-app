@@ -7,6 +7,7 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import { App } from "./App";
 import { AuthProvider } from "./auth/AuthProvider";
+import { AppErrorBoundary } from "./errors/fallbacks";
 import { i18n } from "./i18n";
 import { UpdateToast } from "./pwa/UpdateToast";
 import { startServiceWorker } from "./pwa/update";
@@ -20,12 +21,14 @@ if (!root) throw new Error("#root bulunamadı");
 createRoot(root).render(
   <StrictMode>
     <I18nextProvider i18n={i18n}>
-      <BrowserRouter>
-        <AuthProvider>
-          <App />
-        </AuthProvider>
-        <UpdateToast />
-      </BrowserRouter>
+      <AppErrorBoundary>
+        <BrowserRouter>
+          <AuthProvider>
+            <App />
+          </AuthProvider>
+          <UpdateToast />
+        </BrowserRouter>
+      </AppErrorBoundary>
     </I18nextProvider>
   </StrictMode>,
 );

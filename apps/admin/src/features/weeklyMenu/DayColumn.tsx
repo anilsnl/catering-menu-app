@@ -1,22 +1,12 @@
 import { DishImage, IconButton, StatusPill } from "@cma/ui";
-import { imageUrl } from "@cma/supabase/images";
+import { safeImageProps } from "@cma/supabase/images";
 import { useId } from "react";
 import tenant from "virtual:tenant";
-import type { Category, Dish, MenuItem } from "./api.ts";
+import type { Category, MenuItem } from "./api.ts";
 import { MoreIcon, PlusIcon } from "./icons.tsx";
 import { groupOf, moveTargets } from "./order.ts";
 import type { Text } from "./useText.ts";
 import type { IsoDate } from "./week.ts";
-
-/** Küçük yemek görseli; anahtar geçersizse tabak yer tutucusu. */
-export function dishThumb(dish: Pick<Dish, "image_path">): string | null {
-  if (!dish.image_path) return null;
-  try {
-    return imageUrl(tenant.supabase.url, "dishes", dish.image_path, 400);
-  } catch {
-    return null;
-  }
-}
 
 export function DishTags({ tags, tx }: { tags: string[]; tx: Text }) {
   const known = tags.filter((tag) => ["vegetarian", "vegan", "gluten_free", "spicy"].includes(tag));
@@ -187,7 +177,12 @@ function ItemRow(
   return (
     <li className="wm-item-wrap">
       <div className="wm-item">
-        <DishImage src={dishThumb(item.dish)} alt="" size="sm" className="wm-item__img" />
+        <DishImage
+          {...safeImageProps(tenant.supabase.url, "dishes", item.dish.image_path)}
+          alt=""
+          size="sm"
+          className="wm-item__img"
+        />
         <span className="wm-item__text">
           <span className="wm-item__name">{name}</span>
           <DishTags tags={item.dish.tags} tx={tx} />

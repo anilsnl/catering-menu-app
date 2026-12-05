@@ -1,4 +1,4 @@
-import { imageSrcSet, imageUrl } from "@cma/supabase/images";
+import { safeImageProps } from "@cma/supabase/images";
 import { Button, DishImage } from "@cma/ui";
 import { useEffect, useId, useState } from "react";
 import tenant from "virtual:tenant";
@@ -74,11 +74,10 @@ export function CoverField({
           alt={alt}
           {...(local
             ? { src: local }
-            : {
-                src: imageUrl(tenant.supabase.url, "packages", value, 800),
-                srcSet: imageSrcSet(tenant.supabase.url, "packages", value),
+            : safeImageProps(tenant.supabase.url, "packages", value, {
+                size: 800,
                 sizes: "(max-width: 720px) 100vw, 400px",
-              })}
+              }))}
         />
       ) : null}
       <div className="pk-cover__actions">

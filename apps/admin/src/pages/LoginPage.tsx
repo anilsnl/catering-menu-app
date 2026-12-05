@@ -2,6 +2,7 @@ import { useTranslation } from "@cma/i18n/react";
 import { Button, TextField } from "@cma/ui";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Navigate } from "react-router-dom";
+import { AuthErrorScreen } from "../auth/AuthErrorScreen.tsx";
 import { useAuth } from "../auth/AuthProvider.tsx";
 import { AUTH_PATHS, homeFor } from "../navigation.ts";
 import { supabase } from "../supabase.ts";
@@ -58,6 +59,8 @@ export function LoginPage() {
     if (err && err.status === 429) setError(t("admin.auth.error"));
     else setMode("sent");
   }
+
+  if (auth.status === "error") return <AuthErrorScreen />;
 
   if (auth.status === "noProfile") {
     return (

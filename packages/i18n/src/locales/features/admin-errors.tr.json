@@ -1,0 +1,12 @@
+{
+  "admin": {
+    "errors": {
+      "authTitle": "Hesap bilgilerin alınamadı",
+      "authBody": "Oturumun açık ama hesap bilgilerin yüklenemedi. İnternet bağlantını kontrol edip tekrar dene.",
+      "page": "Bu sayfa gösterilirken bir sorun oluştu. Tekrar dene; sorun sürerse sayfayı yenile.",
+      "appTitle": "Bir sorun oluştu",
+      "appBody": "Panel beklenmedik bir hatayla karşılaştı. Sayfayı yenileyip tekrar dene.",
+      "reload": "Sayfayı yenile"
+    }
+  }
+}

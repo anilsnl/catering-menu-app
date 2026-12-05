@@ -1,6 +1,6 @@
 // Co-branding (#23): catering ana marka, abone firma küçük "<Firma> için" rozeti. Saf; Vitest ile sınanır
 // (tenant ve Storage adresi parametre). Bileşenler: components/Brand.tsx.
-import { imageUrl, logoBackdrop } from "@cma/supabase/images";
+import { logoBackdrop, safeImageProps } from "@cma/supabase/images";
 
 export type CateringMark = { kind: "logo"; src: string; capsule: boolean } | { kind: "text" };
 
@@ -25,11 +25,7 @@ export function firmBadge(
   { enabled, supabaseUrl }: { enabled: boolean; supabaseUrl: string },
 ): FirmBadgeModel | null {
   if (!enabled) return null;
-  if (!firm.logo_path) return { name: firm.name, logo: null };
-  try {
-    const src = imageUrl(supabaseUrl, "firm-logos", firm.logo_path, 400);
-    return { name: firm.name, logo: { src, capsule: logoBackdrop(firm.logo_path) === "light" } };
-  } catch {
-    return { name: firm.name, logo: null };
-  }
+  const { src } = safeImageProps(supabaseUrl, "firm-logos", firm.logo_path);
+  if (!src || !firm.logo_path) return { name: firm.name, logo: null };
+  return { name: firm.name, logo: { src, capsule: logoBackdrop(firm.logo_path) === "light" } };
 }

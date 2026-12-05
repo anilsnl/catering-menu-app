@@ -1,4 +1,4 @@
-import { imageSrcSet, imageUrl } from "@cma/supabase/images";
+import { safeImageProps } from "@cma/supabase/images";
 import { StatusPill } from "@cma/ui";
 import tenant from "virtual:tenant";
 import type { PackageItem } from "./api.ts";
@@ -26,19 +26,16 @@ export function PackageCard({
   const { t, text } = useText();
   const description = text(pkg.description_i18n);
   const plates = PLATE_SETS[index % PLATE_SETS.length] ?? PLATE_SETS[0];
+  // An invalid key falls back to the plate placeholder like a missing one
+  const cover = safeImageProps(tenant.supabase.url, "packages", pkg.cover_path, {
+    sizes: "(max-width: 720px) 100vw, 320px",
+  });
   return (
     <li>
       <button type="button" className="pk-card glass" aria-pressed={selected} onClick={onSelect}>
         <span className="pk-card__cover" aria-hidden="true">
-          {pkg.cover_path ? (
-            <img
-              src={imageUrl(tenant.supabase.url, "packages", pkg.cover_path, 400)}
-              srcSet={imageSrcSet(tenant.supabase.url, "packages", pkg.cover_path)}
-              sizes="(max-width: 720px) 100vw, 320px"
-              alt=""
-              loading="lazy"
-              decoding="async"
-            />
+          {cover.src ? (
+            <img {...cover} alt="" loading="lazy" decoding="async" />
           ) : (
             plates.map((p, i) => <span key={i} className={`pk-plate pk-plate--${p} pk-plate--${i}`} />)
           )}

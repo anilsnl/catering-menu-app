@@ -12,6 +12,7 @@ import {
 import { useEffect, useState } from "react";
 import { Link, Navigate, Outlet, useLocation } from "react-router-dom";
 import tenant from "virtual:tenant";
+import { AuthErrorScreen } from "../auth/AuthErrorScreen.tsx";
 import { useAuth } from "../auth/AuthProvider.tsx";
 import { AUTH_PATHS, canAccess, navFor, routeFor } from "../navigation.ts";
 import { ForbiddenPage } from "../pages/ForbiddenPage.tsx";
@@ -65,6 +66,8 @@ export function Shell() {
   }, [multiple, firm, requested, select]);
 
   if (auth.status === "loading") return <p className="admin-loading">{t("common.loading")}</p>;
+  // Valid session, profile not loaded: retry in place, keeping the address
+  if (auth.status === "error") return <AuthErrorScreen />;
   if (auth.status !== "ready") return <Navigate to={AUTH_PATHS.login} replace state={{ from: pathname }} />;
 
   const lang = i18n.resolvedLanguage ?? i18n.language;
