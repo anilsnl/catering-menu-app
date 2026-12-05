@@ -285,7 +285,13 @@ test("güne dokununca açılır/kapanır; varsayılana dönünce satır silinir;
   page,
 }) => {
   const calls = await mockSettings(page, {
-    serviceDays: [{ status: 201 }, { status: 204 }, { status: 403, json: { code: "42501", message: "x" } }],
+    serviceDays: [
+      { status: 201 },
+      { status: 204 },
+      { status: 403, json: { code: "42501", message: "x" } },
+      // Sayfa açıkken gün geçmişe düştüyse sunucu reddeder (#100)
+      { status: 400, json: { code: "P0001", hint: "past_day", message: "x" } },
+    ],
   });
   await page.goto("/ayarlar?ay=2026-12");
   const mon = day(page, "14 Aralık Pazartesi");
@@ -324,9 +330,19 @@ test("güne dokununca açılır/kapanır; varsayılana dönünce satır silinir;
   await expect(tue).not.toHaveAttribute("data-differs");
   await expect(tue).toBeFocused();
 
+  // Sunucu günü geçmiş sayarsa (#100) ayrı mesaj
+  const wed = day(page, "16 Aralık Çarşamba");
+  await wed.click();
+  await expect(
+    page
+      .getByRole("alert")
+      .filter({ hasText: "16 Aralık Çarşamba geçmiş bir gün; servis durumu değiştirilemez." }),
+  ).toBeVisible();
+  await expect(wed).toHaveAttribute("aria-pressed", "true");
+
   // Geçmiş gün değiştirilemez: istek gitmez
   await day(page, "2 Aralık Çarşamba").click({ force: true });
-  expect(calls.dayWrites).toHaveLength(3);
+  expect(calls.dayWrites).toHaveLength(4);
 });
 
 test("istisna notu kaydedilir; varsayılana döndür günü sıfırlar", async ({ page }) => {
@@ -368,7 +384,8 @@ test("ay değiştirilir, adreste tutulur", async ({ page }) => {
   await expect(page).toHaveURL(/\?ay=2026-11$/);
   // Geçmiş ay: bütün günler değiştirilemez
   await expect(calendarCard(page).locator("button.set-day:enabled")).toHaveCount(0);
-  expect(calls.calendar).toEqual(["2026-12-01", "2027-01-01", "2026-12-01", "2026-11-01"]);
+  // İstek, ekran güncellendikten sonra tamamlanabiliyor (CI'da yük altında görüldü): bekleyerek doğrula.
+  await expect.poll(() => calls.calendar).toEqual(["2026-12-01", "2027-01-01", "2026-12-01", "2026-11-01"]);
 });
 
 test("varsayılanlar: doğrulama, yalnızca değişen alanlar yazılır, takvim yeniden hesaplanır", async ({
