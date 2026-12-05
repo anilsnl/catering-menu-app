@@ -541,6 +541,10 @@ img {
   border-radius: var(--radius-md);
   background: var(--tone-neutral-soft);
 }
+/* A logo that is unreadable on the dark page (computed at upload, `_light` key suffix, #23) */
+.lp-client--capsule {
+  background: var(--palette-white);
+}
 .lp-client img {
   width: auto;
   max-width: 160px;

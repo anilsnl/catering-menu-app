@@ -139,6 +139,12 @@ describe("content", () => {
     expect(tr).toMatch(
       /<img src="[^"]+\/firm-logos\/00000000-0000-0000-0000-00000000f002\/6{32}-png\/400\.png" alt="Nova Yazılım"/,
     );
+    // Only the logo whose key carries `_light` sits on a light capsule
+    expect(tags(tr, /<li class="lp-client[^"]*"/g)).toEqual([
+      '<li class="lp-client"',
+      '<li class="lp-client"',
+      '<li class="lp-client lp-client--capsule"',
+    ]);
   });
 
   it("renders WhatsApp and tel links; employee sign-in points at the tenant's menu domain", () => {

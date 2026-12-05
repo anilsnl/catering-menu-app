@@ -2,5 +2,10 @@
 // The landing has no `@cma/supabase` dependency: adding one changes pnpm-lock.yaml (a shared file
 // during parallel work). Once the dependency is added, this file re-exports `@cma/supabase/images`
 // and `/rpc` instead; no code is duplicated.
-export { imageSrcSet, imageUrl, type ImageBucket } from "../../../../packages/supabase/src/images.ts";
+export {
+  imageSrcSet,
+  imageUrl,
+  logoBackdrop,
+  type ImageBucket,
+} from "../../../../packages/supabase/src/images.ts";
 export { createRpc, RpcError } from "../../../../packages/supabase/src/rpc.ts";

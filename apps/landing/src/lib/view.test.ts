@@ -53,6 +53,29 @@ describe("buildView", () => {
     expect(buildView(content, TENANT, "en").contacts[0]!.vcard).toBe("/en/vcard/ayse-yilmaz.vcf");
   });
 
+  it("marks client logos that need a light capsule on the dark page (#23 `_light` key)", () => {
+    const firm = "00000000-0000-0000-0000-00000000f001";
+    const withClients = parseContent({
+      settings: { show_client_logos: true },
+      clients: [
+        { name: "Koyu Logo", logo_path: `${firm}/${"c".repeat(32)}_light-png` },
+        { name: "Opak Logo", logo_path: `${firm}/${"d".repeat(32)}` },
+      ],
+    });
+    expect(buildView(withClients, TENANT, "tr").clients).toEqual([
+      {
+        name: "Koyu Logo",
+        logo: `https://ornek.supabase.co/storage/v1/object/public/firm-logos/${firm}/${"c".repeat(32)}_light-png/400.png`,
+        capsule: true,
+      },
+      {
+        name: "Opak Logo",
+        logo: `https://ornek.supabase.co/storage/v1/object/public/firm-logos/${firm}/${"d".repeat(32)}/400.webp`,
+        capsule: false,
+      },
+    ]);
+  });
+
   it("points employee sign-in at the tenant's menu domain", () => {
     expect(buildView(content, TENANT, "tr").loginUrl).toBe("https://menu.ornek.com/");
   });

@@ -4,7 +4,7 @@ import type { LandingContent } from "./content.ts";
 import { formatPhone, telHref, whatsappHref } from "./phone.ts";
 import { pathFor } from "./seo.ts";
 import { uniqueSlugs } from "./slug.ts";
-import { imageSrcSet, imageUrl } from "./supabase.ts";
+import { imageSrcSet, imageUrl, logoBackdrop } from "./supabase.ts";
 
 export type Img = { src: string; srcset: string };
 export type Phone = { e164: string; display: string; tel: string };
@@ -32,7 +32,8 @@ export type LandingView = {
   address: string | null;
   mapUrl: string | null;
   openingHours: string;
-  clients: { name: string; logo: string }[];
+  /** `capsule`: a logo that is unreadable on a dark background gets a light capsule (#23) */
+  clients: { name: string; logo: string; capsule: boolean }[];
   /** Employee sign-in: `https://menu.<domain>/` */
   loginUrl: string;
 };
@@ -97,6 +98,7 @@ export function buildView(content: LandingContent, tenant: TenantLike, lang: str
     clients: content.clients.map((c) => ({
       name: c.name,
       logo: imageUrl(url, "firm-logos", c.logo_path, 400),
+      capsule: logoBackdrop(c.logo_path) === "light",
     })),
     loginUrl: `https://${tenant.domains.menuSubdomain}.${tenant.domains.root}/`,
   };
