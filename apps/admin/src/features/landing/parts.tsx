@@ -139,10 +139,7 @@ export function MoveButtons({
   const last = index >= count - 1;
   return (
     <>
-      <Button
-        aria-disabled={first || busy || undefined}
-        onClick={() => !first && !busy && onMove(-1)}
-      >
+      <Button aria-disabled={first || busy || undefined} onClick={() => !first && !busy && onMove(-1)}>
         {tx.t("admin.landing.move.earlier")}
       </Button>
       <Button aria-disabled={last || busy || undefined} onClick={() => !last && !busy && onMove(1)}>

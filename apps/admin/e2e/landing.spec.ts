@@ -23,12 +23,23 @@ const SETTINGS = {
 
 const SLIDES = [
   { id: "s1", image_path: "a".repeat(32), title_i18n: { tr: "Her gün taze" }, subtitle_i18n: {}, sort: 0 },
-  { id: "s2", image_path: "b".repeat(32), title_i18n: { tr: "Menünüzü çalışanlarınız seçsin" }, subtitle_i18n: {}, sort: 1 },
+  {
+    id: "s2",
+    image_path: "b".repeat(32),
+    title_i18n: { tr: "Menünüzü çalışanlarınız seçsin" },
+    subtitle_i18n: {},
+    sort: 1,
+  },
   { id: "s3", image_path: "c".repeat(32), title_i18n: {}, subtitle_i18n: {}, sort: 2 },
 ];
 
 const DISHES = [
-  { id: D.mercimek, name_i18n: { tr: "Mercimek çorbası", en: "Red lentil soup" }, image_path: null, is_active: true },
+  {
+    id: D.mercimek,
+    name_i18n: { tr: "Mercimek çorbası", en: "Red lentil soup" },
+    image_path: null,
+    is_active: true,
+  },
   { id: D.levrek, name_i18n: { tr: "Fırında levrek" }, image_path: "e".repeat(32), is_active: true },
   { id: D.hunkar, name_i18n: { tr: "Hünkâr beğendi" }, image_path: null, is_active: true },
 ];
@@ -38,8 +49,24 @@ const dishEmbed = (id: string) => {
 };
 
 const FEATURED = [
-  { id: "f1", dish_id: D.hunkar, image_path: null, title_i18n: {}, subtitle_i18n: { tr: "Ana yemek" }, sort: 0, dish: dishEmbed(D.hunkar) },
-  { id: "f2", dish_id: null, image_path: "f".repeat(32), title_i18n: { tr: "Şef tabağı" }, subtitle_i18n: {}, sort: 1, dish: null },
+  {
+    id: "f1",
+    dish_id: D.hunkar,
+    image_path: null,
+    title_i18n: {},
+    subtitle_i18n: { tr: "Ana yemek" },
+    sort: 0,
+    dish: dishEmbed(D.hunkar),
+  },
+  {
+    id: "f2",
+    dish_id: null,
+    image_path: "f".repeat(32),
+    title_i18n: { tr: "Şef tabağı" },
+    subtitle_i18n: {},
+    sort: 1,
+    dish: null,
+  },
 ];
 
 const CONTACTS = [
@@ -69,7 +96,7 @@ async function mockLanding(
   let changed = false;
   let published: string | null = "2026-12-04T09:30:00Z";
   const record = (request: Request) => {
-    let body: unknown = null;
+    let body: unknown;
     try {
       body = request.postDataJSON();
     } catch {
@@ -84,7 +111,11 @@ async function mockLanding(
   const write = (m: string) => m === "POST" || m === "PATCH" || m === "DELETE";
   let n = 0;
 
-  const table = async (name: string, rows: Record<string, unknown>[], make: (body: Record<string, unknown>) => Record<string, unknown>) => {
+  const table = async (
+    name: string,
+    rows: Record<string, unknown>[],
+    make: (body: Record<string, unknown>) => Record<string, unknown>,
+  ) => {
     await page.route(`${SUPABASE}/rest/v1/${name}*`, async (route) => {
       const req = route.request();
       const call = record(req);
@@ -102,8 +133,16 @@ async function mockLanding(
     });
   };
 
-  await table("landing_settings", [opts.empty ? { ...SETTINGS, whatsapp_phone: null, slogan_i18n: {} } : SETTINGS], (b) => b);
-  await table("landing_slides", opts.empty ? [] : SLIDES, (b) => ({ title_i18n: {}, subtitle_i18n: {}, ...b }));
+  await table(
+    "landing_settings",
+    [opts.empty ? { ...SETTINGS, whatsapp_phone: null, slogan_i18n: {} } : SETTINGS],
+    (b) => b,
+  );
+  await table("landing_slides", opts.empty ? [] : SLIDES, (b) => ({
+    title_i18n: {},
+    subtitle_i18n: {},
+    ...b,
+  }));
   await table("landing_featured", opts.empty ? [] : FEATURED, (b) => ({
     title_i18n: {},
     subtitle_i18n: {},
@@ -115,7 +154,9 @@ async function mockLanding(
   await table("landing_contacts", opts.empty ? [] : CONTACTS, (b) => b);
   await page.route(`${SUPABASE}/rest/v1/dishes*`, async (route) => {
     record(route.request());
-    return route.fulfill({ json: DISHES.map(({ id, name_i18n, image_path }) => ({ id, name_i18n, image_path })) });
+    return route.fulfill({
+      json: DISHES.map(({ id, name_i18n, image_path }) => ({ id, name_i18n, image_path })),
+    });
   });
   await page.route(`${SUPABASE}/rest/v1/rpc/landing_status`, async (route) => {
     record(route.request());
@@ -180,7 +221,9 @@ test.beforeEach(async ({ page }) => {
   await signInAs(page, "admin");
 });
 
-test("bölümler ve alanlar yüklenir, yayın durumu görünür; erişilebilir, yatay kaydırma yok", async ({ page }) => {
+test("bölümler ve alanlar yüklenir, yayın durumu görünür; erişilebilir, yatay kaydırma yok", async ({
+  page,
+}) => {
   await mockLanding(page);
   await page.goto("/landing");
   await expect(page.getByRole("heading", { level: 1, name: "Landing sayfası" })).toBeVisible();
@@ -212,7 +255,9 @@ test("bölümler ve alanlar yüklenir, yayın durumu görünür; erişilebilir, 
   expect(await hasHorizontalScroll(page)).toBe(false);
 });
 
-test("genel ayarlar: yalnızca değişen kolonlar; telefon E.164'e çevrilir, wa.me bağlantısı; uyarı görünür", async ({ page }) => {
+test("genel ayarlar: yalnızca değişen kolonlar; telefon E.164'e çevrilir, wa.me bağlantısı; uyarı görünür", async ({
+  page,
+}) => {
   const calls = await mockLanding(page);
   await page.goto("/landing");
   const general = section(page, "İletişim ve genel");
@@ -280,10 +325,15 @@ test("içerik dili: İngilizce metin ayrı alanda yazılır, Türkçe korunur", 
   await expect(slider.getByRole("status").filter({ hasText: "Kaydedildi." })).toBeVisible();
   const patch = writes(calls, "landing_slides")[0]!;
   expect(patch.url.searchParams.get("id")).toBe("eq.s1");
-  expect(patch.body).toEqual({ title_i18n: { tr: "Her gün taze", en: "Fresh every day" }, subtitle_i18n: {} });
+  expect(patch.body).toEqual({
+    title_i18n: { tr: "Her gün taze", en: "Fresh every day" },
+    subtitle_i18n: {},
+  });
 });
 
-test("Yayınla: gövdesiz istek yalnızca publish-landing'e gider; token ya da hook istemciye gelmez", async ({ page }) => {
+test("Yayınla: gövdesiz istek yalnızca publish-landing'e gider; token ya da hook istemciye gelmez", async ({
+  page,
+}) => {
   const calls = await mockLanding(page, { status: undefined });
   const hosts = new Set<string>();
   page.on("request", (r) => hosts.add(new URL(r.url()).origin));
@@ -338,7 +388,9 @@ test("Yayınla: 60 sn sınırı ve build hatası anlaşılır mesajla; düğme �
   await expect(page.getByText("Tüm değişiklikler yayında", { exact: false })).toBeVisible();
 });
 
-test("slider: görsel tarayıcıda 16:9 WebP'ye çevrilip yüklenir ve en sona eklenir; klavyeyle sıralanır", async ({ page }) => {
+test("slider: görsel tarayıcıda 16:9 WebP'ye çevrilip yüklenir ve en sona eklenir; klavyeyle sıralanır", async ({
+  page,
+}) => {
   const calls = await mockLanding(page);
   await page.goto("/landing");
   const slider = section(page, "Slider");
@@ -391,7 +443,9 @@ test("slider: görsel tarayıcıda 16:9 WebP'ye çevrilip yüklenir ve en sona e
   await expect(thumbs.nth(1)).toHaveText(/2\. görsel/);
 });
 
-test("slider: WebP üretemeyen tarayıcıda (Safari) JPEG yüklenir ve anahtar -jpg ile kaydedilir", async ({ page }) => {
+test("slider: WebP üretemeyen tarayıcıda (Safari) JPEG yüklenir ve anahtar -jpg ile kaydedilir", async ({
+  page,
+}) => {
   await withoutWebpEncoder(page);
   const calls = await mockLanding(page);
   await page.goto("/landing");
@@ -433,20 +487,27 @@ test("slider: silme onaylıdır; görsel olmayan dosya reddedilir", async ({ pag
   await expect(slider.getByRole("list", { name: "Slider görselleri" }).getByRole("button")).toHaveCount(2);
 });
 
-test("öne çıkan: kütüphaneden seçilir (zaten ekli olan seçilemez); özel görsel 4:3, başlık zorunlu", async ({ page }) => {
+test("öne çıkan: kütüphaneden seçilir (zaten ekli olan seçilemez); özel görsel 4:3, başlık zorunlu", async ({
+  page,
+}) => {
   const calls = await mockLanding(page);
   await page.goto("/landing");
   const featured = section(page, "Öne çıkan yemekler");
 
   await featured.getByRole("button", { name: "Kütüphaneden seç" }).click();
   const picker = page.getByRole("dialog", { name: "Kütüphaneden yemek seç" });
-  await expect(picker.getByRole("button", { name: "Eklendi Hünkâr beğendi" })).toHaveAttribute("aria-disabled", "true");
+  await expect(picker.getByRole("button", { name: "Eklendi Hünkâr beğendi" })).toHaveAttribute(
+    "aria-disabled",
+    "true",
+  );
   await picker.getByRole("searchbox", { name: "Yemek ara" }).fill("merc");
   await expect(picker.getByRole("status")).toHaveText("1 yemek");
   expect(axeSummary(await axe(page))).toEqual([]);
   await picker.getByRole("button", { name: "Ekle Mercimek çorbası" }).click();
   await expect(picker).toBeHidden();
-  await expect(featured.getByRole("status").filter({ hasText: "Mercimek çorbası öne çıkanlara eklendi." })).toBeVisible();
+  await expect(
+    featured.getByRole("status").filter({ hasText: "Mercimek çorbası öne çıkanlara eklendi." }),
+  ).toBeVisible();
   expect(writes(calls, "landing_featured")[0]!.body).toEqual({ dish_id: D.mercimek, sort: 2 });
 
   // Özel görsel: 4:3 yüklenir, başlık alanına geçilir; başlıksız kayıt reddedilir
@@ -475,7 +536,9 @@ test("öne çıkan: kütüphaneden seçilir (zaten ekli olan seçilemez); özel 
   await expect(featured.getByText("Başlık eksik")).toHaveCount(0);
 });
 
-test("kartvizit: eklenir, telefon E.164; WhatsApp telefonsuz açılamaz; düzenlenir ve silinir", async ({ page }) => {
+test("kartvizit: eklenir, telefon E.164; WhatsApp telefonsuz açılamaz; düzenlenir ve silinir", async ({
+  page,
+}) => {
   const calls = await mockLanding(page);
   await page.goto("/landing");
   const contacts = section(page, "Kartvizit · yetkililer");
@@ -491,7 +554,9 @@ test("kartvizit: eklenir, telefon E.164; WhatsApp telefonsuz açılamaz; düzenl
   await panel.getByLabel("Unvan (Türkçe)").fill("Satış");
   await panel.getByRole("switch", { name: "WhatsApp'tan yaz düğmesi" }).check();
   await panel.getByRole("button", { name: "Kaydet" }).click();
-  await expect(panel.getByRole("alert").filter({ hasText: "WhatsApp düğmesi için telefon numarası gerekli." })).toBeVisible();
+  await expect(
+    panel.getByRole("alert").filter({ hasText: "WhatsApp düğmesi için telefon numarası gerekli." }),
+  ).toBeVisible();
   await expect(panel.getByLabel("Telefon")).toBeFocused();
   await panel.getByLabel("Telefon").fill("0 (532) 444 55 66");
   await panel.getByLabel("E-posta").fill("mehmet@ornek");

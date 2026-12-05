@@ -85,7 +85,10 @@ export function SlidesSection({
       onSlides(r.items);
       setNotice({
         kind: "status",
-        text: t("admin.landing.move.moved", { name: label(selected, selectedIndex), position: selectedIndex + delta + 1 }),
+        text: t("admin.landing.move.moved", {
+          name: label(selected, selectedIndex),
+          position: selectedIndex + delta + 1,
+        }),
       });
       onChanged();
     } catch (err) {
@@ -112,7 +115,10 @@ export function SlidesSection({
   }
 
   return (
-    <Section title={t("admin.landing.slides.title")} aside={t("admin.landing.slides.hint", { max: MAX_SLIDES })}>
+    <Section
+      title={t("admin.landing.slides.title")}
+      aside={t("admin.landing.slides.hint", { max: MAX_SLIDES })}
+    >
       {slides.length ? (
         <ul className="lp-strip" aria-label={t("admin.landing.slides.listLabel")}>
           {slides.map((s, i) => (

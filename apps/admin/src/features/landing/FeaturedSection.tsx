@@ -60,7 +60,8 @@ export function FeaturedSection({
   const selectedIndex = found >= 0 ? found : featured.length ? 0 : -1;
   const selected = selectedIndex >= 0 ? featured[selectedIndex]! : null;
 
-  const nameOf = (f: Featured) => text(f.title_i18n) || text(f.dish?.name_i18n) || t("admin.landing.featured.untitled");
+  const nameOf = (f: Featured) =>
+    text(f.title_i18n) || text(f.dish?.name_i18n) || t("admin.landing.featured.untitled");
 
   async function addDish(dish: LibraryDish) {
     if (full) return;
@@ -198,10 +199,16 @@ export function FeaturedSection({
                       {nameOf(f)}
                     </span>
                     <span className="lp-dish__src">
-                      {t(f.dish_id ? "admin.landing.featured.sourceLibrary" : "admin.landing.featured.sourceCustom")}
+                      {t(
+                        f.dish_id
+                          ? "admin.landing.featured.sourceLibrary"
+                          : "admin.landing.featured.sourceCustom",
+                      )}
                     </span>
                     {missing ? (
-                      <span className="lp-badge lp-badge--warn">{t("admin.landing.featured.titleMissing")}</span>
+                      <span className="lp-badge lp-badge--warn">
+                        {t("admin.landing.featured.titleMissing")}
+                      </span>
                     ) : null}
                     {inactive ? (
                       <span className="lp-badge lp-badge--warn">{t("admin.landing.featured.inactive")}</span>

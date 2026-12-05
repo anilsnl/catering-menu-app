@@ -97,9 +97,13 @@ describe("kartvizit formu", () => {
   it("ad zorunlu; telefon E.164; e-posta biçimi", () => {
     const d = contactDraft(null, LOCALES);
     expect(validateContact(d)).toEqual({ errors: { fullName: "required" }, values: null });
-    const r = validateContact(
-      { ...d, fullName: "  Ayşe Yılmaz ", phone: "0532 123 45 67", email: " ayse@ornek.com ", title: { tr: "Genel Müdür", en: "" } },
-    );
+    const r = validateContact({
+      ...d,
+      fullName: "  Ayşe Yılmaz ",
+      phone: "0532 123 45 67",
+      email: " ayse@ornek.com ",
+      title: { tr: "Genel Müdür", en: "" },
+    });
     expect(r).toEqual({
       errors: {},
       values: {
@@ -190,11 +194,17 @@ describe("Yayınla yanıtı", () => {
     });
   });
   it("429 → bekle (saniye gövdeden)", () => {
-    expect(publishOutcome(429, { error: "too_soon", retry_after: 42 })).toEqual({ kind: "tooSoon", seconds: 42 });
+    expect(publishOutcome(429, { error: "too_soon", retry_after: 42 })).toEqual({
+      kind: "tooSoon",
+      seconds: 42,
+    });
     expect(publishOutcome(429, null)).toEqual({ kind: "tooSoon", seconds: 60 });
   });
   it("hatalar sözlük anahtarına", () => {
-    expect(publishOutcome(502, { error: "deploy_hook_failed" })).toEqual({ kind: "error", key: "buildFailed" });
+    expect(publishOutcome(502, { error: "deploy_hook_failed" })).toEqual({
+      kind: "error",
+      key: "buildFailed",
+    });
     expect(publishOutcome(500, { error: "not_configured" })).toEqual({ kind: "error", key: "notConfigured" });
     expect(publishOutcome(403, { error: "forbidden" })).toEqual({ kind: "error", key: "forbidden" });
     expect(publishOutcome(401, { error: "unauthorized" })).toEqual({ kind: "error", key: "forbidden" });

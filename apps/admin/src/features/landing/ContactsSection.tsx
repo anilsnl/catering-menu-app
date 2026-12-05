@@ -82,7 +82,11 @@ export function ContactsSection({
                 <span className="lp-list__name">{c.full_name}</span>
                 {meta(c) ? <span className="lp-list__meta">{meta(c)}</span> : null}
                 <span className={c.show_whatsapp ? "lp-badge lp-badge--on" : "lp-badge"}>
-                  {t(c.show_whatsapp ? "admin.landing.contacts.whatsappOn" : "admin.landing.contacts.whatsappOff")}
+                  {t(
+                    c.show_whatsapp
+                      ? "admin.landing.contacts.whatsappOn"
+                      : "admin.landing.contacts.whatsappOff",
+                  )}
                 </span>
               </span>
               <Button variant="plain" onClick={() => open(c.id)}>
@@ -178,7 +182,9 @@ function ContactForm({
       // WhatsApp anahtarının hatası alanda değil: duyurulur ve telefon alanına gidilir
       setNotice(r.errors.showWhatsapp ? { kind: "alert", text: t("admin.landing.errors.needsPhone") } : null);
       requestAnimationFrame(() =>
-        (form.querySelector<HTMLElement>('[aria-invalid="true"]') ?? document.getElementById(PHONE_ID))?.focus(),
+        (
+          form.querySelector<HTMLElement>('[aria-invalid="true"]') ?? document.getElementById(PHONE_ID)
+        )?.focus(),
       );
       return;
     }

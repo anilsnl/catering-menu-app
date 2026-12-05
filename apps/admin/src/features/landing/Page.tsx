@@ -204,7 +204,12 @@ function PublishHeader({
                 options={LOCALES.map((l) => ({ value: l, label: nativeName(l), lang: l }))}
               />
             ) : null}
-            <a className="cma-btn cma-btn--secondary cma-btn--md" href={SITE_URL} target="_blank" rel="noopener">
+            <a
+              className="cma-btn cma-btn--secondary cma-btn--md"
+              href={SITE_URL}
+              target="_blank"
+              rel="noopener"
+            >
               {t("admin.landing.openSite")}
               <span className="visually-hidden"> {t("admin.landing.newTab")}</span>
             </a>

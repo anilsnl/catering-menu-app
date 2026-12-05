@@ -74,7 +74,8 @@ const isHttps = (v: string) => {
 };
 
 /** Telefon alanı: boşsa `null`, geçersizse `undefined`. */
-const phoneValue = (v: string): string | null | undefined => (v.trim() === "" ? null : (toE164(v) ?? undefined));
+const phoneValue = (v: string): string | null | undefined =>
+  v.trim() === "" ? null : (toE164(v) ?? undefined);
 
 // ---------------------------------------------------------------------------
 // Genel ayarlar
@@ -134,7 +135,13 @@ export function validateSettings(
 // Kartvizit
 // ---------------------------------------------------------------------------
 
-export type ContactDraft = { fullName: string; title: I18n; phone: string; email: string; showWhatsapp: boolean };
+export type ContactDraft = {
+  fullName: string;
+  title: I18n;
+  phone: string;
+  email: string;
+  showWhatsapp: boolean;
+};
 export type ContactErrors = Partial<{
   fullName: "required";
   phone: "phone";

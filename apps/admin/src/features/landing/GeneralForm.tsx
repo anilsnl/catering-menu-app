@@ -2,7 +2,13 @@ import { Button, Switch, TextField } from "@cma/ui";
 import { useRef, useState, type FormEvent } from "react";
 import tenant from "virtual:tenant";
 import { saveSettings } from "./api.ts";
-import { settingsDraft, validateSettings, type Settings, type SettingsDraft, type SettingsErrors } from "./form.ts";
+import {
+  settingsDraft,
+  validateSettings,
+  type Settings,
+  type SettingsDraft,
+  type SettingsErrors,
+} from "./form.ts";
 import { LangField, NoticeLines, Section, errorKey, type Notice, type Tx } from "./parts.tsx";
 import { toE164, whatsappLink } from "./phone.ts";
 

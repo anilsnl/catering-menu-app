@@ -187,11 +187,7 @@ export async function loadDishes(): Promise<LibraryDish[]> {
   }));
 }
 
-export async function saveContact(
-  id: string | null,
-  values: ContactValues,
-  sort: number,
-): Promise<Contact> {
+export async function saveContact(id: string | null, values: ContactValues, sort: number): Promise<Contact> {
   const query = id
     ? supabase.from("landing_contacts").update(values).eq("id", id)
     : supabase.from("landing_contacts").insert({ ...values, sort });

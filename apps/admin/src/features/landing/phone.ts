@@ -21,7 +21,10 @@ export function toE164(input: string): string | null {
   else if (compact.startsWith("00")) digits = compact.slice(2);
   else if (compact.startsWith("0")) digits = DEFAULT_COUNTRY + compact.slice(1);
   else if (compact.length === TR_NATIONAL_DIGITS) digits = DEFAULT_COUNTRY + compact;
-  else if (compact.startsWith(DEFAULT_COUNTRY) && compact.length === DEFAULT_COUNTRY.length + TR_NATIONAL_DIGITS)
+  else if (
+    compact.startsWith(DEFAULT_COUNTRY) &&
+    compact.length === DEFAULT_COUNTRY.length + TR_NATIONAL_DIGITS
+  )
     digits = compact;
   else return null;
 
