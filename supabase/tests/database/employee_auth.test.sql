@@ -24,9 +24,12 @@ create temp table r (name text primary key, v jsonb);
 grant all on r to public;
 
 update public.tenant_settings set login_max_attempts = 5, login_lock_minutes = 15 where id;
+-- Dün geçmiş gün (#100): kurulum bakım atlatmasıyla yazılır
+set local app.bypass_past_day = 'on';
 insert into public.service_days (day, is_open) values
   ((select today from k), true), ((select yesterday from k), true), ((select next_week from k), true)
   on conflict (day) do update set is_open = true;
+reset app.bypass_past_day;
 
 insert into public.packages (id, name_i18n) values ('00000000-0000-0000-0000-00000000a001', '{"tr":"Standart"}');
 insert into public.package_rules (package_id, category_id, option_count, pick_count) values

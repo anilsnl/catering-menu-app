@@ -5,6 +5,7 @@ import {
   addMonths,
   applyToggle,
   calendarCells,
+  saveErrorKey,
   toggleChange,
   type CalendarDay,
   type Cell,
@@ -100,9 +101,9 @@ export function ServiceCalendar({
           : t(`admin.settings.calendar.${change.is_open ? "opened" : "closedDone"}`, { date }),
       );
       onChanged();
-    } catch {
+    } catch (err) {
       setDays((ds) => ds.map((d) => (d.day === cell.day ? before : d)));
-      setError(t("admin.settings.calendar.saveError", { date }));
+      setError(t(saveErrorKey(err), { date }));
     } finally {
       busy(cell.day, false);
     }
