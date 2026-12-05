@@ -7,7 +7,7 @@ Simple is fine; sloppy is not. Source: `knowledge/raw/2026-12-05-quality-gates-a
 
 | Gate | What | Runs | Blocking |
 |---|---|---|---|
-| G0 Automated | format, lint, typecheck, Vitest, build, secret scan, JS budget, Playwright + axe, pgTAP | CI on every PR | Yes |
+| G0 Automated | format, lint, typecheck, Vitest, build, secret scan, JS budget, Playwright + axe, pgTAP, Edge Functions (`pnpm check:functions`: `deno fmt`, `deno lint`, `deno check` with pinned imports and `deno.lock`) | CI on every PR | Yes |
 | G1 Language | English-only for everything code-related | CI (`pnpm check:language`) + G2 reviewers | Yes |
 | G2 Engineering review panel | design, readability, tests, security, database | Before merge, per PR | Yes |
 | G3 UX review panel | usability, visual/interaction quality, accessibility | Before merge, PRs that change UI | Yes |

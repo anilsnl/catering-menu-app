@@ -51,6 +51,12 @@ jobs:
       - run: pnpm typecheck
       # Vitest: paket testleri, tenant.json şeması (tüm tenant'lar), eksik çeviri anahtarı
       - run: pnpm test
+      # Edge Functions run on Deno, outside the Node toolchain above (#168). No module cache: setup-deno's default.
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version-file: .dvmrc
+      - name: Edge Functions (deno fmt, lint, check)
+        run: pnpm check:functions
       - run: pnpm build
         env:
           TENANT: aroma-yemek
