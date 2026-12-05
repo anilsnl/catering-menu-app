@@ -155,6 +155,21 @@ describe("registerServiceWorker", () => {
     await tick();
     expect(s.onStale).not.toHaveBeenCalled();
   });
+
+  it("does not throw when the browser blocks site data and the serviceWorker and caches getters throw (#166)", () => {
+    const insecure = (): never => {
+      throw new DOMException("The operation is insecure.", "SecurityError");
+    };
+    vi.stubGlobal("navigator", Object.defineProperty({}, "serviceWorker", { get: insecure }));
+    Object.defineProperty(globalThis, "caches", { get: insecure, configurable: true });
+    vi.stubGlobal("document", { visibilityState: "visible", addEventListener: vi.fn() });
+    try {
+      expect(() => registerServiceWorker({ onStale: vi.fn() })).not.toThrow();
+    } finally {
+      vi.unstubAllGlobals();
+      Reflect.deleteProperty(globalThis, "caches");
+    }
+  });
 });
 
 describe("reloadOnStaleChunk", () => {
@@ -181,5 +196,23 @@ describe("reloadOnStaleChunk", () => {
     now += 60_000;
     fire();
     expect(reload).toHaveBeenCalledTimes(2);
+  });
+
+  it("still starts and reloads when the browser blocks sessionStorage (default store, #166)", () => {
+    Object.defineProperty(globalThis, "sessionStorage", {
+      get() {
+        throw new DOMException("The operation is insecure.", "SecurityError");
+      },
+      configurable: true,
+    });
+    try {
+      const win = new EventTarget();
+      const reload = vi.fn();
+      expect(() => reloadOnStaleChunk({ win, reload, now: () => 100_000 })).not.toThrow();
+      win.dispatchEvent(new Event("vite:preloadError", { cancelable: true }));
+      expect(reload).toHaveBeenCalledTimes(1);
+    } finally {
+      Reflect.deleteProperty(globalThis, "sessionStorage");
+    }
   });
 });

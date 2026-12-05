@@ -2,6 +2,7 @@
 // A new version activates as soon as it is installed (sw.js). If the open page's code is older than the new
 // version (its entry script is not in the new cache), the user is offered a reload, so an installed app never
 // stays stuck on an old shell. Rationale: docs/architecture.md › PWA.
+import { safeStorage } from "./storage.ts";
 
 type Container = Pick<ServiceWorkerContainer, "addEventListener"> & {
   controller: unknown;
@@ -51,11 +52,23 @@ function entryScript(doc: Doc): string | undefined {
   return el?.src || undefined;
 }
 
+/**
+ * Reads a browser global that may throw: with site data blocked ("Block all cookies", #166) Chromium throws
+ * `SecurityError` from the `navigator.serviceWorker` and `caches` getters.
+ */
+function tryRead<T>(read: () => T): T | undefined {
+  try {
+    return read();
+  } catch {
+    return undefined;
+  }
+}
+
 export function registerServiceWorker(options: SwClientOptions): void {
   const env = options.env ?? {
-    container: typeof navigator !== "undefined" ? navigator.serviceWorker : undefined,
+    container: tryRead(() => navigator.serviceWorker),
     doc: document,
-    caches: typeof caches !== "undefined" ? caches : undefined,
+    caches: tryRead(() => caches),
     reload: () => window.location.reload(),
     now: () => Date.now(),
   };
@@ -127,7 +140,7 @@ export function reloadOnStaleChunk(
 ): void {
   const {
     win = window,
-    storage = sessionStorage,
+    storage = safeStorage("session"),
     reload = () => window.location.reload(),
     now = () => Date.now(),
   } = env;

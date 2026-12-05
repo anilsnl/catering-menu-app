@@ -1,0 +1,8 @@
+{
+  "menu": {
+    "storage": {
+      "rememberBlocked": "Your browser blocks this site from storing data. You'll need to sign in again after you close the page.",
+      "verifyBody": "Your browser blocks this site from storing data, so you need to verify your company each time you open the menu. Scan the QR poster or type the 6-character code printed under it."
+    }
+  }
+}

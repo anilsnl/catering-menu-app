@@ -95,6 +95,7 @@ Birden fazla ekranın kullandığı kod ekran klasörlerinde değil, tek yerde:
 | Paket kuralı → menü uyarısı | `apps/admin/src/shared/menuRules.ts` | Haftalık menü |
 | Metin kancası (`t`, `lang`, `text`, `fmt`, dil adları) | `@cma/i18n/react › useLocaleText`; admin'de tenant'a bağlı `shared/useText.ts`, menüde `menu/useText.ts` | Tüm ekranlar; ekrana özel biçimler (gün adları vb.) bunun üstüne kurulur |
 | Telefon genişliği | `@cma/ui › useNarrow` / `useMediaQuery` (720 px, kabukla aynı) | Yemekler, Paketler, Yöneticiler |
+| Web Storage that never throws (in-memory fallback when blocked, #166) | `@cma/config/storage › safeStorage` | Menu (session, QR token, install offer, stale-chunk reload), admin and menu locale preference |
 
 ## Menü girişi (#20)
 
@@ -103,6 +104,7 @@ Birden fazla ekranın kullandığı kod ekran klasörlerinde değil, tek yerde:
 - Girişten önce `firm_login_info(slug, qr)`: firma adı, logo, aydınlatma metni bağlantısı. Yalnızca https bağlantı gösterilir.
 - Menü uygulaması supabase-js kullanmaz. `@cma/supabase/rpc` ile `fetch` → `/rest/v1/rpc/*`. Publishable key yalnızca `apikey` başlığında gider, çerez gönderilmez.
 - Oturum token'ı: "beni hatırla" açıksa `localStorage`, değilse `sessionStorage`. Çıkış sunucuda oturumu siler.
+- Blocked storage (#166): with "Block all cookies" (Safari, Chrome) or a managed-device policy, reading `localStorage`/`sessionStorage` throws. Every storage access goes through `@cma/config/storage › safeStorage("local" | "session")`, which falls back to memory for the page's lifetime. Sign-in and selections still work; "remember me" is disabled with an explanation and sent as `false`, and after a reload the firm must be verified again (QR or firm code, with a variant text saying why).
 - No QR token on the device (first launch of an iOS home screen app, cleared storage): the page asks for the firm code instead of calling `firm_login_info`; an invalid token shows the firm code form under the error. The token resolved from the code is stored and never put into the address (#24, › PWA).
 - Hata mesajı tek: yanlış soyad, yanlış hane, pasif çalışan ve çakışma ayırt edilmez (ADR 0003). Kilitte `retry_after`'dan geri sayım.
 - İlk yük JS bütçesi: menü 120 KB, admin 200 KB gzip (`pnpm check:budget`, CI).

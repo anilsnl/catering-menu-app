@@ -3,7 +3,7 @@ import { Button, DigitInput, GlassCard, Switch, TextField } from "@cma/ui";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { loadMenu } from "../menu/load.ts";
-import { employeeLogin, firmLoginInfo, sessions, type FirmLoginInfo } from "../api.ts";
+import { canRemember, employeeLogin, firmLoginInfo, sessions, type FirmLoginInfo } from "../api.ts";
 import { FirmBadge } from "../components/Brand.tsx";
 import { MenuLayout } from "../components/MenuLayout.tsx";
 import { installMoment } from "../pwa/state.ts";
@@ -140,7 +140,8 @@ function FirmLogin({ slug }: { slug: string }) {
       <MenuLayout title={t("menu.pwa.verify.title")}>
         <GlassCard className="menu-card" padding="lg">
           <h1 className="menu-title">{t("menu.pwa.verify.title")}</h1>
-          <p className="secondary">{t("menu.pwa.verify.body")}</p>
+          {/* Without storage the token is gone after every reload: "type it once" would not hold (#166) */}
+          <p className="secondary">{t(canRemember ? "menu.pwa.verify.body" : "menu.storage.verifyBody")}</p>
           <FirmCodeForm intro={false} onFound={onFirmFound} />
         </GlassCard>
       </MenuLayout>
@@ -214,11 +215,13 @@ function FirmLogin({ slug }: { slug: string }) {
             onChange={(e) => setLastName(e.target.value)}
           />
           <DigitInput label={t("menu.login.last4")} value={digits} onChange={setDigits} />
+          {/* With storage blocked nothing outlives the page, so "remember me" cannot be offered (#166) */}
           <Switch
             label={t("menu.login.remember")}
-            description={t("menu.login.rememberHint")}
+            description={t(canRemember ? "menu.login.rememberHint" : "menu.storage.rememberBlocked")}
             checked={remember}
             onChange={setRemember}
+            disabled={!canRemember}
           />
           {locked && lockedFor ? (
             <div className="menu-error">
