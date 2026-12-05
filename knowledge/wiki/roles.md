@@ -24,6 +24,6 @@ Matristen ince farklar (kodda böyle): firma yetkilisi kendi firma satırını v
 
 Çalışan Supabase Auth kullanıcısı değildir; JWT de almaz. Girişi ve bütün işlemleri token'lı RPC'lerden geçer: `employee_login`, `employee_week`, `employee_select`, `employee_logout` (ADR 0003).
 
-Employee sessions (#144): admins end every session of an employee with `sign_out_employee` (catering admin: all firms; firm admin: own firms). Sessions also end when the employee is deactivated, their last name, last 4 digits or firm changes, or their firm is deactivated; reactivation does not revive them.
+Employee sessions (#144): admins end every session of an employee with `sign_out_employee` (catering admin: all firms; firm admin: own firms). Sessions also end when the employee is deactivated, their last name, last 4 digits or firm changes, or their firm is deactivated or its QR is rotated (owner decision of 2026-12-05); reactivation does not revive them.
 
 Kaynak: `knowledge/raw/2026-12-03-musteri-gereksinimleri.md`, `knowledge/raw/2026-12-03-kararlar.md`.

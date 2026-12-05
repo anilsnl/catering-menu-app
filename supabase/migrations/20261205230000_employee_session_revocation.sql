@@ -6,7 +6,10 @@
 --
 -- - An employee's sessions are deleted when the employee is deactivated or when a login credential changes:
 --   last_name, phone_last4 (the login key) or firm_id (the firm whose QR the session was opened with).
--- - A firm's sessions are deleted when the firm is deactivated.
+-- - A firm's sessions are deleted when the firm is deactivated or its QR is rotated (any change of qr_token, through
+--   rotate_firm_qr or directly): employees sign in again with the new poster. Owner decision of 2026-12-05,
+--   knowledge/raw/2026-12-05-owner-answers-sessions-and-days.md (#178). This replaces the note on rotate_firm_qr
+--   (migration firm_short_code) that open sessions survive a rotation.
 -- - sign_out_employee(id) lets an admin end every session of one employee. Scope is the employees RLS policy,
 --   applied explicitly: catering admin all employees, firm admin employees of their own firms. Another firm's
 --   employee is reported as not found, as RLS would hide it, so the call does not reveal that it exists.
@@ -14,6 +17,8 @@
 --   credential changes (which credential and when; last_name and phone_last4 values are not stored because the
 --   old values are login credentials and the audit must hold no names or digits; firm changes keep the old and
 --   new firm id), admin sign-outs (number of sessions ended) and anonymization (when).
+-- - settings_audit also records QR rotations, per firm (table_name firms, row_key = firm id): {"qr_token": {}}, who
+--   and when. The token is a login secret and stays out of the audit, as in firms_audit (settings_audit migration).
 -- - KVKK (docs/kvkk/veri-envanteri.md): these entries link an employee id to firm moves and dates, so they are
 --   kept only while the employee exists. anonymize_employee deletes them and keeps one entry recording the
 --   anonymization itself (who, when), which is the accountability record for the erasure.
@@ -65,9 +70,9 @@ $$;
 revoke execute on function app.revoke_firm_sessions() from public, anon, authenticated;
 
 create trigger firms_revoke_sessions
-  after update of is_active on public.firms
+  after update of is_active, qr_token on public.firms
   for each row
-  when (old.is_active and not new.is_active)
+  when ((old.is_active and not new.is_active) or old.qr_token is distinct from new.qr_token)
   execute function app.revoke_firm_sessions();
 
 -- Sessions that the triggers above would already have deleted: the employee or the firm is inactive, or the
@@ -131,6 +136,28 @@ create trigger employees_audit
     or old.anonymized_at is distinct from new.anonymized_at
   )
   execute function app.audit_employee_change();
+
+-- A QR rotation: {"qr_token": {}} (changed, value withheld). firms_audit leaves qr_token out on purpose; the
+-- rotation itself (who, when) is the accountability record, since it now signs out every employee of the firm.
+create function app.audit_firm_qr_rotation()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  insert into public.settings_audit (actor, table_name, row_key, action, changes)
+  values (app.current_actor(), tg_table_name, new.id::text, 'update', jsonb_build_object('qr_token', '{}'::jsonb));
+  return null;
+end;
+$$;
+revoke execute on function app.audit_firm_qr_rotation() from public, anon, authenticated;
+
+create trigger firms_audit_qr_rotation
+  after update of qr_token on public.firms
+  for each row
+  when (old.qr_token is distinct from new.qr_token)
+  execute function app.audit_firm_qr_rotation();
 
 -- ---------------------------------------------------------------------------
 -- Admin sign-out

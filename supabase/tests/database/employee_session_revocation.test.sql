@@ -1,12 +1,12 @@
--- #144 Employee sessions are revoked when credentials or status change, when the firm is deactivated and when an
--- admin signs the employee out. Credential changes, sign-outs and anonymization are audited without storing
--- personal data, and anonymization removes the employee's earlier audit entries.
+-- #144 Employee sessions are revoked when credentials or status change, when the firm is deactivated or its QR is
+-- rotated, and when an admin signs the employee out. Credential changes, QR rotations, sign-outs and anonymization
+-- are audited without storing personal data or tokens, and anonymization removes the employee's earlier audit entries.
 -- Run with `npx supabase test db` (CI: #9).
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(44);
+select plan(51);
 
 -- SQLSTATE and hint of calls that are expected to fail, by case.
 create temp table h (name text primary key, state text, hint text);
@@ -24,7 +24,9 @@ insert into public.firms (id, name, slug, package_id, quota) values
   ('00000000-0000-0000-0000-00000000f001', 'Aksoy Lojistik', 'test-aksoy', '00000000-0000-0000-0000-00000000a001', 20),
   ('00000000-0000-0000-0000-00000000f002', 'Bereket Tekstil', 'test-bereket', '00000000-0000-0000-0000-00000000a001', 20),
   ('00000000-0000-0000-0000-00000000f003', 'Ceylan Gida', 'test-ceylan', '00000000-0000-0000-0000-00000000a001', 20),
-  ('00000000-0000-0000-0000-00000000f004', 'Deniz Gida', 'test-deniz', '00000000-0000-0000-0000-00000000a001', 20);
+  ('00000000-0000-0000-0000-00000000f004', 'Deniz Gida', 'test-deniz', '00000000-0000-0000-0000-00000000a001', 20),
+  ('00000000-0000-0000-0000-00000000f005', 'Ekin Gida', 'test-ekin', '00000000-0000-0000-0000-00000000a001', 20),
+  ('00000000-0000-0000-0000-00000000f006', 'Fidan Tekstil', 'test-fidan', '00000000-0000-0000-0000-00000000a001', 20);
 -- The firm admin manages f001 and f004; f002 is another firm.
 insert into public.firm_admins (user_id, firm_id) values
   ('00000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-00000000f001'),
@@ -40,7 +42,9 @@ insert into public.employees (id, firm_id, first_name, last_name, phone_last4) v
   ('00000000-0000-0000-0000-00000000e008', '00000000-0000-0000-0000-00000000f003', 'Burak', 'Koc', '1008'),
   ('00000000-0000-0000-0000-00000000e009', '00000000-0000-0000-0000-00000000f001', 'Deniz', 'Sahin', '1009'),
   ('00000000-0000-0000-0000-00000000e010', '00000000-0000-0000-0000-00000000f001', 'Ece', 'Kurt', '1010'),
-  ('00000000-0000-0000-0000-00000000e011', '00000000-0000-0000-0000-00000000f001', 'Onur', 'Polat', '1011');
+  ('00000000-0000-0000-0000-00000000e011', '00000000-0000-0000-0000-00000000f001', 'Onur', 'Polat', '1011'),
+  ('00000000-0000-0000-0000-00000000e012', '00000000-0000-0000-0000-00000000f005', 'Gul', 'Erdem', '1012'),
+  ('00000000-0000-0000-0000-00000000e013', '00000000-0000-0000-0000-00000000f006', 'Hakan', 'Tas', '1013');
 
 -- One session per employee (two for e009). Only the token's sha256 is stored, as employee_login does.
 create temp table tok (employee_id uuid, token text);
@@ -50,7 +54,9 @@ select ('00000000-0000-0000-0000-00000000e00' || g)::uuid, repeat(g::text, 64) f
 insert into tok values
   ('00000000-0000-0000-0000-00000000e009', repeat('a', 64)),
   ('00000000-0000-0000-0000-00000000e010', repeat('b', 64)),
-  ('00000000-0000-0000-0000-00000000e011', repeat('c', 64));
+  ('00000000-0000-0000-0000-00000000e011', repeat('c', 64)),
+  ('00000000-0000-0000-0000-00000000e012', repeat('e', 64)),
+  ('00000000-0000-0000-0000-00000000e013', repeat('f', 64));
 insert into app.employee_sessions (token_hash, employee_id, firm_id, expires_at)
 select sha256(convert_to(t.token, 'UTF8')), t.employee_id, e.firm_id, now() + interval '1 day'
 from tok t join public.employees e on e.id = t.employee_id;
@@ -177,6 +183,19 @@ end;
 $$;
 select results_eq($$select state, hint from h where name = 'catering_admin_missing'$$,
   $$values ('P0001'::text, 'not_found'::text)$$, 'an unknown employee id is not_found');
+
+-- QR rotation (owner decision, see the migration header): the firm's employees sign in again with the new poster.
+select lives_ok($$select public.rotate_firm_qr('00000000-0000-0000-0000-00000000f005')$$,
+  'the catering admin rotates a firm''s QR');
+select is((select count(*)::int from sess where employee_id = '00000000-0000-0000-0000-00000000e012'), 0,
+  'rotating the QR deletes the sessions of the firm''s employees');
+select is((select count(*)::int from sess where employee_id = '00000000-0000-0000-0000-00000000e013'), 1,
+  'rotating one firm''s QR keeps other firms'' sessions');
+reset role;
+
+set local role anon;
+select is(public.employee_week((select token from tok where employee_id = '00000000-0000-0000-0000-00000000e012'), null) ->> 'error',
+  'session_invalid', 'a token issued before the QR rotation is rejected');
 reset role;
 
 -- ---------------------------------------------------------------------------
@@ -273,6 +292,13 @@ select is_empty(
     and row_key = '00000000-0000-0000-0000-00000000e006'$$,
   'a forbidden sign-out leaves no audit entry');
 
+-- QR rotation: who and when; neither the old nor the new token is stored.
+select results_eq(
+  $$select actor, action, changes from public.settings_audit
+    where table_name = 'firms' and row_key = '00000000-0000-0000-0000-00000000f005'$$,
+  $$values ('00000000-0000-0000-0000-0000000000a1'::uuid, 'update'::text, '{"qr_token": {}}'::jsonb)$$,
+  'a QR rotation is recorded with the actor and without the token');
+
 -- ---------------------------------------------------------------------------
 -- Maintenance (postgres, no user): the same rules apply; the actor is empty
 -- ---------------------------------------------------------------------------
@@ -285,6 +311,16 @@ select results_eq(
     where table_name = 'employees' and row_key = '00000000-0000-0000-0000-00000000e006'$$,
   $$values (null::uuid, '{"phone_last4": {}}'::jsonb)$$,
   'a maintenance change is audited with an empty actor');
+
+-- Changing the token directly (not through rotate_firm_qr) revokes and is audited the same way.
+update public.firms set qr_token = repeat('0', 32) where id = '00000000-0000-0000-0000-00000000f006';
+select is((select count(*)::int from sess where employee_id = '00000000-0000-0000-0000-00000000e013'), 0,
+  'any change of the firm''s QR token deletes its sessions');
+select results_eq(
+  $$select actor, changes from public.settings_audit
+    where table_name = 'firms' and row_key = '00000000-0000-0000-0000-00000000f006'$$,
+  $$values (null::uuid, '{"qr_token": {}}'::jsonb)$$,
+  'a maintenance change of the token is recorded with an empty actor');
 
 -- ---------------------------------------------------------------------------
 -- Anonymization (KVKK): sessions deleted, earlier audit entries removed, one anonymization entry kept
