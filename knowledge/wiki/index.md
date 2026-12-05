@@ -9,6 +9,7 @@ LLM tarafından tutulur. Kurallar: `CLAUDE.md › LLM Wiki`. Her sayfa için bir
 | [roles.md](roles.md) | Catering admin, firma yetkilisi, çalışan: kim neyi görür ve yapar |
 | [tenancy.md](tenancy.md) | Tenant başına kurulum, hesap sahipliği, alan adları, deploy |
 | [i18n.md](i18n.md) | Çok dil kararları: TR varsayılan, EN; arayüz ve içerik çevirisi |
+| [customer.md](customer.md) | The first tenant's business: WhatsApp orders, weekly list Monday–Saturday, contact details, sample data (#182) |
 | [open-questions.md](open-questions.md) | Cevap bekleyen sorular ve çelişkiler |
 | [log.md](log.md) | Wiki üzerinde yapılan işlemlerin kaydı |
 
