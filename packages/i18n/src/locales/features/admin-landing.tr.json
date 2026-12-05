@@ -1,0 +1,139 @@
+{
+  "admin": {
+    "landing": {
+      "title": "Landing sayfası",
+      "loadError": "Landing içeriği yüklenemedi.",
+      "contentLanguage": "İçerik dili",
+      "openSite": "Siteyi aç",
+      "newTab": "(yeni sekmede açılır)",
+      "fieldLang": "{{label}} ({{language}})",
+      "optionalLang": "İsteğe bağlı; boş kalırsa varsayılan dildeki metin gösterilir.",
+      "save": "Kaydet",
+      "saving": "Kaydediliyor…",
+      "saved": "Kaydedildi. Siteye çıkması için Yayınla.",
+      "noChanges": "Değişiklik yok.",
+      "uploading": "Görsel hazırlanıyor ve yükleniyor…",
+      "phoneHint": "Örn. 0532 123 45 67. Yurt dışı numarayı +49 … gibi ülke koduyla yaz.",
+      "state": {
+        "never": "Henüz yayınlanmadı",
+        "pending": "Yayınlanmamış değişiklikler var",
+        "live": "Tüm değişiklikler yayında",
+        "lastPublished": "son yayın {{date}}"
+      },
+      "publish": {
+        "button": "Yayınla",
+        "busy": "Yayınlanıyor…",
+        "started": "Yayın başladı. Site 1–2 dakika içinde yeni içerikle açılır.",
+        "tooSoon": "Az önce yayınlandı. {{seconds}} saniye sonra tekrar dene.",
+        "errors": {
+          "buildFailed": "Yayın başlatılamadı: site derlemesi tetiklenemedi. Biraz sonra tekrar dene.",
+          "notConfigured": "Yayınlama bu kurulumda henüz ayarlanmamış. Geliştiriciye bildir.",
+          "forbidden": "Yayınlamak için yetkin yok.",
+          "network": "Bağlantı kurulamadı. İnternetini kontrol edip tekrar dene.",
+          "generic": "Yayınlanamadı. Tekrar dene."
+        }
+      },
+      "errors": {
+        "save": "Kaydedilemedi. Tekrar dene.",
+        "delete": "Silinemedi. Tekrar dene.",
+        "order": "Sıra kaydedilemedi. Tekrar dene.",
+        "forbidden": "Bu işlem için yetkin yok.",
+        "phone": "Telefon numarası geçersiz. Örn. 0532 123 45 67 ya da +49 30 1234567.",
+        "url": "Bağlantı https:// ile başlamalı.",
+        "email": "E-posta adresi geçersiz.",
+        "required": "Ad soyad zorunlu.",
+        "needsPhone": "WhatsApp düğmesi için telefon numarası gerekli.",
+        "titleRequired": "Başlık zorunlu ({{language}})."
+      },
+      "move": {
+        "earlier": "Bir öne al",
+        "later": "Bir sonraya al",
+        "moved": "{{name}} {{position}}. sıraya taşındı."
+      },
+      "remove": {
+        "button": "Sil",
+        "confirm": "{{name}} silinsin mi?",
+        "yes": "Evet, sil",
+        "cancel": "Vazgeç",
+        "done": "{{name}} silindi."
+      },
+      "slides": {
+        "title": "Slider",
+        "hint": "16:9 · en fazla {{max}} görsel",
+        "add": "Görsel ekle",
+        "addHint": "Yatay fotoğraf seç; 16:9 olarak ortadan kırpılır.",
+        "full": "En fazla {{max}} görsel eklenebilir. Yenisi için birini sil.",
+        "listLabel": "Slider görselleri",
+        "item": "{{n}}. görsel",
+        "itemTitled": "{{n}}. görsel: {{title}}",
+        "empty": "Henüz görsel yok. İlk görseli ekle.",
+        "added": "Görsel eklendi.",
+        "heading": "Başlık",
+        "subheading": "Alt başlık"
+      },
+      "featured": {
+        "title": "Öne çıkan yemekler",
+        "hint": "En fazla {{max}} yemek",
+        "fromLibrary": "Kütüphaneden seç",
+        "custom": "Özel görsel yükle",
+        "full": "En fazla {{max}} yemek öne çıkarılabilir. Yenisi için birini sil.",
+        "listLabel": "Öne çıkan yemekler",
+        "untitled": "Başlıksız görsel",
+        "sourceLibrary": "Kütüphaneden",
+        "sourceCustom": "Özel görsel",
+        "titleMissing": "Başlık eksik",
+        "inactive": "Yemek pasif; sitede görünmez",
+        "empty": "Henüz öne çıkan yemek yok.",
+        "added": "{{name}} öne çıkanlara eklendi.",
+        "customAdded": "Görsel eklendi. Başlığını yaz ve kaydet.",
+        "titleLabel": "Başlık",
+        "titleRequired": "Zorunlu ({{language}}).",
+        "titleFromDish": "Boş kalırsa yemeğin adı görünür: {{name}}",
+        "subtitle": "Alt yazı",
+        "subtitleHint": "Örn. Ana yemek · vejetaryen",
+        "pickerTitle": "Kütüphaneden yemek seç",
+        "search": "Yemek ara",
+        "results_one": "{{count}} yemek",
+        "results_other": "{{count}} yemek",
+        "dishesError": "Yemekler yüklenemedi.",
+        "add": "Ekle",
+        "alreadyAdded": "Eklendi"
+      },
+      "contacts": {
+        "title": "Kartvizit · yetkililer",
+        "add": "Ekle",
+        "addTitle": "Yetkili ekle",
+        "full": "En fazla {{max}} yetkili eklenebilir.",
+        "listLabel": "Yetkililer",
+        "whatsappOn": "WhatsApp",
+        "whatsappOff": "WhatsApp kapalı",
+        "edit": "Düzenle",
+        "empty": "Henüz yetkili yok.",
+        "fullName": "Ad soyad",
+        "jobTitle": "Unvan",
+        "phone": "Telefon",
+        "email": "E-posta",
+        "showWhatsapp": "WhatsApp'tan yaz düğmesi",
+        "showWhatsappHint": "Kartta bu numaraya WhatsApp bağlantısı görünür.",
+        "saved": "{{name}} kaydedildi. Siteye çıkması için Yayınla."
+      },
+      "general": {
+        "title": "İletişim ve genel",
+        "slogan": "Slogan",
+        "sloganHint": "Sitenin üstünde ve arama sonuçlarında görünür.",
+        "whatsappPhone": "WhatsApp numarası",
+        "whatsappMessage": "Hazır mesaj",
+        "whatsappMessageHint": "Ziyaretçi WhatsApp'ı açınca bu metin yazılı gelir.",
+        "whatsappPreview": "Sitedeki bağlantı:",
+        "address": "Adres",
+        "mapUrl": "Harita bağlantısı",
+        "mapUrlHint": "Google Haritalar'da Paylaş → Bağlantıyı kopyala; https:// ile başlar.",
+        "mapUrlPlaceholder": "https://maps.app.goo.gl/…",
+        "openingHours": "Çalışma saatleri",
+        "openingHoursHint": "Örn. Hafta içi 08.00–18.00",
+        "clientLogos": "Hizmet verdiğimiz firmaları göster",
+        "clientLogosHint": "Firma logolarını göstermeden önce firmalardan izin alın. Yalnızca logosu yüklenmiş aktif firmalar görünür."
+      }
+    }
+  }
+}
