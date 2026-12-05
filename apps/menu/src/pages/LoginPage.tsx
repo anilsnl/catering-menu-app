@@ -1,6 +1,6 @@
 import { useTranslation } from "@cma/i18n/react";
 import { Button, DigitInput, GlassCard, Switch, TextField } from "@cma/ui";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { loadMenu } from "../menu/load.ts";
 import { employeeLogin, firmLoginInfo, sessions, type FirmLoginInfo } from "../api.ts";
@@ -49,6 +49,7 @@ export function LoginPage() {
   const [now, setNow] = useState(() => Date.now());
 
   const firmKey = `${slug}|${qr}|${attempt}`;
+  const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     const ctrl = new AbortController();
     firmLoginInfo(slug, qr, ctrl.signal)
@@ -70,11 +71,18 @@ export function LoginPage() {
     return () => window.clearInterval(id);
   }, [lockedUntil]);
 
+  const info = firm?.key === firmKey ? firm.result : null;
+  const resolved = info !== null;
+  // "Retry" replaces the error card with the loading state and then the form (or the error again): move focus to
+  // the heading of the view that appears instead of leaving it on <body> (WCAG 2.4.3).
+  useEffect(() => {
+    if (attempt > 0 && resolved) heading.current?.focus();
+  }, [attempt, resolved]);
+
   if (sessions.load(slug)) return <Navigate to={`/${slug}/menu`} replace />;
 
   const remaining = lockedUntil ? Math.max(0, (lockedUntil - now) / 1000) : 0;
   const locked = remaining > 0;
-  const info = firm?.key === firmKey ? firm.result : null;
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -127,7 +135,9 @@ export function LoginPage() {
     return (
       <MenuLayout title={title}>
         <GlassCard className="menu-card" padding="lg">
-          <h1 className="menu-title">{title}</h1>
+          <h1 ref={heading} tabIndex={-1} className="menu-title">
+            {title}
+          </h1>
           {info === "error" ? (
             <Button onClick={() => setAttempt((a) => a + 1)}>{t("common.retry")}</Button>
           ) : (
@@ -157,7 +167,9 @@ export function LoginPage() {
     <MenuLayout title={t("menu.title")}>
       <FirmBadge firm={info.firm} verified />
       <GlassCard className="menu-card" padding="lg">
-        <h1 className="menu-title">{t("menu.title")}</h1>
+        <h1 ref={heading} tabIndex={-1} className="menu-title">
+          {t("menu.title")}
+        </h1>
         <form className="menu-form" onSubmit={(e) => void submit(e)} noValidate>
           <TextField
             label={t("menu.login.lastName")}

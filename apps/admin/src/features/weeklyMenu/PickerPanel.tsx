@@ -8,6 +8,9 @@ import type { IsoDate } from "./week.ts";
 
 export type PickerTarget = { day: IsoDate; categoryId: number };
 
+/** Result of the last action taken in the picker, shown and announced inside it. */
+export type PickerFeedback = { message: string; error: string };
+
 type Props = {
   target: PickerTarget | null;
   library: Dish[] | null;
@@ -16,13 +19,24 @@ type Props = {
   onDay: Set<string>;
   /** Hedef kategoride kaç kalem var / kural kaç istiyor. */
   progress: { count: number; expected: number | null };
+  feedback: PickerFeedback;
   onPick: (dish: Dish) => void;
   onClose: () => void;
   tx: Text;
 };
 
 /** Kütüphaneden seçim: yalnızca aktif yemekler, Türkçe karakter duyarsız arama, kategori filtresi. */
-export function PickerPanel({ target, library, categories, onDay, progress, onPick, onClose, tx }: Props) {
+export function PickerPanel({
+  target,
+  library,
+  categories,
+  onDay,
+  progress,
+  feedback,
+  onPick,
+  onClose,
+  tx,
+}: Props) {
   const [query, setQuery] = useState("");
   // Pencere hangi yuva için açıldıysa filtre o kategoriyle başlar; değişince sıfırlanır
   const [filter, setFilter] = useState<{ for: string; category: number | "all" } | null>(null);
@@ -55,9 +69,21 @@ export function PickerPanel({ target, library, categories, onDay, progress, onPi
       title={tx.t("admin.weeklyMenu.picker.title")}
       closeLabel={tx.t("common.close")}
       footer={
-        <Button variant="primary" onClick={onClose}>
-          {tx.t("admin.weeklyMenu.picker.done")}
-        </Button>
+        <>
+          {/* Always mounted, so that a new message is announced (the page's own regions are inert while the
+              picker is open). */}
+          <div className="wm-picker__feedback">
+            <p className="wm-picker__message" role="status">
+              {feedback.message}
+            </p>
+            <p className="wm-picker__error" role="alert">
+              {feedback.error}
+            </p>
+          </div>
+          <Button variant="primary" onClick={onClose}>
+            {tx.t("admin.weeklyMenu.picker.done")}
+          </Button>
+        </>
       }
     >
       {target && targetCategory ? (
@@ -98,7 +124,11 @@ export function PickerPanel({ target, library, categories, onDay, progress, onPi
         ))}
       </div>
       <p className="wm-picker__count" role="status">
-        {library ? tx.t("admin.weeklyMenu.picker.results", { count: list.length }) : tx.t("common.loading")}
+        {library
+          ? tx.t("admin.weeklyMenu.picker.results", { count: list.length })
+          : feedback.error
+            ? null
+            : tx.t("common.loading")}
       </p>
       {library && list.length === 0 ? (
         <p className="secondary">{tx.t("admin.weeklyMenu.picker.empty")}</p>
@@ -109,7 +139,13 @@ export function PickerPanel({ target, library, categories, onDay, progress, onPi
           const name = tx.text(d.name_i18n);
           return (
             <li key={d.id}>
-              <button type="button" className="wm-pick" disabled={added} onClick={() => onPick(d)}>
+              {/* `aria-disabled`, not `disabled`: the row just added keeps focus instead of dropping it to <body>. */}
+              <button
+                type="button"
+                className="wm-pick"
+                aria-disabled={added || undefined}
+                onClick={() => !added && onPick(d)}
+              >
                 <DishImage src={dishThumb(d)} alt="" size="sm" />
                 <span className="wm-pick__name">{name}</span>
                 <DishTags tags={d.tags} tx={tx} />

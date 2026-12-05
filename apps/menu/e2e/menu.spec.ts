@@ -128,6 +128,69 @@ test("detay geri tuşuyla kapanır", async ({ page }) => {
   await expect(page.getByRole("dialog")).toBeHidden();
 });
 
+test("dish detail: choosing closes the sheet and returns focus to the detail link (#119)", async ({
+  page,
+}) => {
+  await page.goto("/aksoy/menu");
+  const link = page.getByRole("link", { name: `${dishName(2)} detayı` });
+  await link.click();
+  const sheet = page.getByRole("dialog", { name: dishName(2) });
+  await sheet.getByRole("button", { name: "Bunu seç" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page).not.toHaveURL(/yemek=/);
+  await expect(link).toBeFocused();
+  await expect(card(page, 2)).toHaveAttribute("aria-pressed", "true");
+});
+
+test("dish detail: browser Back returns focus to the detail link (#119)", async ({ page }) => {
+  await page.goto("/aksoy/menu");
+  const link = page.getByRole("link", { name: `${dishName(0)} detayı` });
+  await link.click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(link).toBeFocused();
+});
+
+for (const [name, reject, message] of [
+  ["cutoff passed", "cutoff_passed", "Bu günün seçimi kapandı. Son kaydedilen seçimin geçerli."],
+  ["network failure", "network", "Bağlantı kurulamadı; seçimin kaydedilmedi. Tekrar dene."],
+] as const) {
+  test(`dish detail: a failed choice (${name}) is shown and announced inside the sheet (#119)`, async ({
+    page,
+    mock,
+  }) => {
+    await page.goto("/aksoy/menu");
+    if (reject === "network") await page.route("**/rest/v1/rpc/employee_select", (r) => r.abort());
+    else mock.selectError = reject;
+    await page.getByRole("link", { name: `${dishName(2)} detayı` }).click();
+    const sheet = page.getByRole("dialog", { name: dishName(2) });
+    const choose = sheet.getByRole("button", { name: "Bunu seç" });
+    await choose.click();
+    // The message lives in an alert region inside the open sheet, next to the button that failed.
+    await expect(sheet.getByRole("alert")).toHaveText(message);
+    await expect(sheet.getByRole("alert")).toBeVisible();
+    await expect(choose).toHaveAccessibleDescription(message);
+    await expect(sheet).toBeVisible();
+    await expect(choose).toBeFocused();
+    await expect(choose).toBeEnabled();
+    // Nothing is written behind the modal, where it would be inert and covered.
+    await expect(page.locator(".menu-live")).toBeEmpty();
+    expect(axeSummary(await axe(page))).toEqual([]);
+  });
+}
+
+test("dish detail: opening another option moves focus to the new title (#119)", async ({ page }) => {
+  await page.goto("/aksoy/menu");
+  await page.getByRole("link", { name: `${dishName(2)} detayı` }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: dishName(3) })
+    .click();
+  const sheet = page.getByRole("dialog", { name: dishName(3) });
+  await expect(sheet.getByRole("heading", { level: 2, name: dishName(3) })).toBeFocused();
+});
+
 test("hareket azaltma açıkken onay animasyonu kapalı", async ({ page, mock }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   mock.selections.set(
@@ -180,4 +243,13 @@ test("ekran görüntüleri (gözle kontrol için)", async ({ page }, info) => {
   await page.getByRole("link", { name: `${dishName(2)} detayı` }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.screenshot({ path: info.outputPath("detay.png") });
+  // Error state inside the sheet: another dish of the same category fails to save
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: dishName(3) })
+    .click();
+  await page.route("**/rest/v1/rpc/employee_select", (r) => r.abort());
+  await page.getByRole("dialog").getByRole("button", { name: "Bunu seç" }).click();
+  await expect(page.getByRole("dialog").getByRole("alert")).not.toBeEmpty();
+  await page.screenshot({ path: info.outputPath("detay-hata.png") });
 });

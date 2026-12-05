@@ -13,12 +13,13 @@ import { DayColumn, type DayCategory } from "./DayColumn.tsx";
 import { errorKey } from "./errors.ts";
 import { ChevronLeft, ChevronRight, WarningIcon } from "./icons.tsx";
 import { groupOf, moveToDay, moveWithin } from "./order.ts";
-import { PickerPanel, type PickerTarget } from "./PickerPanel.tsx";
+import { PickerPanel, type PickerFeedback, type PickerTarget } from "./PickerPanel.tsx";
 import { useText } from "./useText.ts";
 import { addDays, defaultWeek, hiddenDays, isoWeek, todayIn, weekColumns, type IsoDate } from "./week.ts";
 import "./weeklyMenu.css";
 
 const WARNINGS_SHOWN = 4;
+const NO_FEEDBACK: PickerFeedback = { message: "", error: "" };
 
 type Loaded<T> = { status: "loading" } | { status: "error" } | { status: "ready"; data: T };
 
@@ -81,6 +82,7 @@ export default function WeeklyMenuPage() {
 
   const [library, setLibrary] = useState<Dish[] | null>(null);
   const [picker, setPicker] = useState<PickerTarget | null>(null);
+  const [pickerFeedback, setPickerFeedback] = useState<PickerFeedback>(NO_FEEDBACK);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [openMenu, setOpenMenu] = useState<string | null>(null);
   const [showAllWarnings, setShowAllWarnings] = useState(false);
@@ -121,9 +123,12 @@ export default function WeeklyMenuPage() {
     };
   }, [openMenu]);
 
-  /** Tek seferde tek işlem; hata olursa mesaj gösterilir ve hafta sunucudan yeniden okunur. */
+  /**
+   * One action at a time. On failure the week is re-read from the server and the message goes to `showError`:
+   * the page by default, or the open dialog the action was taken in.
+   */
   const run = useCallback(
-    async (fn: () => Promise<void>) => {
+    async (fn: () => Promise<void>, showError: (message: string) => void = setError) => {
       if (busy.current) return;
       busy.current = true;
       setError("");
@@ -131,7 +136,7 @@ export default function WeeklyMenuPage() {
       try {
         await fn();
       } catch (e) {
-        setError(t(errorKey(e)));
+        showError(t(errorKey(e)));
         setReloadToken((n) => n + 1);
       } finally {
         busy.current = false;
@@ -197,18 +202,34 @@ export default function WeeklyMenuPage() {
   // ---------------------------------------------------------------------------
   const dishName = (item: { dish: Dish }) => tx.text(item.dish.name_i18n);
 
+  const showPickerError = (error: string) => setPickerFeedback({ message: "", error });
+
   const openPicker = (day: IsoDate, categoryId: number) => {
     setPicker({ day, categoryId });
+    setPickerFeedback(NO_FEEDBACK);
     if (!library) {
       api
         .loadLibrary()
         .then(setLibrary)
-        .catch((e) => setError(t(errorKey(e))));
+        .catch((e) => showPickerError(t(errorKey(e))));
     }
   };
 
-  const pick = (dish: Dish) =>
-    run(async () => {
+  const closePicker = () => {
+    // GlassPanel returns focus to the slot's add button. Once the slot is full that button is gone, so focus
+    // the dish added last instead of letting it fall to <body>.
+    if (picker && !document.querySelector(`[data-focus="slot:${picker.day}:${picker.categoryId}"]`)) {
+      const last = groupOf(items, picker.day, picker.categoryId).at(-1);
+      if (last) focusAfter.current = `item:${last.id}`;
+    }
+    setPicker(null);
+    setPickerFeedback(NO_FEEDBACK);
+  };
+
+  // Results of a pick stay inside the picker: the page's status and alert regions are inert behind it.
+  const pick = (dish: Dish) => {
+    setPickerFeedback(NO_FEEDBACK);
+    return run(async () => {
       if (!picker || !packageId || !data) return;
       const menu = data.menu ?? (await api.ensureMenu(packageId, monday));
       if (!data.menu) updateData((d) => ({ ...d, menu }));
@@ -221,8 +242,12 @@ export default function WeeklyMenuPage() {
         sort: group.length ? Math.max(...group.map((i) => i.sort)) + 1 : 0,
       });
       updateData((d) => ({ ...d, menu, items: [...d.items, row] }));
-      setMessage(t("admin.weeklyMenu.announce.added", { dish: tx.text(dish.name_i18n) }));
-    });
+      setPickerFeedback({
+        message: t("admin.weeklyMenu.announce.added", { dish: tx.text(dish.name_i18n) }),
+        error: "",
+      });
+    }, showPickerError);
+  };
 
   const strip = (i: MenuItem) => ({
     id: i.id,
@@ -537,8 +562,9 @@ export default function WeeklyMenuPage() {
         categories={categories}
         onDay={onDay}
         progress={{ count: pickerGroup.length, expected: pickerExpected }}
+        feedback={pickerFeedback}
         onPick={(d) => void pick(d)}
-        onClose={() => setPicker(null)}
+        onClose={closePicker}
         tx={tx}
       />
 

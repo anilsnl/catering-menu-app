@@ -1,9 +1,10 @@
 import { Button, DishImage, GlassPanel, StatusPill } from "@cma/ui";
-import { useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { Category, WeekDay } from "../week.ts";
 import { isOpenForSelection, selectionFor } from "../week.ts";
 import { dishImage } from "./DishCard.tsx";
 import { useText } from "./useText.ts";
+import type { SelectError, SelectResult } from "./WeekProvider.tsx";
 
 /**
  * Yemek detayı (alt sayfa): büyük fotoğraf, açıklama, etiket ve alerjenler, aynı kategorideki diğer
@@ -23,11 +24,25 @@ export function DishDetail({
   dishId: string;
   now: Date;
   onShow: (dishId: string) => void;
-  onChoose: (dishId: string) => Promise<boolean>;
+  onChoose: (dishId: string) => Promise<SelectResult>;
   onClose: () => void;
 }) {
   const { t, text } = useText();
   const [busy, setBusy] = useState(false);
+  /** Why the last "Choose this" failed; shown and announced inside the sheet, next to the button. */
+  const [error, setError] = useState<SelectError | null>(null);
+  const errorId = useId();
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const shownDish = useRef(dishId);
+
+  // Another option replaces the content in place and removes the button that was pressed: move focus to the new
+  // title so it is announced instead of falling to <body> (WCAG 2.4.3).
+  useEffect(() => {
+    if (shownDish.current === dishId) return;
+    shownDish.current = dishId;
+    titleRef.current?.focus();
+  }, [dishId]);
+
   const options = day.items.filter((i) => i.category_id === category.id).map((i) => i.dish);
   const index = options.findIndex((d) => d.id === dishId);
   const dish = options[index];
@@ -38,9 +53,12 @@ export function DishDetail({
 
   async function choose() {
     setBusy(true);
-    const ok = await onChoose(dish!.id);
+    setError(null);
+    const result = await onChoose(dish!.id);
+    // Saved: the screen closes the sheet and GlassPanel returns focus to the control that opened it.
+    if (result.saved) return onClose();
     setBusy(false);
-    if (ok) onClose();
+    setError(result.error ?? null);
   }
 
   return (
@@ -49,17 +67,28 @@ export function DishDetail({
       onClose={onClose}
       variant="sheet"
       title={name}
+      titleRef={titleRef}
       closeLabel={t("menu.detail.back")}
       footer={
-        <Button
-          variant="primary"
-          size="lg"
-          block
-          disabled={!open || chosen || busy}
-          onClick={() => void choose()}
-        >
-          {chosen ? t("menu.detail.chosen") : t("menu.detail.choose")}
-        </Button>
+        <div className="menu-detail__action">
+          {/* Always mounted so that the message is announced when it appears. */}
+          <p id={errorId} className="menu-detail__error" role="alert">
+            {error ? t(`menu.errors.${error}`) : null}
+          </p>
+          {/* While saving, the choice is already shown (optimistic). `aria-disabled` rather than `disabled`
+              keeps focus on the button, so a failure can be announced and retried from here. */}
+          <Button
+            variant="primary"
+            size="lg"
+            block
+            disabled={!open || (chosen && !busy)}
+            aria-disabled={busy || undefined}
+            aria-describedby={error ? errorId : undefined}
+            onClick={() => !busy && void choose()}
+          >
+            {chosen ? t("menu.detail.chosen") : t("menu.detail.choose")}
+          </Button>
+        </div>
       }
     >
       <DishImage alt={t("menu.detail.photo", { dish: name })} size="fill" {...dishImage(dish, "100vw")} />
@@ -97,7 +126,14 @@ export function DishDetail({
               .filter((d) => d.id !== dish.id)
               .map((d) => (
                 <li key={d.id}>
-                  <button type="button" className="menu-detail__other" onClick={() => onShow(d.id)}>
+                  <button
+                    type="button"
+                    className="menu-detail__other"
+                    onClick={() => {
+                      setError(null);
+                      onShow(d.id);
+                    }}
+                  >
                     <DishImage alt="" size="sm" shape="circle" {...dishImage(d, "40px")} />
                     <span>{text(d.name_i18n)}</span>
                   </button>

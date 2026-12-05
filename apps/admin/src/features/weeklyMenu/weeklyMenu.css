@@ -305,6 +305,25 @@
 .wm-picker__progress {
   color: var(--label);
 }
+/* Picker footer: the result of the last add sits next to "Done" (inside the open dialog, not behind it) */
+.wm-picker__feedback {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+}
+.wm-picker__message,
+.wm-picker__error {
+  margin: 0;
+  font: var(--text-subhead);
+}
+.wm-picker__message {
+  color: var(--tone-success);
+}
+.wm-picker__error {
+  color: var(--tone-danger);
+}
 .wm-picker__filters {
   display: flex;
   flex-wrap: wrap;
@@ -338,10 +357,10 @@
   text-align: start;
   cursor: pointer;
 }
-.wm-pick:hover:not(:disabled) {
+.wm-pick:hover:not([aria-disabled="true"]) {
   background: var(--fill-hover);
 }
-.wm-pick:disabled {
+.wm-pick[aria-disabled="true"] {
   cursor: default;
 }
 .wm-pick__name {

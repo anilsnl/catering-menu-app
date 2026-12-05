@@ -18,7 +18,7 @@ import { DishCard, dishImage } from "./DishCard.tsx";
 import { DishDetail } from "./DishDetail.tsx";
 import { useNow } from "./useNow.ts";
 import { useText } from "./useText.ts";
-import { useWeek } from "./WeekProvider.tsx";
+import { useWeek, type SelectError } from "./WeekProvider.tsx";
 
 function ClockIcon() {
   return (
@@ -39,13 +39,15 @@ function ClockIcon() {
 
 /** Günlük seçim ekranı (#21) ve yemek detayı (#22, `?yemek=`). */
 export function MenuPage() {
-  const { state, session, error, select, reload } = useWeek();
+  const { state, session, select, reload } = useWeek();
   const { t, text, fmt, weekdayShort, weekdayLong } = useText();
   const now = useNow();
   const navigate = useNavigate();
   const location = useLocation();
   const [params, setParams] = useSearchParams();
   const [accountOpen, setAccountOpen] = useState(false);
+  /** Last failed choice made on the page itself; the dish sheet shows its own errors. */
+  const [error, setError] = useState<SelectError | null>(null);
   const today = tenantToday(now, tenant.timezone);
 
   useEffect(() => {
@@ -202,7 +204,12 @@ export function MenuPage() {
                     dish={dish}
                     selected={chosen === dish.id}
                     disabled={!open}
-                    onSelect={() => void select(day.day, c.id, dish.id)}
+                    onSelect={() => {
+                      setError(null);
+                      void select(day.day, c.id, dish.id).then((r) =>
+                        setError(r.saved ? null : (r.error ?? null)),
+                      );
+                    }}
                     detailHref={`?gun=${day.day}&yemek=${dish.id}`}
                   />
                 ))}

@@ -504,10 +504,87 @@ test("yayındaki menü: kapanışı geçen gün kilitli, diğer günler uyarıyl
     .getByRole("dialog")
     .getByRole("button", { name: /Sütlaç/ })
     .click();
-  await page.getByRole("dialog").getByRole("button", { name: "Bitti" }).click();
-  await expect(page.getByRole("alert")).toHaveText(
+  await expect(page.getByRole("dialog").getByRole("alert")).toHaveText(
     "Bu günün kapanış saati geçti; yayındaki menü değiştirilemez.",
   );
+});
+
+test("picker: the result of an add is shown and announced inside the picker; focus stays on the dish (#119)", async ({
+  page,
+}) => {
+  const db = await setup(page, (db) => db.fill(db.menu(P1, NEXT), { [MON!]: [D.izmir] }));
+  await page.goto(`/haftalik-menu?hafta=${NEXT}`);
+  await day(page, "Pazartesi").getByRole("button", { name: "Ana yemek: kütüphaneden seç" }).click();
+  const picker = page.getByRole("dialog", { name: "Kütüphaneden seç" });
+
+  // Success: announced inside the picker; the pressed row keeps focus and now reads "Eklendi"
+  const tavuk = picker.getByRole("button", { name: "Fırın tavuk" });
+  await tavuk.click();
+  await expect(picker.getByRole("status").filter({ hasText: "eklendi" })).toHaveText("Fırın tavuk eklendi.");
+  await expect(tavuk).toContainText("Eklendi");
+  await expect(tavuk).toHaveAttribute("aria-disabled", "true");
+  await expect(tavuk).toBeFocused();
+  await page.keyboard.press("Enter");
+  const posts = (dishId: string) =>
+    db.writes("menu_items").filter((l) => (l.body as Item | undefined)?.dish_id === dishId);
+  expect(posts(D.tavuk.id)).toHaveLength(1);
+
+  // Failure: shown and announced inside the picker, next to its actions; nothing goes behind the modal
+  db.rejectNextItemWrite = "menu_locked";
+  const levrek = picker.getByRole("button", { name: "Fırında levrek" });
+  await levrek.click();
+  await expect(picker.getByRole("alert")).toHaveText(
+    "Bu günün kapanış saati geçti; yayındaki menü değiştirilemez.",
+  );
+  await expect(picker.getByRole("alert")).toBeVisible();
+  await expect(levrek).toBeFocused();
+  await expect(page.locator(".wm-error")).toBeEmpty();
+  expect(axeSummary(await axe(page))).toEqual([]);
+
+  // The next attempt clears the old message
+  await picker.getByRole("button", { name: "Karnıyarık" }).click();
+  await expect(picker.getByRole("status").filter({ hasText: "eklendi" })).toHaveText("Karnıyarık eklendi.");
+  await expect(picker.getByRole("alert")).toBeEmpty();
+});
+
+test("picker: closing returns focus to the slot, or to the last added dish once the slot is full (#119)", async ({
+  page,
+}) => {
+  await setup(page, (db) => db.fill(db.menu(P1, NEXT), { [MON!]: [D.izmir] }));
+  await page.goto(`/haftalik-menu?hafta=${NEXT}`);
+  const slot = day(page, "Pazartesi").getByRole("button", { name: "Ana yemek: kütüphaneden seç" });
+  const picker = page.getByRole("dialog", { name: "Kütüphaneden seç" });
+  await slot.click();
+  await expect(picker).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(picker).toBeHidden();
+  await expect(slot).toBeFocused();
+
+  // The second main course fills the slot (2/2) and its add button goes away
+  await slot.click();
+  await picker.getByRole("button", { name: "Fırın tavuk" }).click();
+  await expect(picker.getByRole("status").filter({ hasText: "eklendi" })).toBeVisible();
+  await picker.getByRole("button", { name: "Bitti" }).click();
+  await expect(picker).toBeHidden();
+  await expect(slot).toHaveCount(0);
+  await expect(actions(page, "Pazartesi", "Fırın tavuk")).toBeFocused();
+});
+
+test("picker: a failed library load is shown inside the picker (#119)", async ({ page }) => {
+  await setup(page);
+  await page.route(`${SUPABASE}/rest/v1/dishes*`, (route) =>
+    route.fulfill({
+      status: 500,
+      contentType: "application/json",
+      body: JSON.stringify({ message: "boom" }),
+    }),
+  );
+  await page.goto(`/haftalik-menu?hafta=${NEXT}`);
+  await day(page, "Pazartesi").getByRole("button", { name: "Çorba: kütüphaneden seç" }).click();
+  const picker = page.getByRole("dialog", { name: "Kütüphaneden seç" });
+  await expect(picker.getByRole("alert")).toHaveText("İşlem tamamlanamadı. Tekrar dene.");
+  await expect(picker.getByText("Yükleniyor…")).toHaveCount(0);
+  await expect(page.locator(".wm-error")).toBeEmpty();
 });
 
 test("kütüphane: yalnızca aktif yemekler, Türkçe karakter duyarsız arama, kategori filtresi", async ({
@@ -531,7 +608,7 @@ test("kütüphane: yalnızca aktif yemekler, Türkçe karakter duyarsız arama, 
   await expect(picker.getByRole("button", { name: /İzmir köfte/ })).toBeDisabled();
 
   await picker.getByRole("button", { name: "Tümü" }).click();
-  await expect(picker.getByRole("status")).toHaveText("13 yemek");
+  await expect(picker.getByRole("status").filter({ hasText: /yemek$/ })).toHaveText("13 yemek");
   await expect(picker.getByText("Eski tatlı")).toHaveCount(0);
   await picker.getByLabel("Yemek ara").fill("IZMIR");
   await expect(picker.getByRole("listitem")).toHaveText([/İzmir köfte/]);
@@ -597,7 +674,7 @@ test("erişilebilirlik: axe, 390 px'te yatay kaydırma yok, pencereler dahil", a
 });
 
 test("ekran görüntüleri (gözle kontrol için)", async ({ page }, info) => {
-  await setup(page, (db) => {
+  const db = await setup(page, (db) => {
     const m = db.menu(P1, NEXT);
     db.rules[P1] = [
       { category_id: CAT.soup, option_count: 2 },
@@ -624,4 +701,8 @@ test("ekran görüntüleri (gözle kontrol için)", async ({ page }, info) => {
     .click();
   await expect(page.getByRole("dialog").getByRole("listitem").first()).toBeVisible();
   await page.screenshot({ path: info.outputPath("kutuphane.png") });
+  db.rejectNextItemWrite = "menu_locked";
+  await page.getByRole("dialog").getByRole("button", { name: "Sütlaç" }).click();
+  await expect(page.getByRole("dialog").getByRole("alert")).not.toBeEmpty();
+  await page.screenshot({ path: info.outputPath("kutuphane-hata.png") });
 });

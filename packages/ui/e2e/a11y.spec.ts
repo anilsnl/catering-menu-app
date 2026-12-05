@@ -162,6 +162,38 @@ test("yan panel: kapanıp hemen yeniden açılırsa gecikmiş close olayı panel
   await expect(dialog).toBeVisible();
 });
 
+test("sheet removed by its screen while open is closed through close() and focus returns to the opener (#119)", async ({
+  page,
+}) => {
+  const trigger = page.getByRole("button", { name: "Alt sayfayı aç" });
+  await trigger.click();
+  const sheet = page.getByRole("dialog", { name: "Mercimek çorbası" });
+  await expect(sheet).toBeVisible();
+  // Count close() calls from here on (the dev preview runs in StrictMode, which closes and reopens on mount).
+  await page.evaluate(() => {
+    const close = HTMLDialogElement.prototype.close;
+    (window as { closeCalls?: number }).closeCalls = 0;
+    HTMLDialogElement.prototype.close = function (...args) {
+      (window as { closeCalls?: number }).closeCalls! += 1;
+      return close.apply(this, args);
+    };
+  });
+  // "Bunu seç" makes the screen drop the sheet from the tree without calling close() itself.
+  await sheet.getByRole("button", { name: "Bunu seç" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+  expect(await page.evaluate(() => (window as { closeCalls?: number }).closeCalls)).toBe(1);
+});
+
+test("sheet title takes focus when the screen swaps the content in place (#119)", async ({ page }) => {
+  await page.getByRole("button", { name: "Alt sayfayı aç" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Yayla çorbası" }).click();
+  const title = page.getByRole("dialog").getByRole("heading", { name: "Yayla çorbası" });
+  await expect(title).toBeFocused();
+  // Focusable by script only: not a Tab stop.
+  await expect(title).toHaveAttribute("tabindex", "-1");
+});
+
 test("ekran görüntüleri (gözle kontrol için): varsayılan, başka tema, açık panel", async ({ page }, info) => {
   await page.screenshot({ path: info.outputPath("onizleme.png"), fullPage: true });
   await page.getByRole("radio", { name: "Lacivert" }).check();

@@ -1,6 +1,6 @@
 import { useTranslation } from "@cma/i18n/react";
 import { Button, TextField } from "@cma/ui";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Navigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthProvider.tsx";
 import { AUTH_PATHS, homeFor } from "../navigation.ts";
@@ -17,6 +17,16 @@ export function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const shownMode = useRef(mode);
+
+  // Login, "forgot password" and "sent" are views on one route, so RouteAnnouncer does not run. Move focus to the
+  // new view's heading: the button that was pressed is gone, and focus would otherwise fall to <body>.
+  useEffect(() => {
+    if (shownMode.current === mode) return;
+    shownMode.current = mode;
+    heading.current?.focus();
+  }, [mode]);
 
   if (auth.status === "ready") return <Navigate to={homeFor(auth.role)} replace />;
 
@@ -58,44 +68,40 @@ export function LoginPage() {
     );
   }
 
-  if (mode === "sent") {
+  if (mode === "forgot" || mode === "sent") {
     return (
-      <AuthLayout title={t("admin.auth.forgotTitle")}>
+      <AuthLayout title={t("admin.auth.forgotTitle")} headingRef={heading}>
+        {/* The same element in both views; only its text changes, so screen readers announce the result. */}
         <p className="secondary" role="status">
-          {t("admin.auth.resetSent")}
+          {mode === "sent" ? t("admin.auth.resetSent") : t("admin.auth.forgotBody")}
         </p>
-        <Button onClick={() => setMode("login")}>{t("admin.auth.backToLogin")}</Button>
-      </AuthLayout>
-    );
-  }
-
-  if (mode === "forgot") {
-    return (
-      <AuthLayout title={t("admin.auth.forgotTitle")}>
-        <form className="admin-form" onSubmit={(e) => void forgot(e)} noValidate>
-          <p className="secondary">{t("admin.auth.forgotBody")}</p>
-          <TextField
-            label={t("admin.auth.email")}
-            type="email"
-            autoComplete="email"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            error={error}
-          />
-          <Button type="submit" variant="primary" size="lg" block disabled={busy || !email}>
-            {t("admin.auth.resetSubmit")}
-          </Button>
-          <Button variant="plain" onClick={() => setMode("login")}>
-            {t("admin.auth.backToLogin")}
-          </Button>
-        </form>
+        {mode === "sent" ? (
+          <Button onClick={() => setMode("login")}>{t("admin.auth.backToLogin")}</Button>
+        ) : (
+          <form className="admin-form" onSubmit={(e) => void forgot(e)} noValidate>
+            <TextField
+              label={t("admin.auth.email")}
+              type="email"
+              autoComplete="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              error={error}
+            />
+            <Button type="submit" variant="primary" size="lg" block disabled={busy || !email}>
+              {t("admin.auth.resetSubmit")}
+            </Button>
+            <Button variant="plain" onClick={() => setMode("login")}>
+              {t("admin.auth.backToLogin")}
+            </Button>
+          </form>
+        )}
       </AuthLayout>
     );
   }
 
   return (
-    <AuthLayout title={t("admin.auth.title")}>
+    <AuthLayout title={t("admin.auth.title")} headingRef={heading}>
       <form className="admin-form" onSubmit={(e) => void login(e)} noValidate>
         <TextField
           label={t("admin.auth.email")}

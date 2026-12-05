@@ -8,6 +8,12 @@ import { applySelection, tenantToday, type Week } from "../week.ts";
 export type SelectError =
   Exclude<EmployeeError, "invalid_credentials" | "locked" | "session_invalid"> | "network";
 
+/**
+ * Outcome of a choice. When it was not saved it has been rolled back, and `error` says why; there is no `error` when
+ * the session ended (the app is already returning to the login screen).
+ */
+export type SelectResult = { saved: true } | { saved: false; error?: SelectError };
+
 type State =
   { status: "loading" } | { status: "ready"; week: Week } | { status: "error" } | { status: "expired" };
 
@@ -15,9 +21,8 @@ type WeekContextValue = {
   state: State;
   session: StoredSession;
   slug: string;
-  /** Son seçim hatası (ekranda duyurulur); yeni seçimde temizlenir. */
-  error: SelectError | null;
-  select: (day: string, categoryId: number, dishId: string | null) => Promise<boolean>;
+  /** The caller shows the error where the choice was made (the page or the open dish sheet). */
+  select: (day: string, categoryId: number, dishId: string | null) => Promise<SelectResult>;
   reload: () => void;
   signOut: () => Promise<void>;
 };
@@ -38,7 +43,6 @@ export function WeekProvider({
   children: ReactNode;
 }) {
   const [state, setState] = useState<State>({ status: "loading" });
-  const [error, setError] = useState<SelectError | null>(null);
   const [attempt, setAttempt] = useState(0);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const weekRef = useRef<Week | null>(null);
@@ -65,32 +69,29 @@ export function WeekProvider({
 
   const select = useCallback(
     (day: string, categoryId: number, dishId: string | null) => {
-      const run = async (): Promise<boolean> => {
+      const run = async (): Promise<SelectResult> => {
         const before = weekRef.current;
-        if (!before) return false;
-        setError(null);
+        if (!before) return { saved: false };
         const optimistic = applySelection(before, day, categoryId, dishId);
         weekRef.current = optimistic;
         setState({ status: "ready", week: optimistic });
         try {
           const r = await employeeSelect(session.token, day, categoryId, dishId);
-          if (r.ok) return true;
+          if (r.ok) return { saved: true };
           if (r.error === "session_invalid") {
             expire();
-            return false;
+            return { saved: false };
           }
           weekRef.current = before;
           setState({ status: "ready", week: before });
-          setError(r.error);
           // Kapanış ya da menü değiştiyse güncel durumu sunucudan al
           if (r.error === "cutoff_passed" || r.error === "not_on_menu" || r.error === "closed_day")
             setAttempt((a) => a + 1);
-          return false;
+          return { saved: false, error: r.error };
         } catch {
           weekRef.current = before;
           setState({ status: "ready", week: before });
-          setError("network");
-          return false;
+          return { saved: false, error: "network" };
         }
       };
       const next = queue.current.then(run, run);
@@ -104,7 +105,6 @@ export function WeekProvider({
     state,
     session,
     slug,
-    error,
     select,
     reload: () => setAttempt((a) => a + 1),
     signOut: async () => {

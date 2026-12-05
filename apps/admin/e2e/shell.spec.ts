@@ -195,6 +195,29 @@ test("şifremi unuttum: hesap var mı söylemeden aynı mesajı gösterir", asyn
   await expect(page.getByRole("status").filter({ hasText: "Bu adres kayıtlıysa" })).toBeVisible();
 });
 
+test("login: each view change moves focus to the new heading; the sent message is announced (#119)", async ({
+  page,
+}) => {
+  await page.goto("/giris");
+  await page.getByRole("button", { name: "Şifremi unuttum" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Şifreni sıfırla" })).toBeFocused();
+
+  // The status region must already be in the page before its text arrives, or screen readers may skip it.
+  await page.evaluate(() =>
+    document.querySelectorAll("[role=status]").forEach((el) => el.setAttribute("data-before-submit", "")),
+  );
+  await page.getByLabel("E-posta").fill("biri@test.local");
+  await page.getByRole("button", { name: "Bağlantıyı gönder" }).click();
+  await expect(
+    page.locator("main [role=status][data-before-submit]").filter({ hasText: "Bu adres kayıtlıysa" }),
+  ).toHaveText("Bu adres kayıtlıysa sıfırlama bağlantısı gönderildi. E-postanı kontrol et.");
+  await expect(page.getByRole("heading", { level: 1, name: "Şifreni sıfırla" })).toBeFocused();
+
+  await page.getByRole("button", { name: "Girişe dön" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Yönetim paneline giriş" })).toBeFocused();
+  expect(axeSummary(await axe(page))).toEqual([]);
+});
+
 test("şifre belirleme bağlantısı oturumsuz açılırsa geçersiz bağlantı mesajı", async ({ page }) => {
   await page.goto("/auth/set-password");
   await expect(page.getByRole("alert")).toHaveText(/süresi dolmuş ya da geçersiz/);

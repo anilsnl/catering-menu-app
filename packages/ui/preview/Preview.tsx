@@ -1,7 +1,7 @@
 // Önizleme sayfası: her bileşen ve durumları (normal, hover, seçili, devre dışı, hata).
 // Buradaki metinler örnek veridir; ürün ekranlarında metinler @cma/i18n sözlüklerinden gelir.
 import { accentCss } from "@cma/config/color";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Avatar,
   BarChart,
@@ -41,6 +41,9 @@ const NAV = [
   { id: "firms", label: "Firmalar & QR", href: "#firmalar", color: "#0A84FF" },
   { id: "settings", label: "Ayarlar", href: "#ayarlar", color: "#8E8E93" },
 ];
+
+/** Sheet demo: the screen owns the sheet and removes it while it is open (as the dish detail does). */
+const SHEET_DISHES = ["Mercimek çorbası", "Ezogelin çorbası", "Yayla çorbası"] as const;
 
 const PEOPLE = [
   ["Ayşe Yılmaz", "Bugün 09:12 seçti", "success", "Seçti"],
@@ -91,7 +94,16 @@ export function Preview() {
   const [quota, setQuota] = useState(20);
   const [digits, setDigits] = useState("08");
   const [panel, setPanel] = useState(false);
-  const [sheet, setSheet] = useState(false);
+  const [sheetDish, setSheetDish] = useState<string | null>(null);
+  const sheetTitle = useRef<HTMLHeadingElement>(null);
+  const shownDish = useRef(sheetDish);
+
+  // Content swapped in place: move focus to the new title so it is announced.
+  useEffect(() => {
+    const previous = shownDish.current;
+    shownDish.current = sheetDish;
+    if (previous && sheetDish && previous !== sheetDish) sheetTitle.current?.focus();
+  }, [sheetDish]);
 
   return (
     <>
@@ -302,7 +314,7 @@ export function Preview() {
                 <Button variant="primary" onClick={() => setPanel(true)}>
                   Paneli aç
                 </Button>
-                <Button onClick={() => setSheet(true)}>Alt sayfayı aç</Button>
+                <Button onClick={() => setSheetDish(SHEET_DISHES[0])}>{"Alt sayfayı aç"}</Button>
               </div>
               <FloatingBar className="pv-static">
                 <span>3 / 4 seçildi</span>
@@ -329,16 +341,31 @@ export function Preview() {
         <TextField label="Soyad" autoComplete="off" />
         <DigitInput label="Son 4 hane" value="" onChange={() => {}} />
       </GlassPanel>
-      <GlassPanel
-        open={sheet}
-        onClose={() => setSheet(false)}
-        title="Mercimek çorbası"
-        closeLabel="Kapat"
-        variant="sheet"
-      >
-        <DishImage alt="Mercimek çorbası" size="fill" />
-        <p className="secondary">Vejetaryen · 320 kcal</p>
-      </GlassPanel>
+      {sheetDish ? (
+        <GlassPanel
+          open
+          onClose={() => setSheetDish(null)}
+          title={sheetDish}
+          titleRef={sheetTitle}
+          closeLabel="Kapat"
+          variant="sheet"
+          footer={
+            <Button variant="primary" size="lg" block onClick={() => setSheetDish(null)}>
+              {"Bunu seç"}
+            </Button>
+          }
+        >
+          <DishImage alt={sheetDish} size="fill" />
+          <p className="secondary">Vejetaryen · 320 kcal</p>
+          <div className="pv-row">
+            {SHEET_DISHES.filter((d) => d !== sheetDish).map((d) => (
+              <Button key={d} onClick={() => setSheetDish(d)}>
+                {d}
+              </Button>
+            ))}
+          </div>
+        </GlassPanel>
+      ) : null}
     </>
   );
 }
