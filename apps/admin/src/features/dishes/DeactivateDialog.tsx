@@ -4,14 +4,14 @@ import type { Json } from "@cma/supabase";
 import { useText } from "../../shared/useText.ts";
 import { usageSummary, type FutureUsage } from "./logic.ts";
 
-/** Pencerenin durumu: ileri kullanım satırları, seçilen işlem sürüyor mu, hata. */
+/** Dialog state: the upcoming usage rows, the option whose request is running, and the last error. */
 export type Choice = { rows: FutureUsage[]; busy: "keep" | "remove" | null; error: string };
 
 /**
- * Pasife alınan yemek ileri tarihli menülerde duruyorsa yöneticiye seçim (#80, open-questions 24):
- * etkilenen günler (paket, gün, yayında/taslak, kilitli, seçen çalışan sayısı) ve iki seçenek.
- * "Menülerde bırak" yalnızca pasife alır; "Gelecek menülerden çıkar" kilitsiz günlerin menü satırlarını ve
- * seçimlerini de siler. Açılınca odak güvenli seçenekte ("Menülerde bırak"); kapatmak hiçbir şey kaydetmez.
+ * Asks the admin what to do when a dish being deactivated is still on upcoming menus (#80, open question 24).
+ * Lists the affected menu days (date, package, published or draft, locked, employee choices) and offers two
+ * options: "Keep on menus" only deactivates the dish; "Remove from upcoming menus" also deletes its menu rows
+ * and employee choices on unlocked days. Focus starts on the non-destructive option; closing saves nothing.
  */
 export function DeactivateDialog({
   dishName,

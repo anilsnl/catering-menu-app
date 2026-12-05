@@ -24,11 +24,12 @@ const DEFAULT_LOCALE = tenant.i18n.defaultLocale;
 export type Busy = null | "check" | "upload" | "save";
 
 /**
- * Ekle/düzenle formu. Gönder düğmesi panelin alt bilgisinde, `form={formId}` ile bağlı.
+ * Add/edit form. The submit button lives in the panel footer and is bound with `form={formId}`.
  *
- * Pasife alma (#80): aktif yemek pasif kaydedilirken önce `dish_future_usage` okunur. İleri tarihli kullanım
- * yoksa doğrudan kaydedilir; varsa seçim penceresi açılır ve seçime göre alanlar kaydedilip
- * `deactivate_dish(yemek, çıkar)` çağrılır. Pencere kapatılırsa hiçbir şey kaydedilmez, odak "Kaydet"e döner.
+ * Deactivation (#80): saving an active dish as inactive first reads `dish_future_usage`. Without upcoming
+ * usage the dish is saved directly; otherwise a choice dialog opens, and the chosen option saves the other
+ * fields and then calls `deactivate_dish(dish, remove)`. Closing the dialog saves nothing and returns focus
+ * to "Save".
  */
 export function DishForm({
   formId,
@@ -46,7 +47,7 @@ export function DishForm({
   /** Yemeğin bugün ya da sonrasında yer aldığı menü günü (pasife alma uyarısı için) */
   futureDay: string | null;
   onBusy: (busy: Busy) => void;
-  /** `message`: sayfanın duyuracağı metin (yoksa "kaydedildi"). */
+  /** `message`: what the page announces; defaults to the "saved" message. */
   onSaved: (dish: DishRow, isNew: boolean, message?: string) => void;
 }) {
   const { t, text, languageName, nativeName } = useText();
@@ -61,7 +62,7 @@ export function DishForm({
   const [errors, setErrors] = useState<DishErrors>({});
   const [failure, setFailure] = useState<string | null>(null);
   const [choice, setChoice] = useState<Choice | null>(null);
-  // Pencere ekranda mı (işlem sürerken Esc ile kapanırsa hata formda gösterilir)
+  // Whether the dialog is still on screen; if Escape closed it mid-request, errors go to the form instead.
   const choiceOpen = useRef(false);
   // Doğrulamadan sonra odaklanacak alan; render sonrası uygulanır (dil sekmesi değişmiş olabilir)
   const focus = useRef<"name" | "category" | null>(null);
@@ -113,7 +114,7 @@ export function DishForm({
     await persist(null);
   }
 
-  /** Alanları kaydeder. `remove` null değilse yemek `deactivate_dish` ile pasife alınır (#80). */
+  /** Saves the fields. A non-null `remove` deactivates the dish through `deactivate_dish` (#80). */
   async function persist(remove: boolean | null) {
     let stage: Busy = null;
     const fail = (message: string) =>
@@ -150,7 +151,7 @@ export function DishForm({
         onSaved(saved, dish === null);
         return;
       }
-      // Pasiflik ayrı ve tek işlemde: alanlar önce (etkinlik değişmeden), sonra deactivate_dish
+      // Fields first (without `is_active`), then deactivation and its menu clean-up in one transaction.
       const saved = await saveDish(dish.id, fields);
       const result = await deactivateDish(dish.id, remove);
       choiceOpen.current = false;
@@ -165,13 +166,14 @@ export function DishForm({
         const { key, params } = describeImageError(e);
         fail(t(key, params));
       } else if ((e as { code?: string }).code === "42501") fail(t("admin.dishes.form.forbidden"));
+      else if ((e as { hint?: string }).hint === "not_found") fail(t("admin.dishes.deactivate.notFound"));
       else fail(t(remove === null ? "admin.dishes.form.saveError" : "admin.dishes.deactivate.error"));
     } finally {
       onBusy(null);
     }
   }
 
-  /** Pencere seçim yapılmadan kapandı: hiçbir şey kaydedilmez, odak tetikleyen "Kaydet" düğmesine döner. */
+  /** The dialog was dismissed without a choice: nothing is saved and focus returns to "Save". */
   function closeChoice() {
     choiceOpen.current = false;
     setChoice(null);

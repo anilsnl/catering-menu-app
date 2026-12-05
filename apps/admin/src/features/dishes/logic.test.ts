@@ -112,7 +112,7 @@ describe("sabitler", () => {
   });
 });
 
-describe("pasife alma (#80)", () => {
+describe("deactivation (#80)", () => {
   const row = (day: string, locked: boolean, selections: number, published = true) => ({
     day,
     package_id: "p",
@@ -122,7 +122,7 @@ describe("pasife alma (#80)", () => {
     selections,
   });
 
-  it("ileri kullanım özeti: gün, seçim, kilitli; çıkarılabilenler kilitsiz günlerden", () => {
+  it("summarises upcoming usage; only unlocked days are removable", () => {
     expect(
       usageSummary([
         row("2026-12-08", false, 2),
@@ -139,13 +139,13 @@ describe("pasife alma (#80)", () => {
     });
   });
 
-  // Sahte `t`: anahtar ve parametreler görünür, iç içe metinler çağıranın birleştirdiği gibi kalır
+  // Fake `t`: renders the key and its params so the test sees how the caller composes nested templates
   const t = (key: string, o: Record<string, unknown> = {}) =>
     `${key.replace("admin.dishes.deactivate.result.", "")}(${Object.entries(o)
       .map(([k, v]) => `${k}=${String(v)}`)
       .join(",")})`;
 
-  it("çıkar: kaldırılan satır ve seçim, kilitli günler ayrı cümlecik", () => {
+  it("remove: reports removed rows and choices, locked days in a separate clause", () => {
     expect(
       deactivationMessage(t, "Sütlaç", true, { removed_items: 3, removed_selections: 2, kept_locked: 1 }),
     ).toBe(
@@ -153,19 +153,19 @@ describe("pasife alma (#80)", () => {
     );
   });
 
-  it("çıkar: seçim yoksa yalnızca satırlar; kilitli gün yoksa o cümlecik yok", () => {
+  it("remove: omits choices when none were removed and the locked clause when nothing was locked", () => {
     expect(
       deactivationMessage(t, "Sütlaç", true, { removed_items: 2, removed_selections: 0, kept_locked: 0 }),
     ).toBe("sentenceShort(dish=Sütlaç,detail=removedItems(items=items(count=2)))");
   });
 
-  it("çıkar: tüm günler kilitliyse hiçbir şey çıkarılmadı", () => {
+  it("remove: says nothing was removed when every day is locked", () => {
     expect(
       deactivationMessage(t, "Sütlaç", true, { removed_items: 0, removed_selections: 0, kept_locked: 2 }),
     ).toBe("sentence(dish=Sütlaç,detail=nothingRemoved(),locked=locked(count=2))");
   });
 
-  it("bırak: menülerde kalır", () => {
+  it("keep: says the dish stays on the menus", () => {
     expect(
       deactivationMessage(t, "Sütlaç", false, { removed_items: 0, removed_selections: 0, kept_locked: 1 }),
     ).toBe("kept(dish=Sütlaç)");

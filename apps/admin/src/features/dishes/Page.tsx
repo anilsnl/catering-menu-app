@@ -29,7 +29,7 @@ export default function DishesPage() {
   const [query, setQuery] = useState("");
   const [panel, setPanel] = useState<Panel>(null);
   const [busy, setBusy] = useState<Busy>(null);
-  // Kaydedilen yemeğin kartı: panel kapanınca odak ona döner (pasife alınca kart başka bölüme taşınır)
+  // Card to focus once the panel has closed; deactivating a dish moves its card to another section.
   const focusDish = useRef<string | null>(null);
   const [notice, setNotice] = useState("");
   const formId = useId();
@@ -91,12 +91,8 @@ export default function DishesPage() {
     focusDish.current = null;
   });
 
-  /**
-   * Panel kapandı. Paneldeki pasife alma penceresinin (#80) `close` olayı React ağacında panelin `onClose`'una
-   * da kabarır: panel hâlâ açıksa yok sayılır. Odak paneli açan karta döner.
-   */
+  /** The panel was dismissed without saving: focus returns to the card that opened it. */
   function closePanel() {
-    if (document.querySelector<HTMLDialogElement>("dialog.dishes-panel")?.open) return;
     focusDish.current = panel?.dish?.id ?? null;
     setPanel(null);
   }

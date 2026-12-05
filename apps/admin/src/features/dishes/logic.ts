@@ -140,25 +140,25 @@ export function validateDish(
 }
 
 // ---------------------------------------------------------------------------
-// Pasife alma: ileri tarihli menüler (#80)
+// Deactivation: upcoming menus (#80)
 // ---------------------------------------------------------------------------
 
-/** `dish_future_usage` satırı: yemeğin bugün ve sonrasındaki bir paket günü. */
+/** A `dish_future_usage` row: one package menu day, today or later, that contains the dish. */
 export type FutureUsage = {
   day: string;
   package_id: string;
   package_name_i18n: unknown;
   published: boolean;
-  /** Menü kapanışı geçmiş yayındaki gün: dokunulmaz. */
+  /** Published day past its menu cut-off; the server never changes it. */
   locked: boolean;
-  /** O gün bu yemeği seçmiş çalışan sayısı (paketin firmalarında). */
+  /** Employee choices of this dish on that day, across the firms on the package. */
   selections: number;
 };
 
-/** `deactivate_dish` dönüşü. */
+/** Result of `deactivate_dish`. */
 export type DeactivateResult = { removed_items: number; removed_selections: number; kept_locked: number };
 
-/** Pencerede gösterilen toplamlar; "çıkar" yalnızca kilitsiz günlere dokunur. */
+/** Totals shown in the dialog. "Remove" only touches unlocked days. */
 export function usageSummary(rows: readonly FutureUsage[]) {
   const open = rows.filter((r) => !r.locked);
   const sum = (list: readonly FutureUsage[]) => list.reduce((n, r) => n + r.selections, 0);
@@ -174,8 +174,9 @@ export function usageSummary(rows: readonly FutureUsage[]) {
 type T = (key: string, options?: Record<string, unknown>) => string;
 
 /**
- * Sonucun duyurusu: "Sütlaç pasife alındı. 3 menü satırı ve 2 çalışan seçimi kaldırıldı; kilitli 1 gün
- * değişmedi." Cümle kalıpları ve çoğullar sözlükte (`admin.dishes.deactivate.result.*`).
+ * Announcement of the outcome, e.g. "Rice pudding deactivated. Removed 3 menu rows and 2 employee choices;
+ * 1 locked day was left unchanged." Templates and plurals live in the dictionary
+ * (`admin.dishes.deactivate.result.*`).
  */
 export function deactivationMessage(t: T, dish: string, remove: boolean, r: DeactivateResult): string {
   const k = (key: string, o?: Record<string, unknown>) => t(`admin.dishes.deactivate.result.${key}`, o);

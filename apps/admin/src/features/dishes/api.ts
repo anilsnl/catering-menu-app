@@ -36,7 +36,7 @@ export type DishInput = {
   tags: string[];
   allergens: string[];
   image_path: string | null;
-  /** Yok: değişmez (pasife alma `deactivateDish` ile ayrı yapılırken). */
+  /** Omitted when unchanged, e.g. when `deactivateDish` deactivates the dish separately. */
   is_active?: boolean;
 };
 
@@ -50,7 +50,7 @@ export async function saveDish(id: string | null, input: DishInput): Promise<Dis
   return data as DishRow;
 }
 
-/** Yemeğin bugün ve sonrasındaki menü günleri, kilit durumu ve seçim sayısı (#80; yalnızca catering). */
+/** Menu days from today on that contain the dish, with lock state and choice count (#80; catering admin only). */
 export async function dishFutureUsage(id: string): Promise<FutureUsage[]> {
   const { data, error } = await supabase.rpc("dish_future_usage", { p_dish_id: id });
   if (error) throw error;
@@ -58,8 +58,8 @@ export async function dishFutureUsage(id: string): Promise<FutureUsage[]> {
 }
 
 /**
- * Yemeği tek işlemde pasife alır (#80). `remove`: kilitsiz ileri günlerin menü satırlarını ve o günlerin
- * seçimlerini de siler; kilitli günlere ve geçmişe dokunulmaz (sunucu).
+ * Deactivates the dish in one transaction (#80). With `remove`, the server also deletes the dish's menu rows
+ * on unlocked upcoming days and the employee choices for them; locked and past days are never touched.
  */
 export async function deactivateDish(id: string, remove: boolean): Promise<DeactivateResult> {
   const { data, error } = await supabase.rpc("deactivate_dish", {
