@@ -2,7 +2,7 @@
   "admin": {
     "errors": {
       "authTitle": "Couldn't load your account",
-      "authBody": "You're signed in, but your account details couldn't be loaded. Check your internet connection and try again.",
+      "authBody": "You're signed in, but your account details couldn't be loaded. Check your connection or try again in a moment.",
       "page": "Something went wrong while showing this page. Try again; if it keeps happening, reload the page.",
       "appTitle": "Something went wrong",
       "appBody": "The panel ran into an unexpected error. Reload the page and try again.",

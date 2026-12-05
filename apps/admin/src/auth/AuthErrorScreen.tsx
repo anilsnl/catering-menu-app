@@ -1,5 +1,6 @@
 import { useTranslation } from "@cma/i18n/react";
 import { Button } from "@cma/ui";
+import { useFocusHeadingOnMount } from "../errors/focus.ts";
 import { AuthLayout } from "../pages/AuthLayout.tsx";
 import { useAuth } from "./AuthProvider.tsx";
 
@@ -10,6 +11,8 @@ import { useAuth } from "./AuthProvider.tsx";
 export function AuthErrorScreen() {
   const auth = useAuth();
   const { t } = useTranslation();
+  // Also after a failed retry: the screen mounts again and focus returns to its heading
+  useFocusHeadingOnMount();
   return (
     <AuthLayout title={t("admin.errors.authTitle")}>
       <p role="alert">{t("admin.errors.authBody")}</p>

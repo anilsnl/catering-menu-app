@@ -119,6 +119,12 @@
   gap: var(--space-4);
   max-width: 640px;
 }
+/* A row of actions in a notice (e.g. retry + reload); wraps on narrow screens */
+.admin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
 
 .admin-loading {
   padding: var(--space-6);
