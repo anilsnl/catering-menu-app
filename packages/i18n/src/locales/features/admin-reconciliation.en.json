@@ -1,0 +1,57 @@
+{
+  "admin": {
+    "reconciliation": {
+      "eyebrow": "Employees who chose = portions delivered",
+      "firm": "Firm",
+      "noFirms": "No firms yet.",
+      "noFirm": "No firm is linked to this account. Contact the catering admin.",
+      "month": "Month",
+      "current": "Showing: {{month}}",
+      "prev": "Previous month",
+      "next": "Next month",
+      "excel": "Download Excel",
+      "excelBusy": "Preparing…",
+      "excelDone": "Excel file downloaded: {{file}}",
+      "excelError": "The Excel file could not be prepared. Try again.",
+      "fileName": "Reconciliation",
+      "loadError": "The report could not be loaded.",
+      "forbidden": "You are not allowed to see this firm's reconciliation.",
+      "empty": "No service days in this month yet.",
+      "announce": "{{firm}}, {{month}}: {{days}} closed days, {{total}} portions in total.",
+      "stats": {
+        "total": "Total portions",
+        "totalSub_one": "{{count}} closed day",
+        "totalSub_other": "{{count}} closed days",
+        "average": "Daily average",
+        "averageSub_one": "{{count}} active employee",
+        "averageSub_other": "{{count}} active employees",
+        "participation": "Average participation",
+        "participationValue": "{{value}}%",
+        "participationSub": "No delivery for those who did not choose",
+        "none": "—"
+      },
+      "chart": {
+        "title": "Daily portions",
+        "caption": "Dashed line at the top: active employees ({{active}}). Orange bar: today, not closed yet."
+      },
+      "table": {
+        "caption": "Daily rows for {{month}}",
+        "date": "Date",
+        "weekday": "Day",
+        "selected": "Chose",
+        "notSelected": "Did not choose",
+        "delivered": "Delivered",
+        "deliveredExcel": "Portions delivered",
+        "status": "Status",
+        "portions_one": "{{value}} portion",
+        "portions_other": "{{value}} portions",
+        "closed": "Closed",
+        "open": "Open · {{time}}",
+        "openExcel": "Open (closes {{time}})",
+        "total": "Total (closed days)",
+        "closedDays_one": "{{count}} day",
+        "closedDays_other": "{{count}} days"
+      }
+    }
+  }
+}

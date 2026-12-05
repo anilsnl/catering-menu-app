@@ -33,6 +33,13 @@ describe("rota tablosu", () => {
     expect(canAccess("catering_admin", "/qr-afisi")).toBe(false);
   });
 
+  it("catering admin mutabakatı menüde görmeden açabilir (firma ekranından bağlantıyla, #26)", () => {
+    expect(navFor("catering_admin").some((r) => r.key === "reconciliation")).toBe(false);
+    expect(canAccess("catering_admin", "/mutabakat")).toBe(true);
+    expect(canAccess("firm_admin", "/mutabakat")).toBe(true);
+    expect(canAccess("catering_admin", "/calisanlarim")).toBe(false);
+  });
+
   it("yollar ve sözlük anahtarları benzersiz, her rotanın en az bir rolü var", () => {
     expect(new Set(ROUTES.map((r) => r.path)).size).toBe(ROUTES.length);
     expect(new Set(ROUTES.map((r) => r.key)).size).toBe(ROUTES.length);

@@ -10,6 +10,8 @@ export type AppRoute = {
   /** Kenar menüdeki renkli kare (tasarım tuvali); palet değişkeni, tema ile değişebilir. */
   color: string;
   roles: readonly Role[];
+  /** Menüde görünmeden açabilen roller (ör. catering admin mutabakata firma ekranından gelir, #26). */
+  linkedRoles?: readonly Role[];
 };
 
 export const ROUTES: readonly AppRoute[] = [
@@ -23,7 +25,13 @@ export const ROUTES: readonly AppRoute[] = [
   { key: "settings", path: "/ayarlar", color: "var(--palette-gray)", roles: ["catering_admin"] },
   { key: "admins", path: "/yoneticiler", color: "var(--palette-indigo)", roles: ["catering_admin"] },
   { key: "myEmployees", path: "/calisanlarim", color: "var(--palette-teal)", roles: ["firm_admin"] },
-  { key: "reconciliation", path: "/mutabakat", color: "var(--palette-green)", roles: ["firm_admin"] },
+  {
+    key: "reconciliation",
+    path: "/mutabakat",
+    color: "var(--palette-green)",
+    roles: ["firm_admin"],
+    linkedRoles: ["catering_admin"],
+  },
   { key: "qrPoster", path: "/qr-afisi", color: "var(--palette-orange)", roles: ["firm_admin"] },
 ];
 
@@ -38,4 +46,7 @@ export const homeFor = (role: Role) => navFor(role)[0]?.path ?? "/";
 export const routeFor = (path: string) =>
   ROUTES.find((r) => path === r.path || path.startsWith(`${r.path}/`));
 
-export const canAccess = (role: Role, path: string) => routeFor(path)?.roles.includes(role) ?? false;
+export const canAccess = (role: Role, path: string) => {
+  const r = routeFor(path);
+  return !!r && (r.roles.includes(role) || !!r.linkedRoles?.includes(role));
+};

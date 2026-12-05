@@ -77,6 +77,7 @@ Catering firmasının birden fazla yöneticisi, her firmanın birden fazla yetki
 - Davet ve şifre sıfırlama bağlantıları `/auth/set-password`'e döner. Şifre en az 10 karakter: arayüz ve Supabase Auth `minimum_password_length` (yerelde `supabase/config.jsonc`, uzakta Dashboard › Authentication).
 - "Şifremi unuttum" hesabın var olup olmadığını söylemez.
 - Telefon genişliğinde kenar menü yerine üst çubuk ve alttan açılan menü.
+- Rotada `linkedRoles`: menüde görünmeden açılabilen roller (catering yöneticisi → `/mutabakat`, #26).
 - Birden fazla firması olan firma yetkilisi (#70): kenar menüde (telefonda menü sayfasında) firma seçici; tek firması olana gösterilmez. Seçim adreste `?firma=<id>`; bölüm bağlantıları seçimi taşır, yoksa ya da geçersiz/yetkisizse adres ilk firmaya düzeltilir. Ekranlar seçili firmayı `useSelectedFirm()` (`apps/admin/src/layout/useSelectedFirm.ts`) ile okur. Yetki yine RLS'de.
 - Firma yetkilisinin bölümleri: Çalışanlarım, Günlük mutabakat, QR afişi (#77).
 - Yöneticiler (`/yoneticiler`, #70, yalnızca catering yöneticisi): ekleme önce `grant_admin`; `invite_required` ise `invite-user`; davet 409 `user_exists` dönerse `grant_admin` bir kez daha. `?firma=<id>` firma yetkililerini süzer (firma detayı #15 buraya bu filtreyle bağlanacak). Hata ipuçları `admin.admins.errors.<hint>` metnine eşlenir. Veri kuralları: › Yönetici yönetimi (#72).
@@ -169,6 +170,12 @@ QR okutamayan cihazlar için afişin altında elle yazılan kısa kod (`7Q4-X9M`
 - **Servis takvimi** `service_calendar(ay)`'dan. Güne dokununca istek hemen gider (iyimser, hata olursa geri alınır): yeni durum varsayılan iş günüyle aynıysa `service_days` satırı silinir, değilse `upsert`. Böylece varsayılan iş günleri sonradan değişince eski satırlar günü sabitlemez. Varsayılandan farklı gün turuncu çerçeveli; not ve "varsayılana döndür" takvimin altındaki istisnalar listesinde. Geçmiş günler arayüzde değiştirilemez (mutabakatta teslim edilmiş gün listeden düşmesin; sunucu kuralı değil, open-questions #26).
 - **Varsayılanlar** (iş günleri, kapanış saati, hatalı giriş sınırı, kilit süresi) ve **KVKK** (aydınlatma metni bağlantısı yalnızca `https://`, seçim saklama süresi): `tenant_settings`'e yalnızca değişen kolonlar yazılır. Kapanış saati ve servis günü kuralları her çağrıda okunur (`selection_deadline`, `is_service_day`); menü uygulamasının geri sayımı ve sunucu kontrolü yeni değeri hemen kullanır (`settings_rules.test.sql`).
 - **Değişiklik kaydı** `settings_audit`, sayfa başı 20 (`id < son`). Kişi adları `admin_users()`'tan, kaldırılmış kişinin adı kaydın kendi `profiles` satırından; yapan boşsa "Sistem". `profiles` ve `firm_admins` satırları cümleye çevrilir ("Serap Aksoy, Nova Yazılım firmasına yetkili olarak eklendi"), firma ve paket adları `firms` / `packages`'tan. Çeviri: `features/settings/audit.ts`.
+
+## Günlük mutabakat ekranı (#26)
+
+- `/mutabakat?ay=YYYY-MM&firma=<id>`. Firma yetkilisi seçili firmasını kabuktan (`useSelectedFirm`) alır; catering yöneticisi bölümü menüde görmez ama açabilir (`navigation.ts › linkedRoles`), sayfadaki firma seçiciyle her firmanın raporunu görür. Firmalar / Günlük Seçimler ekranları bu adrese bağlanır.
+- Satırlar `monthly_reconciliation`'dan, bugün ve öncesi (ileri günlerdeki önceden seçimler gösterilmez). Toplam ve ortalama yalnızca kapanmış günlerden; katılım = seçen / (seçen + seçmeyen). Açık gün "Açık · <firmanın kapanış saati>".
+- Excel (`@cma/excel`, tembel): Firma, Tarih, Gün, Seçim yapan, Seçmeyen, Teslim edilen porsiyon, Durum; son satır ekrandaki toplamla aynı. Hesap `features/reconciliation/report.ts`.
 
 ## Güvenlik başlıkları
 
