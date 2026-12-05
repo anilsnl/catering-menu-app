@@ -132,6 +132,7 @@ QR okutamayan cihazlar için afişin altında elle yazılan kısa kod (`7Q4-X9M`
 - Kod QR token'ına bağlıdır: token hangi yoldan değişirse değişsin (`rotate_firm_qr` ya da doğrudan update) trigger kodu da yeniler; eski QR ve eski kod hemen geçersizdir. Kod tek başına değiştirilemez (`short_code_readonly`).
 - `rotate_firm_qr(firm)`: catering admin only (42501); returns the new token (128 bits) and the new code. Rotating the QR also ends every employee session of the firm (#144, owner decision of 2026-12-05): employees sign in again with the new poster. See "Session revocation" below.
 - `firm_code_login(kod)` oturumsuz: girdi normalize edilir (büyük/küçük harf, tire, boşluk, uzun tire, O → 0, I/L/ı/İ → 1). Dönüş `{ok, slug, qr_token}`; hata biçimi `firm_login_info` ile aynı (`invalid` / `inactive` + firma adı). Kod 30 bit olduğundan IP başına hatalı deneme sınırı vardır (giriş sınırının 4 katı, aynı pencere; `locked` + `retry_after`). Denemeler `app.firm_code_attempts`'te IP özetiyle, en fazla bir gün.
+  - Throttling (#143): the code has 30 bits, so failures are limited per IP bucket (4 × `login_max_attempts` per `login_lock_minutes`) and tenant-wide (25 ×); see Login throttling below. Attempts stay in `app.firm_code_attempts` (IP bucket hash) for two days and are then counted per day by the nightly purge.
 - Menü: açılış ekranında "Firma kodunu gir" ve `/k/<kod>`; ikisi de `/<slug>?q=<qr_token>` giriş ekranına gider. İstemci normalize'ı `@cma/supabase/firm-code` (sunucuyla aynı kural, Vitest uyumu denetler).
 - Okuma yetkisi değişmedi: `firms` RLS'i firma yetkilisine yalnızca kendi firmalarının satırını (QR token ve kod dahil) verir; afiş buradan çizilir.
 - Testler: `supabase/tests/database/firm_short_code.test.sql`.
@@ -399,6 +400,13 @@ Session revocation (#144):
 
 Soyad + 4 hane tahmin edilebilir bir anahtar. Bu yüzden firma, soyad ve IP başına deneme sınırı ile geçici kilit zorunludur.
 
+Login throttling (#143; rationale and trade-offs in ADR 0003, amendment #143):
+
+- Client IP: only `cf-connecting-ip` from PostgREST's `request.headers` (set by Cloudflare in front of Supabase's API). X-Forwarded-For, X-Real-IP and CF-Connecting-IPv6 are never read. `app.request_ip_hash()` buckets IPv4 by address and IPv6 by /64, and puts a missing or malformed address into one shared bucket. The bucket is stored as a salted sha256 hash.
+- Failure budgets, with N = `login_max_attempts` and W = `login_lock_minutes`: `employee_login` per (firm, last name) N per W and 4N per 24 hours, per IP bucket 4N, per firm 20N and tenant-wide 50N per W. `firm_code_login` per IP bucket 4N and tenant-wide 25N per W. Only failures count. While a budget is exhausted every attempt in its scope gets `locked` with `retry_after`, the seconds until the oldest counted failure leaves the window. Refused attempts are not stored. Each function serializes its calls with an advisory lock.
+- Storage: `login_attempts` holds only failures against a known firm: no successes, no wrong firm links. The nightly purge keeps raw attempts for two days, then adds them to `app.login_failure_daily` (day, source, firm, count; 90 days) and deletes them.
+- Tests: `supabase/tests/database/login_throttling.test.sql`, `login_lockout.test.sql`, `employee_auth.test.sql`.
+
 ## Veri modeli
 
 Kaynak: `supabase/migrations/` (ilk şema: `20261204142112_init_schema.sql`). Tipler: `packages/supabase/src/database.types.ts`.
@@ -486,7 +494,7 @@ Sonuç: yaklaşık 2,4 GB önbellekli + 0,3 GB önbelleksiz trafik; ikisi de kot
 
 Envanter `docs/kvkk/veri-envanteri.md`, kararlar ADR 0002 ve ADR 0004.
 
-- `app.purge_old_data()` runs nightly with pg_cron: it deletes login attempts older than 90 days, expired sessions, selections older than `selection_retention_months` (default 24) and removed-choice notices of past days (#151).
+- `app.purge_old_data()` runs nightly with pg_cron: it adds login and firm code attempts older than two days to per-day failure counts (`app.login_failure_daily`, kept 90 days) and deletes them (#143), deletes expired sessions, selections older than `selection_retention_months` (default 24) and removed-choice notices of past days (#151).
 - `anonymize_employee(id)`: catering admin only. First name, last name and last 4 digits are erased and the employee is deactivated. Final selections stay, so daily counts do not change; open ones are removed like on any deactivation (#151).
 - Only `anonymize_employee` writes `anonymized_at` (#152). API roles have no INSERT or UPDATE privilege on that column (employees uses per-column grants for `anon`/`authenticated`; a new client-writable column needs its own grant). The `employees_anonymized_guard` trigger (BEFORE INSERT and UPDATE, hint `anonymized_readonly`) rejects any other role that sets it, such as `service_role`, and keeps anonymized rows frozen for everyone. Only the owner roles (`postgres`, `supabase_admin`) may insert an anonymized row, which a backup restore needs; on an anonymized row their only allowed change is completing its erasure (`app.repair_anonymized_employees()`, run by the migration and safe after a restore). Clients cannot upsert employees (`id` is insertable, not updatable); bulk writes go through `import_employees`. In `database.types.ts` the columns clients cannot write are `never` for Insert/Update, edited by hand; `database.types.test.ts` fails `pnpm typecheck` if a regeneration drops them.
 - `public_settings()`: oturumsuz çağrılır, menü giriş ekranına aydınlatma metni bağlantısını (`kvkk_url`) verir. Metin anahtarı `menu.privacyNotice`.

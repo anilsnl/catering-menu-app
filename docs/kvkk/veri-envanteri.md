@@ -10,8 +10,9 @@ Aroma Yemek ve sonraki her tenant için aynıdır. Hukuki metin değildir; aydı
 | Çalışan | Telefonun son 4 hanesi | `employees.phone_last4` | Girişte ikinci doğrulama | Aynı |
 | Çalışan | Yemek seçimleri | `selections` | Üretim, etiket, mutabakat | 24 ay (ayar) |
 | Employee | Removed-choice notice: day, category, dish (#151) | `app.selection_notices` | Tell the employee to choose again after a menu change | Until the day's cutoff; deleted the next night |
-| Çalışan | Giriş denemesi: soyad anahtarı, IP özeti | `login_attempts` | Kaba kuvvet koruması | 90 gün |
-| Çalışan | Hatalı firma kodu denemesi: IP özeti | `app.firm_code_attempts` | Firma kodu taramasına karşı | 1 gün |
+| Employee | Failed login against a known firm (#143): last name key, IP bucket hash (IPv4 address or IPv6 /64, salted); successful logins are not stored | `login_attempts` | Brute-force protection | 2 days, then counted per day and deleted |
+| Employee | Failed firm code attempt: IP bucket hash (salted) | `app.firm_code_attempts` | Protection against firm code scanning | 2 days, then counted per day and deleted |
+| None (aggregate) | Failure counts per day and firm (#143): no names, digits or IP data | `app.login_failure_daily` | Security review | 90 days |
 | Çalışan | Oturum token özeti | `app.employee_sessions` | Oturum | Süre bitimi + 1 gün |
 | Çalışan | Employee change record (#144): employee id; which credential changed (last name, last 4: no values), old and new firm id, number of sessions ended by an admin sign-out; who made the change and when | `settings_audit` | Accountability, account security | Until the employee is anonymized; anonymization deletes these entries and keeps one (employee id, who, when) <!-- language-check: allow (data-subject label shared with the other rows) --> |
 | Catering / firma yetkilisi | E-posta, şifre özeti | Supabase Auth | Yönetim girişi | Hesap silinene kadar |
