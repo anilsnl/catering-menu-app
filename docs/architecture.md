@@ -97,6 +97,7 @@ Birden fazla ekranın kullandığı kod ekran klasörlerinde değil, tek yerde:
 ## Menü girişi (#20)
 
 - Adres `menu.<alan-adı>/<firma-slug>?q=<qr_token>`. QR token adresten silinir ve cihazda firma için saklanır.
+- Firma adresi (slug) ilk kayıttan sonra değişmez (#99, open-questions 26): basılı QR'lar ve afişler bu adrese bağlı. `firms_slug_lock` trigger'ı reddeder (`slug_readonly`); bakım `app.bypass_slug_lock` (yalnızca postgres/service_role). Firma adı değişse de adres aynı kalır.
 - Girişten önce `firm_login_info(slug, qr)`: firma adı, logo, aydınlatma metni bağlantısı. Yalnızca https bağlantı gösterilir.
 - Menü uygulaması supabase-js kullanmaz. `@cma/supabase/rpc` ile `fetch` → `/rest/v1/rpc/*`. Publishable key yalnızca `apikey` başlığında gider, çerez gönderilmez.
 - Oturum token'ı: "beni hatırla" açıksa `localStorage`, değilse `sessionStorage`. Çıkış sunucuda oturumu siler.

@@ -35,6 +35,8 @@ export const dbErrorHints = [
   "dish_inactive",
   // #77 firma kodu
   "short_code_readonly",
+  // #99 firma adresi kilidi
+  "slug_readonly",
 ] as const;
 export type DbErrorHint = (typeof dbErrorHints)[number];
 
