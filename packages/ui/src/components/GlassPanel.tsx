@@ -35,36 +35,88 @@ function restoreFocus(dialog: HTMLDialogElement, opener: HTMLElement | null) {
 }
 
 const FOCUSABLE =
-  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+  'a[href], area[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, iframe, audio[controls], video[controls], [contenteditable]:not([contenteditable="false"]), [tabindex]:not([tabindex="-1"])';
+
+/** Whether `el` contains something a keyboard user can Tab to (visible, not inert). */
+function hasTabStop(el: HTMLElement): boolean {
+  return [...el.querySelectorAll<HTMLElement>(FOCUSABLE)].some(
+    (n) => !n.closest("[inert]") && (typeof n.checkVisibility !== "function" || n.checkVisibility()),
+  );
+}
 
 /**
  * Only the body scrolls (the header and footer stay in view), so keyboard users must be able to scroll it. When it
  * overflows and has nothing focusable inside, it becomes a Tab stop itself, like the keyboard-focusable scrollers some
- * browsers provide natively (WCAG 2.1.1). Otherwise it stays out of the Tab order.
+ * browsers provide natively (WCAG 2.1.1), and a region named by the panel title so screen readers say what it is.
+ * Otherwise it stays out of the Tab order. Re-checked once per frame after a resize, a DOM change or an image load.
  */
-function useKeyboardScrollableBody(): RefObject<HTMLDivElement | null> {
+function useKeyboardScrollableBody(labelId: string): RefObject<HTMLDivElement | null> {
   const body = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = body.current;
     if (!el) return;
+    let frame = 0;
     const update = () => {
-      if (el.scrollHeight > el.clientHeight && !el.querySelector(FOCUSABLE)) el.setAttribute("tabindex", "0");
-      else el.removeAttribute("tabindex");
+      frame = 0;
+      if (el.scrollHeight > el.clientHeight && !hasTabStop(el)) {
+        el.setAttribute("tabindex", "0");
+        el.setAttribute("role", "region");
+        el.setAttribute("aria-labelledby", labelId);
+      } else {
+        el.removeAttribute("tabindex");
+        el.removeAttribute("role");
+        el.removeAttribute("aria-labelledby");
+      }
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(update);
     };
     update();
-    const resized = new ResizeObserver(update);
+    const resized = new ResizeObserver(schedule);
     resized.observe(el);
-    const changed = new MutationObserver(update);
+    const changed = new MutationObserver(schedule);
     changed.observe(el, { childList: true, subtree: true, characterData: true });
     // An image that finishes loading makes the content taller without resizing the body or changing the DOM.
-    el.addEventListener("load", update, true);
+    el.addEventListener("load", schedule, true);
     return () => {
+      cancelAnimationFrame(frame);
       resized.disconnect();
       changed.disconnect();
-      el.removeEventListener("load", update, true);
+      el.removeEventListener("load", schedule, true);
     };
-  }, []);
+  }, [labelId]);
   return body;
+}
+
+/**
+ * Keeps an open panel inside the visual viewport. iOS Safari (and Android Chrome without
+ * `interactive-widget=resizes-content`) does not shrink the layout viewport for the on-screen keyboard, so a pinned
+ * footer would sit behind it. The insets are exposed as `--panel-vv-top` / `--panel-vv-bottom` for the CSS. Pinch zoom
+ * also changes the visual viewport; it is ignored (scale ≠ 1). Needs a check on a real iPhone; desktop browsers have
+ * no on-screen keyboard.
+ */
+function useVisualViewportInsets(dialog: RefObject<HTMLDialogElement | null>, open: boolean) {
+  useEffect(() => {
+    const el = dialog.current;
+    const viewport = window.visualViewport;
+    if (!el || !viewport || !open) return;
+    const update = () => {
+      const zoomed = Math.abs(viewport.scale - 1) > 0.01;
+      const top = zoomed ? 0 : Math.max(0, viewport.offsetTop);
+      const bottom = zoomed ? 0 : Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop);
+      el.style.setProperty("--panel-vv-top", `${Math.round(top)}px`);
+      el.style.setProperty("--panel-vv-bottom", `${Math.round(bottom)}px`);
+    };
+    update();
+    viewport.addEventListener("resize", update);
+    viewport.addEventListener("scroll", update);
+    return () => {
+      viewport.removeEventListener("resize", update);
+      viewport.removeEventListener("scroll", update);
+      el.style.removeProperty("--panel-vv-top");
+      el.style.removeProperty("--panel-vv-bottom");
+    };
+  }, [dialog, open]);
 }
 
 /**
@@ -85,8 +137,9 @@ export function GlassPanel({
 }: GlassPanelProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const opener = useRef<HTMLElement | null>(null);
-  const body = useKeyboardScrollableBody();
   const titleId = useId();
+  const body = useKeyboardScrollableBody(titleId);
+  useVisualViewportInsets(ref, open);
 
   useEffect(() => {
     const dialog = ref.current;
