@@ -21,14 +21,14 @@ export type GlassPanelProps = {
   className?: string;
 };
 
-/**
- * Returns focus to the element that opened the panel, unless it was deliberately moved elsewhere while closing
- * (e.g. a route change focusing the new heading): only when focus was lost or is still inside the panel.
- */
 /** Elements that can be the panel's initial focus: real controls, not containers. */
 const CONTROL = 'a[href], button, input, select, textarea, [tabindex="0"]';
 const CLOSE = "cma-panel__close";
 
+/**
+ * Returns focus to the element that opened the panel, unless it was deliberately moved elsewhere while closing
+ * (e.g. a route change focusing the new heading): only when focus was lost or is still inside the panel.
+ */
 function restoreFocus(dialog: HTMLDialogElement, opener: HTMLElement | null) {
   const active = document.activeElement;
   if (!active || active === document.body || dialog.contains(active)) opener?.focus();
