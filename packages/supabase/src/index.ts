@@ -39,6 +39,8 @@ export const dbErrorHints = [
   "past_day",
   // #99 firma adresi kilidi
   "slug_readonly",
+  // #144 sign_out_employee (with "not_found" above)
+  "forbidden",
 ] as const;
 export type DbErrorHint = (typeof dbErrorHints)[number];
 

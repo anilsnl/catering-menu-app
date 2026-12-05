@@ -121,7 +121,7 @@ QR okutamayan cihazlar için afişin altında elle yazılan kısa kod (`7Q4-X9M`
 
 - `firms.short_code`: 6 hane, Crockford base32 (0-9 ve I, L, O, U dışındaki harfler; 0/O ve 1/I/L karışmaz), büyük harf ve tiresiz saklanır, benzersiz. Eklemede sunucu üretir.
 - Kod QR token'ına bağlıdır: token hangi yoldan değişirse değişsin (`rotate_firm_qr` ya da doğrudan update) trigger kodu da yeniler; eski QR ve eski kod hemen geçersizdir. Kod tek başına değiştirilemez (`short_code_readonly`).
-- `rotate_firm_qr(firma)`: yalnızca catering yöneticisi (42501); yeni token (128 bit) ve yeni kodu döner. Açık çalışan oturumları sürer.
+- `rotate_firm_qr(firm)`: catering admin only (42501); returns the new token (128 bits) and the new code. Rotating the QR also ends every employee session of the firm (#144, owner decision of 2026-12-05): employees sign in again with the new poster. See "Session revocation" below.
 - `firm_code_login(kod)` oturumsuz: girdi normalize edilir (büyük/küçük harf, tire, boşluk, uzun tire, O → 0, I/L/ı/İ → 1). Dönüş `{ok, slug, qr_token}`; hata biçimi `firm_login_info` ile aynı (`invalid` / `inactive` + firma adı). Kod 30 bit olduğundan IP başına hatalı deneme sınırı vardır (giriş sınırının 4 katı, aynı pencere; `locked` + `retry_after`). Denemeler `app.firm_code_attempts`'te IP özetiyle, en fazla bir gün.
 - Menü: açılış ekranında "Firma kodunu gir" ve `/k/<kod>`; ikisi de `/<slug>?q=<qr_token>` giriş ekranına gider. İstemci normalize'ı `@cma/supabase/firm-code` (sunucuyla aynı kural, Vitest uyumu denetler).
 - Okuma yetkisi değişmedi: `firms` RLS'i firma yetkilisine yalnızca kendi firmalarının satırını (QR token ve kod dahil) verir; afiş buradan çizilir.
@@ -289,6 +289,17 @@ The employee menu and the admin panel (tablets) can be installed to the home scr
 4. Menü okuma ve seçim token'la `employee_week` / `employee_select` RPC'lerinden geçer. Kapanış saati, servis günü ve menüde olma kontrolü veritabanında yapılır, istemciye güvenilmez.
 
 Ayrıntı ve gerekçe: ADR 0003 (özel JWT yerine veritabanı RPC'leri).
+
+Session revocation (#144):
+
+- An employee's sessions are deleted when the employee is deactivated or their `last_name`, `phone_last4` or `firm_id` changes (trigger `employees_revoke_sessions`), and a firm's sessions when the firm is deactivated or its QR is rotated, i.e. any change of `qr_token`, through `rotate_firm_qr` or directly (`firms_revoke_sessions`; owner decision of 2026-12-05). The rows are gone, so reactivation does not revive old tokens. `employee_login` holds the matched employee row `FOR SHARE` until it commits (#142), so a change made while a login is in flight either waits for it and then revokes the new session, or commits first and the login fails.
+- `sign_out_employee(id)` deletes every session of one employee and returns how many. Scope as the employees RLS policy: catering admin any employee, firm admin employees of their own firms. Errors: 42501 `forbidden` (no admin role), `not_found` (no such employee in the caller's scope; another firm's employee is not distinguished from a missing one). The admin "Sign out" action is a separate UI change.
+- `settings_audit` entries per employee (`table_name` = `employees`, `row_key` = employee id, `action` = `update`, actor from `app.current_actor()` as in admin management), written by trigger `employees_audit` and by `sign_out_employee`:
+  - credential change: `firm_id` with old and new value; `last_name` and `phone_last4` as `{}` (changed, value withheld: the old values are credentials, and the audit holds no names or digits);
+  - admin sign-out that ended sessions: `{"sessions": {"old": <count>, "new": 0}}`;
+  - anonymization: `{"anonymized_at": {"old": null, "new": <time>}}`.
+- QR rotations are recorded per firm (`table_name` = `firms`, `row_key` = firm id, trigger `firms_audit_qr_rotation`) as `{"qr_token": {}}`: who and when, never the token. `firms_audit` still leaves `qr_token` out.
+- Retention (KVKK): the entries link an employee id to firms and dates, so `anonymize_employee` deletes them and only the anonymization entry (who, when) remains. Until the UI change, the Settings change log shows these entries in its generic form.
 
 Soyad + 4 hane tahmin edilebilir bir anahtar. Bu yüzden firma, soyad ve IP başına deneme sınırı ile geçici kilit zorunludur.
 
