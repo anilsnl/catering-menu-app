@@ -39,6 +39,8 @@ export const dbErrorHints = [
   "past_day",
   // #99 firma adresi kilidi
   "slug_readonly",
+  // #152 anonymized employees are read-only; anonymized_at is written only by anonymize_employee
+  "anonymized_readonly",
   // #144 sign_out_employee (with "not_found" above)
   "forbidden",
 ] as const;

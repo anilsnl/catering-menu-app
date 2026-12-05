@@ -84,6 +84,12 @@
   color: var(--label-secondary);
   font: var(--text-subhead);
 }
+/* Storage blocked (#166): the shared disabled style dims both colour and opacity (about 1.7:1). Here the label
+   is referred to by the note below it, so it stays readable: one level of dimming, secondary label colour. */
+.menu-remember.cma-switch--disabled .cma-switch__label {
+  color: var(--label-secondary);
+  opacity: 1;
+}
 
 .menu-link {
   align-self: flex-start;

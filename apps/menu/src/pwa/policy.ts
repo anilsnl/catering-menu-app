@@ -7,6 +7,8 @@ const SNOOZE_KEY = "cma.install.snoozeUntil";
 const DONE_KEY = "cma.install.done";
 
 type Store = Pick<Storage, "getItem" | "setItem">;
+/** `safeStorage("local")`: `persistent` is false when the browser blocks storage (#166). */
+type DeviceStore = Store & { readonly persistent: boolean };
 
 /** The card's kind: system prompt, iOS guide or a way out of an in-app browser. */
 export type InstallOffer = "prompt" | "ios" | "ios-webview" | "android-webview";
@@ -25,10 +27,12 @@ export function installOffer({
   platform: InstallPlatform;
   /** `beforeinstallprompt` was captured. */
   canPrompt: boolean;
-  storage: Store;
+  storage: DeviceStore;
   now: number;
 }): InstallOffer | null {
   if (!moment || standalone) return null;
+  // Blocked storage: an installed app could not remember the user, and "Not now" would not last past the page
+  if (!storage.persistent) return null;
   if (storage.getItem(DONE_KEY)) return null;
   if (now < Number(storage.getItem(SNOOZE_KEY) ?? 0)) return null;
   if (platform !== "other") return platform;

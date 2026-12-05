@@ -1,4 +1,5 @@
-// Menü uygulamasının sunucuyla tek bağı: veritabanı RPC'leri (ADR 0003). Yetki ve deneme sınırı sunucuda.
+// The menu app's only link to the server: database RPCs (ADR 0003). Authorization and attempt limits are on the server.
+import { safeStorage } from "@cma/config/storage";
 import type {
   EmployeeLoginResult,
   EmployeeSelectResult,
@@ -11,9 +12,17 @@ import { createSessionStore } from "./session.ts";
 
 const rpc = createRpc(tenant.supabase);
 
-export const sessions = createSessionStore({ local: localStorage, tab: sessionStorage });
+// Never throws: with storage blocked by the browser, sessions and the QR token last for this page load (#166)
+const deviceStorage = safeStorage("local");
+export const sessions = createSessionStore({ local: deviceStorage, tab: safeStorage("session") });
 
-/** `firm_login_info` dönüşü (#20). */
+/**
+ * The device keeps a session ("remember me") and the QR token beyond this page load; false when the browser blocks
+ * site data (#166).
+ */
+export const canRemember = deviceStorage.persistent;
+
+/** `firm_login_info` result (#20). */
 export type FirmLoginInfo =
   | { ok: true; firm: { name: string; slug: string; logo_path: string | null }; kvkk_url: string | null }
   | { ok: false; error: "invalid" }
@@ -22,7 +31,7 @@ export type FirmLoginInfo =
 export const firmLoginInfo = (slug: string, qr: string | null, signal?: AbortSignal) =>
   rpc<FirmLoginInfo>("firm_login_info", { p_slug: slug, p_qr_token: qr }, { signal });
 
-/** Firma kodundan giriş adresi (#77). Kod istemcide normalize edilmiş olarak gönderilir; sunucu yine normalize eder. */
+/** Sign-in address from a firm code (#77). The client sends the code normalized; the server normalizes it again. */
 export const firmCodeLogin = (code: string, signal?: AbortSignal) =>
   rpc<FirmCodeLogin>("firm_code_login", { p_code: code }, { signal });
 
@@ -43,11 +52,11 @@ export const employeeLogin = (args: {
 
 export const employeeLogout = (token: string) => rpc<{ ok: boolean }>("employee_logout", { p_token: token });
 
-/** Firmanın paketinin yayınlanmış haftası ve çalışanın seçimleri. Gün, sunucuda haftanın pazartesisine yuvarlanır. */
+/** The published week of the firm's package and the employee's selections. The server rounds the day to its Monday. */
 export const employeeWeek = (token: string, day: string, signal?: AbortSignal) =>
   rpc<EmployeeWeekResult>("employee_week", { p_token: token, p_week_start: day }, { signal });
 
-/** Seçim yap, değiştir ya da kaldır (`dishId` null). Kapanış, servis günü, hafta ve menü sunucuda denetlenir. */
+/** Make, change or remove (`dishId` null) a selection. Cutoff, service day, week and menu are checked on the server. */
 export const employeeSelect = (token: string, day: string, categoryId: number, dishId: string | null) =>
   rpc<EmployeeSelectResult>("employee_select", {
     p_token: token,

@@ -95,6 +95,7 @@ Birden fazla ekranın kullandığı kod ekran klasörlerinde değil, tek yerde:
 | Paket kuralı → menü uyarısı | `apps/admin/src/shared/menuRules.ts` | Haftalık menü |
 | Metin kancası (`t`, `lang`, `text`, `fmt`, dil adları) | `@cma/i18n/react › useLocaleText`; admin'de tenant'a bağlı `shared/useText.ts`, menüde `menu/useText.ts` | Tüm ekranlar; ekrana özel biçimler (gün adları vb.) bunun üstüne kurulur |
 | Telefon genişliği | `@cma/ui › useNarrow` / `useMediaQuery` (720 px, kabukla aynı) | Yemekler, Paketler, Yöneticiler |
+| Web Storage that never throws (in-memory fallback when blocked, #166) | `@cma/config/storage › safeStorage` | Menu (session, QR token, install offer, stale-chunk reload), admin and menu locale preference |
 
 ## Menü girişi (#20)
 
@@ -103,6 +104,7 @@ Birden fazla ekranın kullandığı kod ekran klasörlerinde değil, tek yerde:
 - Girişten önce `firm_login_info(slug, qr)`: firma adı, logo, aydınlatma metni bağlantısı. Yalnızca https bağlantı gösterilir.
 - Menü uygulaması supabase-js kullanmaz. `@cma/supabase/rpc` ile `fetch` → `/rest/v1/rpc/*`. Publishable key yalnızca `apikey` başlığında gider, çerez gönderilmez.
 - Oturum token'ı: "beni hatırla" açıksa `localStorage`, değilse `sessionStorage`. Çıkış sunucuda oturumu siler.
+- Blocked storage (#166): with "Block all cookies" (Safari, Chrome) or a managed-device policy, reading `localStorage`/`sessionStorage` throws. Every storage access goes through `@cma/config/storage › safeStorage("local" | "session")`, which falls back to memory for the page's lifetime. Sign-in and selections still work. "Remember me" is disabled and sent as `false`; a note under it (also the submit button's description) says that closing or reloading the page loses the sign-in and how to allow site data. After a reload the firm must be verified again (QR or firm code, with a variant text saying why). The install offer is not shown (nothing could be remembered), and a stale chunk after a release offers the reload through the update notice instead of reloading by itself (the "reload once" guard cannot persist).
 - No QR token on the device (first launch of an iOS home screen app, cleared storage): the page asks for the firm code instead of calling `firm_login_info`; an invalid token shows the firm code form under the error. The token resolved from the code is stored and never put into the address (#24, › PWA).
 - Hata mesajı tek: yanlış soyad, yanlış hane, pasif çalışan ve çakışma ayırt edilmez (ADR 0003). Kilitte `retry_after`'dan geri sayım.
 - İlk yük JS bütçesi: menü 120 KB, admin 200 KB gzip (`pnpm check:budget`, CI).
@@ -392,4 +394,5 @@ Envanter `docs/kvkk/veri-envanteri.md`, kararlar ADR 0002 ve ADR 0004.
 
 - `app.purge_old_data()` her gece pg_cron ile çalışır: 90 günden eski giriş denemeleri, süresi dolmuş oturumlar ve `selection_retention_months` (varsayılan 24) aydan eski seçimler silinir.
 - `anonymize_employee(id)`: yalnızca catering admin. Ad, soyad ve son 4 hane silinir, seçimler kalır; günlük sayılar değişmez.
+- Only `anonymize_employee` writes `anonymized_at` (#152). API roles have no INSERT or UPDATE privilege on that column (employees uses per-column grants for `anon`/`authenticated`; a new client-writable column needs its own grant). The `employees_anonymized_guard` trigger (BEFORE INSERT and UPDATE, hint `anonymized_readonly`) rejects any other role that sets it, such as `service_role`, and keeps anonymized rows frozen for everyone. Only the owner roles (`postgres`, `supabase_admin`) may insert an anonymized row, which a backup restore needs; on an anonymized row their only allowed change is completing its erasure (`app.repair_anonymized_employees()`, run by the migration and safe after a restore). Clients cannot upsert employees (`id` is insertable, not updatable); bulk writes go through `import_employees`. In `database.types.ts` the columns clients cannot write are `never` for Insert/Update, edited by hand; `database.types.test.ts` fails `pnpm typecheck` if a regeneration drops them.
 - `public_settings()`: oturumsuz çağrılır, menü giriş ekranına aydınlatma metni bağlantısını (`kvkk_url`) verir. Metin anahtarı `menu.privacyNotice`.

@@ -2,6 +2,7 @@
 // A new version activates as soon as it is installed (sw.js). If the open page's code is older than the new
 // version (its entry script is not in the new cache), the user is offered a reload, so an installed app never
 // stays stuck on an old shell. Rationale: docs/architecture.md › PWA.
+import { safeStorage, type SafeStorage } from "./storage.ts";
 
 type Container = Pick<ServiceWorkerContainer, "addEventListener"> & {
   controller: unknown;
@@ -56,11 +57,23 @@ function entryScript(doc: Doc): string | undefined {
   return el?.src || undefined;
 }
 
+/**
+ * Reads a browser global that may throw: with site data blocked ("Block all cookies", #166) Chromium throws
+ * `SecurityError` from the `navigator.serviceWorker` and `caches` getters.
+ */
+function tryRead<T>(read: () => T): T | undefined {
+  try {
+    return read();
+  } catch {
+    return undefined;
+  }
+}
+
 export function registerServiceWorker(options: SwClientOptions): void {
   const env = options.env ?? {
-    container: typeof navigator !== "undefined" ? navigator.serviceWorker : undefined,
+    container: tryRead(() => navigator.serviceWorker),
     doc: document,
-    caches: typeof caches !== "undefined" ? caches : undefined,
+    caches: tryRead(() => caches),
     reload: () => window.location.reload(),
     now: () => Date.now(),
   };
@@ -123,24 +136,30 @@ export function registerServiceWorker(options: SwClientOptions): void {
 
 /**
  * After a release, an old chunk requested by an open page is no longer served (Pages answers a missing file
- * with index.html). Vite reports this as `vite:preloadError`: reload once, never in a loop.
+ * with index.html). Vite reports this as `vite:preloadError`: reload once, never in a loop. The "once" guard is a
+ * timestamp in `sessionStorage`; when the browser blocks storage (#166) the guard cannot survive the reload, so
+ * the page offers the reload (`offerReload`, the update notice) instead of reloading by itself.
  */
 export function reloadOnStaleChunk(
   env: {
     win?: Pick<Window, "addEventListener"> | EventTarget;
-    storage?: Pick<Storage, "getItem" | "setItem">;
+    storage?: Pick<SafeStorage, "getItem" | "setItem" | "persistent">;
     reload?: () => void;
+    /** Shows a reload offer; used when `storage` cannot persist. Without it the error is left to the app. */
+    offerReload?: (reload: () => void) => void;
     now?: () => number;
   } = {},
 ): void {
   const {
     win = window,
-    storage = sessionStorage,
+    storage = safeStorage("session"),
     reload = () => window.location.reload(),
+    offerReload,
     now = () => Date.now(),
   } = env;
   const KEY = "cma.staleChunkReload";
   win.addEventListener("vite:preloadError", (event) => {
+    if (!storage.persistent) return offerReload?.(reload);
     const last = Number(storage.getItem(KEY) ?? 0);
     if (now() - last < 30_000) return;
     storage.setItem(KEY, String(now()));
