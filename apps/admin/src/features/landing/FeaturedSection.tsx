@@ -55,6 +55,8 @@ export function FeaturedSection({
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
   const [picking, setPicking] = useState(false);
+  // Özel görsel eklenince yeni kartın başlık alanına odak (düzenleyici çizildikten sonra)
+  const [focusTitleOf, setFocusTitleOf] = useState<string | null>(null);
   const full = featured.length >= MAX_FEATURED;
   const found = featured.findIndex((f) => f.id === selectedId);
   const selectedIndex = found >= 0 ? found : featured.length ? 0 : -1;
@@ -90,9 +92,9 @@ export function FeaturedSection({
       setSelectedId(row.id);
       setNotice({ kind: "status", text: t("admin.landing.featured.customAdded") });
       onChanged();
-      // Özel görselin başlığı yok: başlık alanına geç
+      // Özel görselin başlığı yok: varsayılan dilde başlık alanına geç
       if (lang !== DEFAULT_LOCALE) onLang(DEFAULT_LOCALE);
-      requestAnimationFrame(() => document.getElementById(TITLE_ID)?.focus());
+      setFocusTitleOf(row.id);
     } catch (err) {
       setNotice({ kind: "alert", text: addErrorText(tx, err) });
     } finally {
@@ -178,6 +180,7 @@ export function FeaturedSection({
                   aria-pressed={f.id === selected?.id}
                   onClick={() => {
                     setSelectedId(f.id);
+                    setFocusTitleOf(null);
                     setNotice(null);
                   }}
                 >
@@ -230,6 +233,7 @@ export function FeaturedSection({
           lang={lang}
           onLang={onLang}
           item={selected}
+          focusTitle={focusTitleOf === selected.id}
           name={nameOf(selected)}
           index={selectedIndex}
           count={featured.length}
@@ -261,6 +265,7 @@ function FeaturedEditor({
   lang,
   onLang,
   item,
+  focusTitle,
   name,
   index,
   count,
@@ -273,6 +278,7 @@ function FeaturedEditor({
   lang: string;
   onLang: (lang: string) => void;
   item: Featured;
+  focusTitle: boolean;
   name: string;
   index: number;
   count: number;
@@ -287,6 +293,11 @@ function FeaturedEditor({
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
   const [titleError, setTitleError] = useState(false);
+  // Başlık alanına odak isteği: dil değişince alan yeniden çizilir, odak çizimden sonra verilir
+  const [focusTick, setFocusTick] = useState(focusTitle ? 1 : 0);
+  useEffect(() => {
+    if (focusTick) document.getElementById(TITLE_ID)?.focus();
+  }, [focusTick]);
   const custom = item.dish_id === null;
   const dishName = text(item.dish?.name_i18n);
 
@@ -297,7 +308,7 @@ function FeaturedEditor({
       setTitleError(true);
       setNotice(null);
       if (lang !== DEFAULT_LOCALE) onLang(DEFAULT_LOCALE);
-      requestAnimationFrame(() => document.getElementById(TITLE_ID)?.focus());
+      setFocusTick((n) => n + 1);
       return;
     }
     setTitleError(false);
