@@ -1,0 +1,21 @@
+# Plan — Landing site, Astro (#29)
+
+Design: canvas `Landing` (1440) and `LandingMobil` (390); design approval is in #27 (with the owner). Publish flow: #28 (`publish-landing`), open-questions 15.
+
+## Decisions
+
+- **Drafts never reach the build.** Before, `landing_content()` returned the live state of the tables, so every deploy that rebuilt the landing (code change, tenant deploy) published unpublished edits. Migration `20261205210000_landing_published_snapshot`: "Publish" (`mark_landing_published`, service role only) writes a snapshot of the content to `landing_settings.published_content`; `landing_content()` returns only the snapshot (empty if nothing was ever published). The draft `app.landing_draft_content()` is not exposed to the API. Client logos are not part of the snapshot (firms are not landing content; a firm that leaves drops off with the next build), but the consent (`show_client_logos`) is read from the published snapshot. `unused_images()` treats images of the snapshot as in use. On an installation that has published before, the migration takes the current content as the snapshot (so the first build does not empty the site). `publish-landing`: if the snapshot cannot be written, 500 `publish_failed` (the build re-renders the previous publication; the user retries without the 60 s wait).
+- **Content source** via environment variables: unset → Supabase, on failure a warning + empty content (CI and offline machines do not break); `LANDING_CONTENT=live` → the build fails when Supabase is unreachable; `LANDING_CONTENT=empty`; `LANDING_CONTENT_FILE=<json>` (fixture). In the deploy workflow (`GITHUB_WORKFLOW_REF` contains `deploy-tenant.yml`) the default is `live`, so a transient error cannot overwrite the live site with empty content. (Writing `LANDING_CONTENT: live` explicitly into the workflow is a `.github` change and a separate task.)
+- **Shared code:** image URLs and the RPC client come from `packages/supabase/src/{images,rpc}.ts` (the landing has no `@cma/supabase` dependency; adding one changes the lockfile, so `src/lib/supabase.ts` re-exports them from one place). Texts come from the `landing-*` feature dictionaries (`@cma/i18n/features/landing`); i18next runs only at build time.
+- **Slider:** WAI-ARIA carousel; without JS the first slide is visible and the controls are `hidden`. Auto-rotation only without reduced motion; it stops when keyboard focus enters. The state machine is pure (`lib/slider.ts`), the DOM binding is separate. The hero `h1` is the slogan (a single, stable heading); slide titles are paragraphs.
+- **Fixed bottom bar on phones** (Call · WhatsApp); a floating WhatsApp button on desktop. "Call" uses the general WhatsApp number, otherwise the first contact's phone.
+- **vCard 3.0** (iOS and Android Contacts); the job title is in the page locale; the file name comes from the name (`ayse-yilmaz.vcf`, repeated names get `-2`).
+- **Headers:** `_headers` at the end of the build; the CSP style hash comes from the `<style>` in the output; an inline script fails the build (`assetsInlineLimit: 0`, `inlineStylesheets: never`).
+- **Budget:** landing initial-load JS 10 KB gzip (`package.json › cma.jsBudgetKb`).
+- **Not done:** KVKK link (the URL is in `tenant_settings.kvkk_url`, which `landing_content()` does not return); Lighthouse measurement (cannot be run in this environment; to be measured on the deployed site). Browser tests for the landing in the repo need `@playwright/test` as a landing dev dependency (lockfile change); until then the browser checks below are run with a script outside the repo.
+
+## Tests
+
+- pgTAP `landing_snapshot.test.sql` (16, independent of seed data): empty before any publish, drafts invisible, visible after publishing, later drafts invisible, bucket info, logo consent from the snapshot, inactive firms excluded, anon/authenticated cannot read the draft, `unused_images` counts the snapshot.
+- Vitest: `content` (source selection, defensive parsing, RPC request, error behaviour), `view`, `vcard`, `seo`, `slider`, `headers`; `test/build.test.ts` runs two real builds, with the fixture and with empty content.
+- Manual (script outside the repo, Chrome): axe WCAG 2.1 AA + best practices (TR/EN, 1440/390), CSP violations, horizontal scroll, rendering without JS, `prefers-reduced-motion`, keyboard, page weight, screenshots.
