@@ -45,6 +45,12 @@ const NAV = [
 /** Sheet demo: the screen owns the sheet and removes it while it is open (as the dish detail does). */
 const SHEET_DISHES = ["Mercimek çorbası", "Ezogelin çorbası", "Yayla çorbası"] as const;
 
+/** Long, text-only sheet content (like the menu's install guide). */
+const GUIDE_STEPS = Array.from(
+  { length: 24 },
+  (_, i) => `${i + 1}. adım: Paylaş düğmesine dokun, listeyi aşağı kaydır ve "Ana Ekrana Ekle"yi seç.`,
+);
+
 const PEOPLE = [
   ["Ayşe Yılmaz", "Bugün 09:12 seçti", "success", "Seçti"],
   ["Mehmet Kaya", "KAYA · 0873", "danger", "Çakışma"],
@@ -95,6 +101,7 @@ export function Preview() {
   const [digits, setDigits] = useState("08");
   const [panel, setPanel] = useState(false);
   const [sheetDish, setSheetDish] = useState<string | null>(null);
+  const [guide, setGuide] = useState(false);
   const [inactiveClicks, setInactiveClicks] = useState(0);
   const sheetTitle = useRef<HTMLHeadingElement>(null);
   const shownDish = useRef(sheetDish);
@@ -325,6 +332,7 @@ export function Preview() {
                   Paneli aç
                 </Button>
                 <Button onClick={() => setSheetDish(SHEET_DISHES[0])}>{"Alt sayfayı aç"}</Button>
+                <Button onClick={() => setGuide(true)}>{"Uzun metin"}</Button>
               </div>
               <FloatingBar className="pv-static">
                 <span>3 / 4 seçildi</span>
@@ -350,6 +358,18 @@ export function Preview() {
         <TextField label="Ad" autoComplete="off" />
         <TextField label="Soyad" autoComplete="off" />
         <DigitInput label="Son 4 hane" value="" onChange={() => {}} />
+      </GlassPanel>
+      {/* Text only and longer than the screen: the body must still be scrollable from the keyboard. */}
+      <GlassPanel
+        open={guide}
+        onClose={() => setGuide(false)}
+        title={"Ana ekrana ekle"}
+        closeLabel="Kapat"
+        variant="sheet"
+      >
+        {GUIDE_STEPS.map((step) => (
+          <p key={step}>{step}</p>
+        ))}
       </GlassPanel>
       {sheetDish ? (
         <GlassPanel

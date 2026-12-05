@@ -367,6 +367,11 @@
 }
 
 /* Yemek detayı (#22) */
+/* On a short or wide screen the 4:3 photo would fill the sheet: cap it so the name and the
+   allergens show above the fold (cropped, not squeezed: .cma-dish uses object-fit: cover). */
+.menu-detail__photo {
+  max-height: 40dvh;
+}
 .menu-detail__position {
   margin: 0;
   color: var(--label-secondary);

@@ -439,19 +439,9 @@
 }
 
 /* ---------- İçe aktarma penceresi ---------- */
-/*
- * The body is the scroll container and the footer sits below it, so the buttons stay visible on a long
- * preview and a focused field can never be hidden under the footer (WCAG 2.4.11).
- */
-.emp-import .cma-panel__surface {
-  overflow: hidden;
-}
-.emp-import .cma-panel__body {
-  min-height: 0;
-  overflow: auto;
-}
+/* GlassPanel scrolls only the body and keeps the footer in view (#120), so a focused field is never hidden under
+   the footer; several actions wrap on narrow screens. */
 .emp-import .cma-panel__footer {
-  flex: none;
   flex-wrap: wrap;
 }
 .emp-import__progress,

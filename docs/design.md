@@ -47,6 +47,15 @@ Uygulamalar `@cma/ui/tokens.css` ve `@cma/ui/components.css`'i içe aktarır, bi
 | Görsel / veri | `DishImage` (fotoğraf yoksa tabak), `QuotaRing`, `ProgressBar`, `BarChart` |
 
 Kurallar:
+- `GlassPanel` layout (#119, #120): only the body scrolls; the title, close button and `footer` stay in view, and the
+  footer keeps `env(safe-area-inset-bottom)` clear (a sheet without a footer keeps the end of its body clear; sheets
+  also clear the left/right insets and side panels the top/right/bottom ones). While the on-screen keyboard is up, an
+  open panel shrinks to the visual viewport (`visualViewport` insets for iOS Safari, `interactive-widget=resizes-content`
+  for Android Chrome), so the footer stays above the keyboard; this needs a check on a real iPhone. Put a panel's primary and destructive actions in `footer`, not at
+  the end of the body. A body that overflows with nothing focusable inside becomes a Tab stop (a region named by the
+  panel title), so it can be scrolled from the keyboard. Above 720 px a `sheet` is a centred sheet at most 640 px wide. A panel opened over another one
+  gets a denser surface. Closing always goes through `close()` and returns focus to the opener, even when the screen
+  removes the panel while it is open; errors from actions in a panel are shown inside it.
 - `GlassPanel` focus (#119): opening starts on the first control (the close button, unless the screen focuses another
   one after opening). The title is focusable from script only (`tabIndex=-1`, no ring), for a screen that swaps the
   content in place. `Button` supports `aria-disabled` as the focus-keeping alternative to `disabled` for a control

@@ -793,23 +793,35 @@
 .cma-panel::backdrop {
   background: var(--overlay);
 }
+/* --panel-vv-top/bottom: the part of the layout viewport hidden by the on-screen keyboard (GlassPanel). */
 .cma-panel--side {
   width: min(440px, 100vw);
-  height: 100dvh;
-  margin: 0 0 0 auto;
-  padding: var(--space-3);
+  height: calc(100dvh - var(--panel-vv-top, 0px) - var(--panel-vv-bottom, 0px));
+  margin: var(--panel-vv-top, 0px) 0 0 auto;
+  /* Clear of the notch, the status bar and the home indicator in an installed app (viewport-fit=cover) */
+  padding: max(var(--space-3), env(safe-area-inset-top)) max(var(--space-3), env(safe-area-inset-right))
+    max(var(--space-3), env(safe-area-inset-bottom)) var(--space-3);
 }
 .cma-panel--sheet {
   width: 100vw;
-  max-height: 92dvh;
-  margin: auto 0 0;
+  max-height: calc(92dvh - var(--panel-vv-top, 0px) - var(--panel-vv-bottom, 0px));
+  margin: auto 0 var(--panel-vv-bottom, 0px);
 }
+/* Medium and expanded widths: a centred sheet of readable width instead of a full-width strip
+   (HIG Sheets; Material bottom sheets cap their width at 640dp). */
+@media (min-width: 721px) {
+  .cma-panel--sheet {
+    width: min(640px, calc(100vw - 2 * var(--space-4)));
+    margin: auto auto var(--panel-vv-bottom, 0px);
+  }
+}
+/* Only the body scrolls: the title, the close button and the footer actions stay in view (#120). */
 .cma-panel__surface {
   display: flex;
   flex-direction: column;
   height: 100%;
   max-height: inherit;
-  overflow: auto;
+  overflow: hidden;
   border: var(--glass-border);
   border-radius: var(--radius-xl);
   background: var(--glass-bg-panel);
@@ -817,12 +829,18 @@
   backdrop-filter: var(--glass-blur);
   box-shadow: var(--glass-highlight), var(--glass-shadow);
 }
+/* A panel opened over another one (a confirmation over an edit panel) lands right on the lower panel's pinned
+   footer and its primary button. Double the panel glass so those colours cannot bleed into its text. */
+:is(.cma-panel[open] .cma-panel, .cma-panel[open] ~ .cma-panel) > .cma-panel__surface {
+  background: linear-gradient(var(--glass-bg-panel), var(--glass-bg-panel)), var(--glass-bg-panel);
+}
 .cma-panel--sheet .cma-panel__surface {
   border-bottom-right-radius: 0;
   border-bottom-left-radius: 0;
 }
 .cma-panel__header {
   display: flex;
+  flex: none;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
@@ -834,17 +852,42 @@
 }
 .cma-panel__body {
   display: flex;
-  flex: 1;
+  flex: 1 1 auto;
   flex-direction: column;
   gap: var(--space-4);
+  min-height: 0;
   padding: var(--space-2) var(--space-5) var(--space-5);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+/* Focusable only when it scrolls with nothing focusable inside (GlassPanel); the ring is drawn inside because the
+   surface clips overflow. */
+.cma-panel__body:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: calc(-1 * var(--focus-offset) - 2px);
 }
 .cma-panel__footer {
   display: flex;
+  flex: none;
   justify-content: flex-end;
   gap: var(--space-3);
-  padding: var(--space-4) var(--space-5) var(--space-5);
+  /* A sheet ends at the screen edge: keep its actions clear of the home indicator. */
+  padding: var(--space-4) var(--space-5) max(var(--space-5), env(safe-area-inset-bottom));
   border-top: 1px solid var(--separator);
+}
+/* A sheet spans the screen on phones: in landscape keep its content clear of the notch and rounded corners, and
+   without a footer keep the end of the body clear of the home indicator. */
+.cma-panel--sheet :is(.cma-panel__header, .cma-panel__body, .cma-panel__footer) {
+  padding-left: max(var(--space-5), env(safe-area-inset-left));
+}
+.cma-panel--sheet :is(.cma-panel__body, .cma-panel__footer) {
+  padding-right: max(var(--space-5), env(safe-area-inset-right));
+}
+.cma-panel--sheet .cma-panel__header {
+  padding-right: max(var(--space-4), env(safe-area-inset-right));
+}
+.cma-panel--sheet .cma-panel__body:last-child {
+  padding-bottom: max(var(--space-5), env(safe-area-inset-bottom));
 }
 
 /* ---------- İçeriğe atla ---------- */

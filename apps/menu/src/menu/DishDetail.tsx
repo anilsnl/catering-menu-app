@@ -8,6 +8,12 @@ import { selectErrorKey } from "./selectError.ts";
 import type { SelectError } from "./WeekProvider.tsx";
 
 /**
+ * Rendered width of the photo: the sheet is at most 640 px wide above 720 px and full width below, minus the
+ * panel body's 20 px side padding (`--space-5`). Keeps phones from downloading the largest image.
+ */
+const PHOTO_SIZES = "(min-width: 721px) 600px, calc(100vw - 40px)";
+
+/**
  * Yemek detayı (alt sayfa): büyük fotoğraf, açıklama, etiket ve alerjenler, aynı kategorideki diğer
  * seçenekler ve "Bunu seç". Seçim kaydedilince kapanır ve seçim ekranına dönülür.
  */
@@ -109,7 +115,12 @@ export function DishDetail({
         </div>
       }
     >
-      <DishImage alt={t("menu.detail.photo", { dish: name })} size="fill" {...dishImage(dish, "100vw")} />
+      <DishImage
+        alt={t("menu.detail.photo", { dish: name })}
+        size="fill"
+        className="menu-detail__photo"
+        {...dishImage(dish, PHOTO_SIZES)}
+      />
       <p className="menu-detail__position">
         {t("menu.detail.position", {
           category: text(category.name_i18n),

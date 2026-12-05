@@ -221,6 +221,201 @@ test("an aria-disabled button looks disabled on hover, keeps focus and ignores c
   await expect(inactive).toHaveAttribute("data-clicks", "0");
 });
 
+/** Appends content far taller than the viewport, then scrolls the panel body to its end. */
+async function fillAndScrollBody(dialog: import("@playwright/test").Locator) {
+  const body = dialog.locator(".cma-panel__body");
+  await body.evaluate((el) => {
+    const filler = document.createElement("div");
+    filler.style.minHeight = "3000px";
+    el.append(filler);
+    el.scrollTop = el.scrollHeight;
+  });
+  return body;
+}
+
+for (const [variant, opener, action] of [
+  ["side panel", "Paneli aç", "Kaydet"],
+  ["sheet", "Alt sayfayı aç", "Bunu seç"],
+] as const) {
+  test(`${variant}: with a long body only the body scrolls; title, close and action stay in view (#120)`, async ({
+    page,
+  }) => {
+    await page.getByRole("button", { name: opener }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    const body = await fillAndScrollBody(dialog);
+    expect(await body.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+    expect(await dialog.locator(".cma-panel__surface").evaluate((el) => el.scrollTop)).toBe(0);
+    await expect(dialog.getByRole("heading", { level: 2 })).toBeInViewport({ ratio: 1 });
+    await expect(dialog.getByRole("button", { name: "Kapat" })).toBeInViewport({ ratio: 1 });
+    await expect(dialog.getByRole("button", { name: action })).toBeInViewport({ ratio: 1 });
+  });
+}
+
+test("sheet: full width on phones; at most 640 px and centred on larger screens (#120)", async ({ page }) => {
+  await page.getByRole("button", { name: "Alt sayfayı aç" }).click();
+  const surface = page.getByRole("dialog").locator(".cma-panel__surface");
+  const box = (await surface.boundingBox())!;
+  const width = page.viewportSize()!.width;
+  if (width <= 720) {
+    expect(box.width).toBe(width);
+  } else {
+    expect(box.width).toBeLessThanOrEqual(640);
+    expect(Math.abs(box.x + box.width / 2 - width / 2)).toBeLessThanOrEqual(1);
+  }
+});
+
+test("sheet footer keeps its action clear of the home indicator (bottom safe area) (#120)", async ({
+  page,
+}) => {
+  // Emulates an iPhone home indicator inset; env(safe-area-inset-bottom) is 0 in a desktop browser.
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: { bottom: 34 } });
+  await page.getByRole("button", { name: "Alt sayfayı aç" }).click();
+  const footer = page.getByRole("dialog").locator(".cma-panel__footer");
+  expect(await footer.evaluate((el) => parseFloat(getComputedStyle(el).paddingBottom))).toBe(34);
+  await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: {} });
+  expect(await footer.evaluate((el) => parseFloat(getComputedStyle(el).paddingBottom))).toBe(20);
+});
+
+test("a long body with nothing focusable in it can be scrolled from the keyboard (#120)", async ({
+  page,
+}) => {
+  await page.getByRole("button", { name: "Uzun metin" }).click();
+  const dialog = page.getByRole("dialog", { name: "Ana ekrana ekle" });
+  await expect(dialog).toBeVisible();
+  const body = dialog.locator(".cma-panel__body");
+  expect(summary(await axe(page))).toEqual([]);
+  // From the close button, Tab reaches the body; arrow keys then scroll it.
+  await dialog.getByRole("button", { name: "Kapat" }).focus();
+  await page.keyboard.press("Tab");
+  await expect(body).toBeFocused();
+  // Screen readers announce it as the panel's scrollable content, not as an unnamed group of text.
+  await expect(body).toHaveRole("region");
+  await expect(body).toHaveAccessibleName("Ana ekrana ekle");
+  expect(await body.evaluate((el) => getComputedStyle(el).outlineStyle)).not.toBe("none");
+  await page.keyboard.press("PageDown");
+  await expect.poll(() => body.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+});
+
+test("a body that fits or has focusable content is not an extra Tab stop (#120)", async ({ page }) => {
+  await page.getByRole("button", { name: "Paneli aç" }).click();
+  const body = page.getByRole("dialog").locator(".cma-panel__body");
+  await expect(body).not.toHaveAttribute("tabindex");
+  await fillAndScrollBody(page.getByRole("dialog"));
+  await expect(body).not.toHaveAttribute("tabindex");
+  await expect(body).not.toHaveAttribute("role");
+});
+
+// The side panel's height is fixed, so content changes do not resize its body: only the DOM and image-load
+// observers can notice them.
+test("the body's Tab stop follows content added or removed after opening (#120)", async ({ page }) => {
+  await page.getByRole("button", { name: "Paneli aç" }).click();
+  const body = page.getByRole("dialog").locator(".cma-panel__body");
+  await body.evaluate((el) => {
+    const p = document.createElement("p");
+    p.textContent = "Kısa metin";
+    el.replaceChildren(p);
+  });
+  await expect(body).not.toHaveAttribute("tabindex");
+  // Long text appears: the body now scrolls with nothing focusable in it.
+  await body.evaluate((el) => {
+    const long = document.createElement("div");
+    long.style.minHeight = "3000px";
+    el.append(long);
+  });
+  await expect(body).toHaveAttribute("tabindex", "0");
+  // A focusable control appears inside: the body is no longer a Tab stop of its own.
+  await body.evaluate((el) => {
+    const link = document.createElement("a");
+    link.href = "#";
+    link.textContent = "Bağlantı";
+    el.prepend(link);
+  });
+  await expect(body).not.toHaveAttribute("tabindex");
+});
+
+test("the body becomes a Tab stop when an image inside it loads and makes it scroll (#120)", async ({
+  page,
+}) => {
+  await page.getByRole("button", { name: "Paneli aç" }).click();
+  const body = page.getByRole("dialog").locator(".cma-panel__body");
+  await body.evaluate((el) => {
+    const img = document.createElement("img");
+    img.alt = "";
+    el.replaceChildren(img);
+  });
+  await expect(body).not.toHaveAttribute("tabindex");
+  // Setting `src` is not a DOM change the observer watches; only the load event reports the new height.
+  await body.evaluate((el) => {
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="3000"></svg>';
+    el.querySelector("img")!.src = `data:image/svg+xml,${encodeURIComponent(svg)}`;
+  });
+  await expect(body).toHaveAttribute("tabindex", "0");
+});
+
+test("sheets keep clear of the side and bottom safe areas, also without a footer (#120)", async ({
+  page,
+}) => {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: { left: 47, right: 47, bottom: 21 } });
+  await page.getByRole("button", { name: "Uzun metin" }).click();
+  const dialog = page.getByRole("dialog", { name: "Ana ekrana ekle" });
+  const padding = (selector: string) =>
+    dialog.locator(selector).evaluate((el) => {
+      const style = getComputedStyle(el);
+      return [style.paddingLeft, style.paddingRight, style.paddingBottom].map(parseFloat);
+    });
+  // No footer: the body is last and keeps its end above the home indicator.
+  expect(await padding(".cma-panel__body")).toEqual([47, 47, 21]);
+  expect((await padding(".cma-panel__header")).slice(0, 2)).toEqual([47, 47]);
+  await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: {} });
+  expect(await padding(".cma-panel__body")).toEqual([20, 20, 20]);
+});
+
+test("side panel keeps clear of the top, right and bottom safe areas (#120)", async ({ page }) => {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: { top: 59, right: 47, bottom: 34 } });
+  await page.getByRole("button", { name: "Paneli aç" }).click();
+  const padding = await page.getByRole("dialog").evaluate((el) => {
+    const style = getComputedStyle(el);
+    return [style.paddingTop, style.paddingRight, style.paddingBottom, style.paddingLeft].map(parseFloat);
+  });
+  expect(padding).toEqual([59, 47, 34, 12]);
+});
+
+test("an open panel stays above the on-screen keyboard (visual viewport) (#120)", async ({ page }) => {
+  await page.getByRole("button", { name: "Alt sayfayı aç" }).click();
+  const dialog = page.getByRole("dialog");
+  const choose = dialog.getByRole("button", { name: "Bunu seç" });
+  await expect(choose).toBeInViewport({ ratio: 1 });
+  // Simulates iOS Safari with the keyboard up: the layout viewport keeps its height, the visual viewport shrinks
+  // by 300 px (a desktop browser has no on-screen keyboard).
+  const keyboard = 300;
+  await page.evaluate((k) => {
+    const viewport = window.visualViewport!;
+    Object.defineProperty(viewport, "height", { configurable: true, value: window.innerHeight - k });
+    viewport.dispatchEvent(new Event("resize"));
+  }, keyboard);
+  const visibleBottom = (await page.evaluate(() => window.innerHeight)) - keyboard;
+  await expect
+    .poll(
+      async () =>
+        (await dialog.locator(".cma-panel__surface").boundingBox())!.y +
+        (await dialog.locator(".cma-panel__surface").boundingBox())!.height,
+    )
+    .toBeLessThanOrEqual(visibleBottom + 1);
+  const button = (await choose.boundingBox())!;
+  expect(button.y + button.height).toBeLessThanOrEqual(visibleBottom);
+  // Keyboard down again: the sheet returns to the bottom edge.
+  await page.evaluate(() => {
+    const viewport = window.visualViewport!;
+    delete (viewport as { height?: number }).height;
+    viewport.dispatchEvent(new Event("resize"));
+  });
+  await expect(dialog).toHaveCSS("margin-bottom", "0px");
+});
+
 test("ekran görüntüleri (gözle kontrol için): varsayılan, başka tema, açık panel", async ({ page }, info) => {
   await page.screenshot({ path: info.outputPath("onizleme.png"), fullPage: true });
   await page.getByRole("radio", { name: "Lacivert" }).check();
