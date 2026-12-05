@@ -1,27 +1,18 @@
 // Plain path segment for file names: "Ayşe Yılmaz" → "ayse-yilmaz".
-const MAP: Record<string, string> = {
-  ı: "i",
-  İ: "i",
-  ş: "s",
-  Ş: "s",
-  ğ: "g",
-  Ğ: "g",
-  ç: "c",
-  Ç: "c",
-  ö: "o",
-  Ö: "o",
-  ü: "u",
-  Ü: "u",
-};
+// NFKD splits accented letters into a base letter and a combining mark ("ş" → "s", "İ" → "I"), and the
+// marks are dropped. The dotless i (U+0131) has no decomposition, so it is mapped explicitly.
+const DOTLESS_I = /\u0131/g;
+const COMBINING_MARKS = /[\u0300-\u036f]/g;
 
 export function slugify(text: string): string {
   const s = text
-    .replace(/[ıİşŞğĞçÇöÖüÜ]/g, (c) => MAP[c] ?? c)
+    .replace(DOTLESS_I, "i")
     .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
+    .replace(COMBINING_MARKS, "")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
+  // The fallback is part of a user-facing URL path, so it stays Turkish ("person")
   return s || "kisi";
 }
 
