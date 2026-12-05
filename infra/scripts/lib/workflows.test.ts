@@ -29,7 +29,11 @@ describe.each(workflows)("$name", ({ text, lines }) => {
 
   it("declares workflow-level permissions, and every job declares its own", () => {
     expect(text).toMatch(/^permissions:/m);
-    for (const [id, body] of jobs) expect(body.some((l) => /^ {4}permissions:/.test(l)), id).toBe(true);
+    for (const [id, body] of jobs)
+      expect(
+        body.some((l) => /^ {4}permissions:/.test(l)),
+        id,
+      ).toBe(true);
   });
 
   it("pins every action to a full commit SHA with the release it stands for", () => {
