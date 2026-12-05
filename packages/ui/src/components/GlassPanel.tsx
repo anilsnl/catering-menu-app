@@ -52,7 +52,10 @@ export function GlassPanel({
       aria-labelledby={titleId}
       className={cx("cma-panel", `cma-panel--${variant}`, className)}
       onClose={() => {
-        // close olayı bir sonraki görevde gelir. Bu arada odak bilerek başka yere taşındıysa
+        // close olayı bir sonraki görevde gelir. Panel bu arada yeniden açıldıysa (hızlı yeniden
+        // seçim) bu gecikmiş olay yeni oturumu kapatmamalı (#97).
+        if (ref.current?.open) return;
+        // Bu arada odak bilerek başka yere taşındıysa
         // (ör. sayfa geçişinde yeni başlığa) geri çekme; yalnızca odak kaybolduysa ya da hâlâ
         // panelin içindeyse açan öğeye dön.
         const active = document.activeElement;

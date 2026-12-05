@@ -92,6 +92,7 @@
         "generic": "İşlem tamamlanamadı. Tekrar dene.",
         "forbidden": "Bu işlem için yetkin yok.",
         "menu_locked": "Bu günün kapanış saati geçti; yayındaki menü değiştirilemez.",
+        "past_day": "Geçmiş bir günün servis durumu değiştirilemez.",
         "week_not_empty": "Bu hafta boş değil. Kopyalamak için haftanın menüsü boş olmalı.",
         "menu_published": "Bu hafta yayında; üzerine kopyalanamaz.",
         "source_empty": "Önceki haftada kopyalanacak menü yok.",
