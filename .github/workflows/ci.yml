@@ -32,6 +32,15 @@ jobs:
           key: turbo-${{ runner.os }}-${{ github.sha }}
           restore-keys: turbo-${{ runner.os }}-
       - run: pnpm install --frozen-lockfile
+      # Language gate (#107): no Turkish in code, comments, test titles or technical docs added by the PR.
+      # PRs started before the gate carry the `pre-language-gate` label; their content is translated by the sweep.
+      - name: English-only check (pull requests)
+        if: github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'pre-language-gate')
+        # The PR checkout is GitHub's merge commit; its first parent is the base commit it was merged onto, so
+        # HEAD^1..HEAD is exactly the PR's change even if the base branch has moved since.
+        run: |
+          git fetch --no-tags --deepen=1 origin "$GITHUB_REF"
+          pnpm check:language --base HEAD^1
       - run: pnpm lint
       - run: pnpm format:check
       - run: pnpm typecheck

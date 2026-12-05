@@ -20,6 +20,7 @@
     "ui:preview": "pnpm --filter @cma/ui preview",
     "test:e2e": "pnpm -r --if-present test:e2e",
     "check:budget": "node packages/config/src/cli/check-budget.ts",
+    "check:language": "node packages/config/src/cli/check-language.ts",
     "provision:cloudflare": "node infra/scripts/provision-cloudflare.ts",
     "provision:supabase": "node infra/scripts/provision-supabase.ts"
   },
