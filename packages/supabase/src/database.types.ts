@@ -100,8 +100,8 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
-          anonymized_at?: string | null
-          created_at?: string
+          anonymized_at?: never
+          created_at?: never
           firm_id: string
           first_name: string
           id?: string
@@ -109,19 +109,19 @@ export type Database = {
           last_name: string
           last_name_key?: never
           phone_last4: string
-          updated_at?: string
+          updated_at?: never
         }
         Update: {
-          anonymized_at?: string | null
-          created_at?: string
+          anonymized_at?: never
+          created_at?: never
           firm_id?: string
           first_name?: string
-          id?: string
+          id?: never
           is_active?: boolean
           last_name?: string
           last_name_key?: never
           phone_last4?: string
-          updated_at?: string
+          updated_at?: never
         }
         Relationships: [
           {
@@ -986,6 +986,7 @@ export type Database = {
         Args: { p_firm_id: string; p_key: string }
         Returns: undefined
       }
+      sign_out_employee: { Args: { p_employee_id: string }; Returns: number }
       unused_images: {
         Args: Record<PropertyKey, never>
         Returns: {
