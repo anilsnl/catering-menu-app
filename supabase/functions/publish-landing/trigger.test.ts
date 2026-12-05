@@ -3,10 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { resolveTrigger, triggerBuild } from "./trigger.ts";
 
 const TOKEN = "github_pat_11TEST0000000000000000000000";
-const env =
-  (values: Record<string, string>) =>
-  (key: string): string =>
-    values[key] ?? "";
+const env = (values: Record<string, string>) => (key: string): string => values[key] ?? "";
 
 const github = {
   PUBLISH_GITHUB_TOKEN: TOKEN,
@@ -36,7 +33,9 @@ describe("resolveTrigger", () => {
   });
 
   it("deploy hook tanımlıysa onu kullanır (Git'e bağlı proje için opsiyonel yol)", () => {
-    const r = resolveTrigger(env({ ...github, LANDING_DEPLOY_HOOK_URL: "https://api.cloudflare.com/hook/abc" }));
+    const r = resolveTrigger(
+      env({ ...github, LANDING_DEPLOY_HOOK_URL: "https://api.cloudflare.com/hook/abc" }),
+    );
     expect(r).toEqual({ ok: true, trigger: { kind: "hook", url: "https://api.cloudflare.com/hook/abc" } });
   });
 
@@ -59,7 +58,7 @@ describe("resolveTrigger", () => {
 
 describe("triggerBuild", () => {
   it("GitHub repository_dispatch (isteğe bağlı): publish-landing olayı, yalnızca tenant bilgisi", async () => {
-    const fetchFn = vi.fn(async () => new Response(null, { status: 204 }));
+    const fetchFn = vi.fn(() => Promise.resolve(new Response(null, { status: 204 })));
     const r = resolveTrigger(env({ ...github, PUBLISH_GITHUB_EVENT: "repository_dispatch" }));
     if (!r.ok) throw new Error("beklenmedi");
     expect(await triggerBuild(r.trigger, fetchFn)).toEqual({ ok: true, status: 204 });
@@ -77,14 +76,16 @@ describe("triggerBuild", () => {
   });
 
   it("GitHub workflow_dispatch: yalnızca landing hedefiyle deploy-tenant workflow'unu tetikler", async () => {
-    const fetchFn = vi.fn(async () => new Response(null, { status: 204 }));
+    const fetchFn = vi.fn(() => Promise.resolve(new Response(null, { status: 204 })));
     const r = resolveTrigger(env({ ...github, PUBLISH_GITHUB_EVENT: "workflow_dispatch" }));
     if (!r.ok) throw new Error("beklenmedi");
     expect(await triggerBuild(r.trigger, fetchFn)).toEqual({ ok: true, status: 204 });
 
     expect(fetchFn).toHaveBeenCalledTimes(1);
     const [url, init] = fetchFn.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe("https://api.github.com/repos/sahip/catering-menu-app/actions/workflows/deploy-tenant.yml/dispatches");
+    expect(url).toBe(
+      "https://api.github.com/repos/sahip/catering-menu-app/actions/workflows/deploy-tenant.yml/dispatches",
+    );
     expect(init.method).toBe("POST");
     const headers = new Headers(init.headers);
     expect(headers.get("Authorization")).toBe(`Bearer ${TOKEN}`);
@@ -102,29 +103,36 @@ describe("triggerBuild", () => {
   it("GitHub'ın yeni 200 yanıtını (çalıştırma ayrıntılı) da başarı sayar", async () => {
     const r = resolveTrigger(env(github));
     if (!r.ok) throw new Error("beklenmedi");
-    const res = await triggerBuild(r.trigger, async () => Response.json({ workflow_run_id: 1 }, { status: 200 }));
+    const res = await triggerBuild(
+      r.trigger,
+      () => Promise.resolve(Response.json({ workflow_run_id: 1 }, { status: 200 })),
+    );
     expect(res.ok).toBe(true);
   });
 
-  it.each([401, 403, 404, 422, 500])("GitHub %i → başarısız, durum kodu döner, token dönmez", async (status) => {
-    const r = resolveTrigger(env(github));
-    if (!r.ok) throw new Error("beklenmedi");
-    const res = await triggerBuild(r.trigger, async () => new Response(`bad credentials ${TOKEN}`, { status }));
-    expect(res).toEqual({ ok: false, status });
-    expect(JSON.stringify(res)).not.toContain(TOKEN);
-  });
+  it.each([401, 403, 404, 422, 500])(
+    "GitHub %i → fails, returns the status code and never the token",
+    async (status) => {
+      const r = resolveTrigger(env(github));
+      if (!r.ok) throw new Error("beklenmedi");
+      const res = await triggerBuild(
+        r.trigger,
+        () => Promise.resolve(new Response(`bad credentials ${TOKEN}`, { status })),
+      );
+      expect(res).toEqual({ ok: false, status });
+      expect(JSON.stringify(res)).not.toContain(TOKEN);
+    },
+  );
 
   it("ağ hatasında başarısız döner (fırlatmaz)", async () => {
     const r = resolveTrigger(env(github));
     if (!r.ok) throw new Error("beklenmedi");
-    const res = await triggerBuild(r.trigger, async () => {
-      throw new TypeError("network");
-    });
+    const res = await triggerBuild(r.trigger, () => Promise.reject(new TypeError("network")));
     expect(res).toEqual({ ok: false, status: 0 });
   });
 
   it("deploy hook: hook adresine gövdesiz POST", async () => {
-    const fetchFn = vi.fn(async () => new Response("{}", { status: 200 }));
+    const fetchFn = vi.fn(() => Promise.resolve(new Response("{}", { status: 200 })));
     const res = await triggerBuild({ kind: "hook", url: "https://api.cloudflare.com/hook/abc" }, fetchFn);
     expect(res).toEqual({ ok: true, status: 200 });
     const [url, init] = fetchFn.mock.calls[0] as unknown as [string, RequestInit];
