@@ -1,0 +1,491 @@
+/* Çalışanlar (#16) ve Çalışanlarım (#25). Renk ve ölçüler @cma/ui token'larından; ham renk yazılmaz. */
+
+/* ---------- Başlık: firma seçici ve arama ---------- */
+.emp-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+  max-width: 100%;
+}
+.emp-firm-select {
+  flex: 1 1 200px;
+  min-width: 0;
+  max-width: 280px;
+}
+.emp-search {
+  flex: 1 1 240px;
+  min-width: 0;
+  max-width: 320px;
+}
+@media (max-width: 720px) {
+  .admin-page-header__actions:has(> .emp-header-actions),
+  .emp-header-actions,
+  .emp-firm-select,
+  .emp-search {
+    flex-basis: 100%;
+    max-width: none;
+  }
+}
+
+/* ---------- Canlı bölgeler: boşken yer kaplamaz ama erişilebilirlik ağacında kalır ---------- */
+.emp-notice,
+.emp-alert {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  font: var(--text-subhead);
+}
+.emp-notice {
+  background: var(--tone-success-soft);
+  color: var(--tone-success);
+}
+.emp-alert {
+  background: var(--tone-danger-soft);
+  color: var(--tone-danger);
+}
+.emp-notice:empty,
+.emp-alert:empty {
+  margin-block-end: calc(-1 * var(--space-5));
+  padding: 0;
+  background: none;
+}
+
+/* ---------- Yerleşim: liste + ekleme paneli ---------- */
+.emp-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr);
+  gap: var(--space-5);
+  align-items: start;
+}
+.emp-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+@media (max-width: 1100px) {
+  .emp-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---------- Çakışma bandı ---------- */
+.emp-conflicts {
+  display: flex;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--tone-warning-soft);
+  border-radius: var(--radius-md);
+  background: var(--tone-warning-soft);
+  color: var(--tone-warning);
+}
+.emp-conflicts__icon {
+  display: inline-flex;
+  flex: none;
+  padding-top: 2px;
+}
+.emp-conflicts__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.emp-conflicts__title {
+  margin: 0;
+  font: var(--text-body-strong);
+}
+.emp-conflicts__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.emp-conflicts__text {
+  margin: 0 0 var(--space-2);
+  font: var(--text-subhead);
+  overflow-wrap: anywhere;
+}
+.emp-conflicts__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* ---------- Liste ---------- */
+.emp-list-card {
+  container-type: inline-size;
+}
+.emp-list-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-5) var(--space-5) var(--space-3);
+}
+.emp-list-head__text {
+  min-width: 0;
+}
+.emp-list-head__title {
+  margin: 0;
+  font: var(--text-title);
+}
+.emp-list-head__title:focus {
+  outline: none;
+}
+.emp-list-head__title:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+.emp-list-head__count {
+  margin: 2px 0 0;
+  font: var(--text-subhead);
+}
+.emp-status {
+  margin: 0 var(--space-5) var(--space-4);
+}
+.emp-status.cma-segmented--fill .cma-segmented__option {
+  text-align: center;
+  white-space: normal;
+}
+.emp-list {
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--separator);
+  list-style: none;
+}
+.emp-empty {
+  margin: 0;
+  padding: var(--space-5);
+  border-top: 1px solid var(--separator);
+}
+
+.emp-row {
+  display: grid;
+  grid-template-areas: "avatar text meta actions";
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  column-gap: 14px;
+  row-gap: var(--space-2);
+  min-height: 72px;
+  padding: var(--space-3) var(--space-4);
+}
+.emp-row + .emp-row {
+  border-top: 1px solid var(--separator);
+}
+.emp-row > .cma-avatar {
+  grid-area: avatar;
+}
+.emp-row__text {
+  display: flex;
+  flex-direction: column;
+  grid-area: text;
+  gap: 2px;
+  min-width: 0;
+}
+.emp-row__name {
+  font: var(--text-body-strong);
+  overflow-wrap: anywhere;
+}
+.emp-row--inactive .emp-row__name {
+  color: var(--label-secondary);
+}
+.emp-row__phone {
+  color: var(--label-secondary);
+  font: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+}
+.emp-row__meta {
+  display: flex;
+  flex-wrap: wrap;
+  grid-area: meta;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2) var(--space-3);
+  min-width: 0;
+}
+.emp-row__key {
+  font-variant-numeric: tabular-nums;
+}
+.emp-row__status {
+  min-width: 120px;
+  color: var(--label-secondary);
+  font: var(--text-subhead);
+}
+.emp-row__cannot {
+  color: var(--tone-danger);
+}
+.emp-row__actions {
+  display: flex;
+  grid-area: actions;
+  gap: var(--space-2);
+}
+
+@container (max-width: 600px) {
+  .emp-row {
+    grid-template-areas:
+      "avatar text actions"
+      ". meta meta";
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .emp-row__meta {
+    justify-content: flex-start;
+  }
+  .emp-row__status {
+    min-width: 0;
+  }
+}
+
+/* ---------- Ekleme paneli ---------- */
+.emp-aside {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+  padding: var(--space-5);
+  border-radius: var(--radius-xl);
+}
+.emp-aside__title {
+  margin: 0;
+  font: var(--text-title);
+}
+
+.emp-quota {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  margin: 0;
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--fill-subtle);
+}
+.emp-quota__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font: var(--text-subhead);
+}
+.emp-quota__value {
+  font: var(--text-title);
+  font-variant-numeric: tabular-nums;
+}
+.emp-quota__full {
+  color: var(--tone-danger);
+}
+
+.emp-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.emp-form__names {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: var(--space-3);
+}
+.emp-key-preview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-sm);
+  background: var(--fill-subtle);
+  font: var(--text-subhead);
+}
+.emp-key-preview__label {
+  color: var(--label-secondary);
+}
+.emp-key-preview__value {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.emp-form__live:empty {
+  display: none;
+}
+.emp-warning-text {
+  margin: 0;
+  color: var(--tone-warning);
+  font: var(--text-subhead);
+}
+.emp-blocked {
+  margin: 0;
+  color: var(--tone-danger);
+  font: var(--text-subhead);
+}
+.emp-error {
+  margin: 0;
+  color: var(--tone-danger);
+  font: var(--text-subhead);
+}
+
+/* ---------- Excel kartı ---------- */
+.emp-excel {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1.5px dashed var(--fill-strong);
+  border-radius: var(--radius-md);
+}
+.emp-excel__icon {
+  display: inline-flex;
+  color: var(--label-secondary);
+}
+.emp-excel__title {
+  margin: 0;
+  font: var(--text-body-strong);
+}
+.emp-excel__hint {
+  margin: 2px 0 0;
+  font: var(--text-caption);
+}
+.emp-excel__actions {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  gap: var(--space-2);
+}
+.emp-excel > .emp-error {
+  grid-column: 1 / -1;
+}
+.emp-file label {
+  cursor: pointer;
+}
+.emp-file input:focus-visible + label {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+/* ---------- Düzenleme paneli ---------- */
+.emp-edit {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+.emp-edit__section {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--separator);
+}
+.emp-edit__section p {
+  margin: 0;
+  font: var(--text-subhead);
+}
+.emp-edit__title {
+  margin: 0;
+  font: var(--text-headline);
+}
+.emp-confirm__body {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- İçe aktarma penceresi ---------- */
+/* Uzun önizlemede onay düğmeleri görünür kalsın */
+.emp-import .cma-panel__footer {
+  position: sticky;
+  bottom: 0;
+  flex-wrap: wrap;
+  background: var(--glass-bg-panel);
+}
+.emp-import__progress,
+.emp-import__status,
+.emp-import__file,
+.emp-import__heading,
+.emp-import__summary,
+.emp-import__warning,
+.emp-import__section,
+.emp-import__report {
+  margin: 0;
+}
+.emp-import__file {
+  font: var(--text-subhead);
+  overflow-wrap: anywhere;
+}
+.emp-import__heading {
+  font: var(--text-headline);
+}
+.emp-import__summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: 0;
+  list-style: none;
+}
+.emp-import__warning {
+  display: flex;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--tone-warning-soft);
+  color: var(--tone-warning);
+}
+.emp-import__warning-icon {
+  display: inline-flex;
+  flex: none;
+  padding-top: 2px;
+}
+.emp-import__warning-text {
+  margin: 0 0 var(--space-2);
+  font: var(--text-subhead);
+}
+.emp-import__section--danger .emp-import__title {
+  color: var(--tone-danger);
+}
+.emp-import__title {
+  margin: 0 0 var(--space-2);
+  font: var(--text-body-strong);
+}
+.emp-import__rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font: var(--text-subhead);
+}
+.emp-import__rows li {
+  overflow-wrap: anywhere;
+}
+.emp-import__line {
+  color: var(--label-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.emp-import__reason {
+  display: block;
+  color: var(--label-secondary);
+  font: var(--text-caption);
+}
+.emp-import__report {
+  align-self: flex-start;
+}
+.emp-import__details summary {
+  min-height: var(--touch-target);
+  padding: var(--space-3) 0;
+  cursor: pointer;
+  font: var(--text-body-strong);
+}
+.emp-import__details summary:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+/* Kontenjan dolu: düğme odaklanabilir kalır (nedeni okunur) ama devre dışı görünür */
+.emp-form .cma-btn[aria-disabled="true"][aria-describedby] {
+  background: var(--fill);
+  box-shadow: none;
+  color: var(--label-disabled);
+  cursor: not-allowed;
+}

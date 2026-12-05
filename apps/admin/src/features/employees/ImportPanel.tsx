@@ -1,0 +1,246 @@
+import { Button, GlassPanel, StatusPill, type StatusTone } from "@cma/ui";
+import type { EmployeeImportStatus } from "@cma/supabase";
+import { useEffect, useState, type ReactNode } from "react";
+import { importEmployees } from "./api.ts";
+import {
+  groupImportResult,
+  MAX_IMPORT_ROWS,
+  toImportPayload,
+  type ImportGroups,
+  type ParsedRow,
+  type ReportRow,
+} from "./excel.ts";
+import { downloadReport, headerAliases, readEmployeeFile } from "./excelIo.ts";
+import { WarningIcon } from "./icons.tsx";
+import { errorKey, maskedPhone } from "./logic.ts";
+import { useText } from "./useText.ts";
+
+type Step =
+  | { step: "reading" }
+  | { step: "checking"; count: number }
+  | { step: "error"; message: string }
+  | { step: "preview"; rows: ParsedRow[]; groups: ImportGroups; writeError?: string }
+  | { step: "writing"; rows: ParsedRow[]; groups: ImportGroups }
+  | { step: "done"; groups: ImportGroups };
+
+const ORDER: { status: EmployeeImportStatus; tone: StatusTone }[] = [
+  { status: "insert", tone: "success" },
+  { status: "reactivate", tone: "success" },
+  { status: "exists", tone: "neutral" },
+  { status: "duplicate", tone: "warning" },
+  { status: "invalid", tone: "danger" },
+  { status: "quota_exceeded", tone: "danger" },
+];
+
+const P = "admin.employees.import.";
+
+/**
+ * Excel'den toplu ekleme (#17). Dosya tarayıcıda okunur, telefon hücresi son 4 haneye indirilir; önce
+ * `import_employees(dry_run = true)` ile önizleme, onaydan sonra aynı satırlar tek çağrıda (tek
+ * transaction) yazılır. Hatalı ve kontenjanı aşan satırlar ayrı listelenir ve rapor olarak indirilebilir.
+ */
+export function ImportPanel({
+  file,
+  firmId,
+  narrow,
+  onClose,
+  onDone,
+}: {
+  /** Seçilen dosya ve oturum; `null` ise pencere kapalı. */
+  file: { file: File; session: number } | null;
+  firmId: string;
+  narrow: boolean;
+  onClose: () => void;
+  /** Yazma bitti: yazılan satırların özeti. */
+  onDone: (groups: ImportGroups) => void;
+}) {
+  const { t, i18n } = useText();
+  const [state, setState] = useState<Step>({ step: "reading" });
+
+  useEffect(() => {
+    if (!file) return;
+    let cancelled = false;
+    const set = (s: Step) => !cancelled && setState(s);
+    set({ step: "reading" });
+    void (async () => {
+      const parsed = await readEmployeeFile(file.file, headerAliases(i18n));
+      if (!parsed.ok) {
+        set({ step: "error", message: t(`${P}errors.${parsed.error}`, { max: MAX_IMPORT_ROWS }) });
+        return;
+      }
+      set({ step: "checking", count: parsed.rows.length });
+      try {
+        const result = await importEmployees(firmId, toImportPayload(parsed.rows), true);
+        set({ step: "preview", rows: parsed.rows, groups: groupImportResult(result, parsed.rows) });
+      } catch (err) {
+        set({ step: "error", message: t(errorKey(err)) });
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // Yeni dosya (oturum) seçilince yeniden başlar
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [file?.session, firmId]);
+
+  async function write() {
+    if (state.step !== "preview") return;
+    const { rows, groups } = state;
+    setState({ step: "writing", rows, groups });
+    try {
+      // Önizlemedeki satırların aynısı; sunucu yeniden denetler (kontenjan bu arada dolmuş olabilir)
+      const result = await importEmployees(firmId, toImportPayload(rows), false);
+      const final = groupImportResult(result, rows);
+      setState({ step: "done", groups: final });
+      onDone(final);
+    } catch (err) {
+      setState({ step: "preview", rows, groups, writeError: t(errorKey(err)) });
+    }
+  }
+
+  const busy = state.step === "reading" || state.step === "checking" || state.step === "writing";
+  const groups =
+    state.step === "preview" || state.step === "writing" || state.step === "done" ? state.groups : null;
+
+  const line = (r: ReportRow, reason?: string) => (
+    <li key={r.line}>
+      <span className="emp-import__line">{t(`${P}line`, { line: r.line })}</span>{" "}
+      <span className="emp-import__who">
+        {[r.first_name, r.last_name].filter(Boolean).join(" ") || t(`${P}noName`)}
+        {r.last4 ? ` · ${maskedPhone(r.last4)}` : ""}
+      </span>
+      {reason ? <span className="emp-import__reason">{reason}</span> : null}
+    </li>
+  );
+
+  const section = (key: string, rows: ReportRow[], reason?: (r: ReportRow) => string, tone = "") =>
+    rows.length ? (
+      <section className={`emp-import__section ${tone}`} aria-labelledby={`emp-import-${key}`}>
+        <h3 id={`emp-import-${key}`} className="emp-import__title">
+          {t(`${P}sections.${key}`, { count: rows.length })}
+        </h3>
+        <ul className="emp-import__rows">{rows.map((r) => line(r, reason?.(r)))}</ul>
+      </section>
+    ) : null;
+
+  let body: ReactNode = null;
+  if (state.step === "reading" || state.step === "checking") {
+    body = (
+      <p role="status" className="emp-import__progress">
+        {state.step === "reading" ? t(`${P}reading`) : t(`${P}checking`, { count: state.count })}
+      </p>
+    );
+  } else if (state.step === "error") {
+    body = (
+      <p role="alert" className="emp-error">
+        {state.message}
+      </p>
+    );
+  } else if (groups) {
+    const skipped = groups.invalid.length + groups.duplicate.length + groups.quota_exceeded.length;
+    body = (
+      <>
+        {file ? (
+          <p className="secondary emp-import__file">{t(`${P}file`, { name: file.file.name })}</p>
+        ) : null}
+        <h3 className="emp-import__heading">
+          {t(state.step === "done" ? `${P}doneTitle` : `${P}previewTitle`)}
+        </h3>
+        <ul className="emp-import__summary" aria-label={t(`${P}summaryLabel`)}>
+          {ORDER.map(({ status, tone }) => (
+            <li key={status}>
+              <StatusPill tone={groups[status].length ? tone : "neutral"}>
+                {t(`${P}summary.${status}`, { count: groups[status].length })}
+              </StatusPill>
+            </li>
+          ))}
+        </ul>
+        <p role="status" className="emp-import__status">
+          {state.step === "done"
+            ? t(`${P}done`, { insert: groups.insert.length, reactivate: groups.reactivate.length })
+            : state.step === "writing"
+              ? t(`${P}writing`)
+              : t(`${P}ready`, { count: groups.toWrite })}
+        </p>
+        {state.step === "preview" && state.writeError ? (
+          <p role="alert" className="emp-error">
+            {state.writeError}
+          </p>
+        ) : null}
+        {groups.loginConflicts.length ? (
+          <section className="emp-import__warning" aria-labelledby="emp-import-conflict">
+            <span className="emp-import__warning-icon">
+              <WarningIcon />
+            </span>
+            <div>
+              <h3 id="emp-import-conflict" className="emp-import__title">
+                {t(`${P}conflictTitle`, { count: groups.loginConflicts.length })}
+              </h3>
+              <p className="emp-import__warning-text">{t(`${P}conflictBody`)}</p>
+              <ul className="emp-import__rows">{groups.loginConflicts.map((r) => line(r))}</ul>
+            </div>
+          </section>
+        ) : null}
+        {section("quota_exceeded", groups.quota_exceeded, undefined, "emp-import__section--danger")}
+        {section(
+          "invalid",
+          groups.invalid,
+          (r) => t(`${P}reason.invalid.${r.reason ?? "row"}`),
+          "emp-import__section--danger",
+        )}
+        {section("duplicate", groups.duplicate)}
+        {skipped && state.step !== "done" ? (
+          <Button
+            onClick={() => void downloadReport(t, groups, file?.file.name ?? "")}
+            className="emp-import__report"
+          >
+            {t(`${P}report`)}
+          </Button>
+        ) : null}
+        {groups.toWrite ? (
+          <details className="emp-import__details">
+            <summary>{t(`${P}sections.toWrite`, { count: groups.toWrite })}</summary>
+            <ul className="emp-import__rows">
+              {[...groups.insert, ...groups.reactivate].sort((a, b) => a.line - b.line).map((r) => line(r))}
+            </ul>
+          </details>
+        ) : null}
+      </>
+    );
+  }
+
+  const canWrite = state.step === "preview" && state.groups.toWrite > 0;
+  const footer = file ? (
+    state.step === "done" || state.step === "error" || (state.step === "preview" && !canWrite) ? (
+      <Button variant="primary" onClick={onClose}>
+        {t(`${P}close`)}
+      </Button>
+    ) : (
+      <>
+        <Button onClick={onClose}>{t(`${P}cancel`)}</Button>
+        <Button variant="primary" aria-disabled={busy || undefined} onClick={() => !busy && void write()}>
+          {state.step === "writing" ? t(`${P}writing`) : t(`${P}confirm`, { count: groups?.toWrite ?? 0 })}
+        </Button>
+      </>
+    )
+  ) : null;
+
+  return (
+    <GlassPanel
+      open={file !== null}
+      onClose={() => {
+        // Yerel `close` olayı bir sonraki görevde gelir. Pencere bu arada yeni bir dosyayla yeniden
+        // açıldıysa (hızlı yeniden seçim) eski olay yeni oturumu kapatmasın.
+        if (document.querySelector<HTMLDialogElement>("dialog.emp-import")?.open) return;
+        onClose();
+      }}
+      title={t(`${P}title`)}
+      closeLabel={t("common.close")}
+      variant={narrow ? "sheet" : "side"}
+      className="emp-import"
+      footer={footer}
+    >
+      {file ? body : null}
+    </GlassPanel>
+  );
+}
