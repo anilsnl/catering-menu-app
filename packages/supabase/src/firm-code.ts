@@ -1,5 +1,5 @@
 // Firma kodu (#77): QR okutamayan cihazlar için 6 haneli Crockford base32 kod. Afişte `7Q4-X9M`.
-// Sunucu kaynaktır (supabase/migrations/20261205120000_firm_short_code.sql); buradaki normalize aynı
+// Sunucu kaynaktır (supabase/migrations/20261205043243_firm_short_code.sql); buradaki normalize aynı
 // kuralı uygular ki biçimsiz girdi sunucuya hiç gitmesin. Uyum firm-code.test.ts'te denetlenir.
 
 /** 0-9 ve I, L, O, U dışındaki harfler: 0/O ve 1/I/L karışmaz. */
