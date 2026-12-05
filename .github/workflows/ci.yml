@@ -17,7 +17,8 @@ jobs:
   checks:
     name: Lint, tip, test, build
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # Playwright alone takes ~8 minutes; leave headroom. Shard e2e once it passes ~12 minutes (#173).
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
