@@ -368,7 +368,8 @@ test("ay değiştirilir, adreste tutulur", async ({ page }) => {
   await expect(page).toHaveURL(/\?ay=2026-11$/);
   // Geçmiş ay: bütün günler değiştirilemez
   await expect(calendarCard(page).locator("button.set-day:enabled")).toHaveCount(0);
-  expect(calls.calendar).toEqual(["2026-12-01", "2027-01-01", "2026-12-01", "2026-11-01"]);
+  // İstek, ekran güncellendikten sonra tamamlanabiliyor (CI'da yük altında görüldü): bekleyerek doğrula.
+  await expect.poll(() => calls.calendar).toEqual(["2026-12-01", "2027-01-01", "2026-12-01", "2026-11-01"]);
 });
 
 test("varsayılanlar: doğrulama, yalnızca değişen alanlar yazılır, takvim yeniden hesaplanır", async ({
