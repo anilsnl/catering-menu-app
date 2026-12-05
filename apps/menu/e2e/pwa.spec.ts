@@ -573,7 +573,7 @@ test.describe("installed app", () => {
 
   test("after a QR renewal the invalid-QR screen offers the firm code; the new code replaces the stored token", async ({
     page,
-  }) => {
+  }, info) => {
     await standalone(page);
     await page.addInitScript(
       (slug) => localStorage.setItem(`cma.qr.${slug}`, "renewed-old-token"),
@@ -584,6 +584,8 @@ test.describe("installed app", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Bu QR kodu geçersiz" })).toBeVisible();
     await expect(page.getByRole("region", { name: "Firma kodunu gir" })).toBeVisible();
     expect(axeSummary(await axe(page))).toEqual([]);
+    expect(await hasHorizontalScroll(page)).toBe(false);
+    await page.screenshot({ path: info.outputPath("invalid-qr-recovery.png"), fullPage: true });
 
     await codeField(page).fill(FIRM_CODE);
     await page.getByRole("button", { name: "Devam et" }).click();
