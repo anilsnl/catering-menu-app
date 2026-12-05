@@ -51,3 +51,16 @@ export function installMoment() {
 export const clearPrompt = () => set({ prompt: null });
 
 export const setStale = (reload: () => void) => set({ reload });
+
+const updateListeners = new Set<() => void>();
+
+/** A new service worker version took over (sw-client `onUpdated`): the menu refetches its week (#167). */
+export function appUpdated() {
+  for (const l of updateListeners) l();
+}
+
+/** Subscribes to `appUpdated`; returns the unsubscribe function. */
+export function onAppUpdated(listener: () => void): () => void {
+  updateListeners.add(listener);
+  return () => void updateListeners.delete(listener);
+}

@@ -24,6 +24,11 @@ export type SwClientOptions = {
   url?: string;
   /** The open page is older than the new version: tell the user; `reload` reloads the page. */
   onStale: (reload: () => void) => void;
+  /**
+   * A new version took over the page and finished activating (not called on the first install). The page's code
+   * may still be current; data it loaded earlier may not be (menu refetches its week, #167).
+   */
+  onUpdated?: () => void;
   /** Reload a stale page by itself when it goes to the background (menu). Off in admin: a form may be unsaved. */
   reloadWhenHidden?: boolean;
   /** Minimum interval between update checks when the app comes to the foreground. Defaults to 30 minutes. */
@@ -84,7 +89,10 @@ export function registerServiceWorker(options: SwClientOptions): void {
     if (!previous) return;
     // With skipWaiting the page is handed over before the new version's `activate` (old cache deletion) ends
     void whenActivated(controller)
-      .then(isStale)
+      .then(() => {
+        options.onUpdated?.();
+        return isStale();
+      })
       .then((old) => {
         if (!old || stale) return;
         stale = true;

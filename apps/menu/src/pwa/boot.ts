@@ -1,6 +1,6 @@
 // Runs on first load (imported by App.tsx): captures the install event and registers the service worker (#24).
 import { registerServiceWorker, reloadOnStaleChunk } from "@cma/config/sw-client";
-import { captureInstallEvents, setStale } from "./state.ts";
+import { appUpdated, captureInstallEvents, setStale } from "./state.ts";
 
 captureInstallEvents();
 
@@ -10,6 +10,7 @@ if (import.meta.env.PROD) {
   const register = () =>
     registerServiceWorker({
       onStale: setStale,
+      onUpdated: appUpdated,
       // The menu has no unsaved work (a selection is sent at once): reload by itself when in the background
       reloadWhenHidden: true,
     });
