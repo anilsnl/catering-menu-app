@@ -1,4 +1,4 @@
-import sql from "../../../supabase/migrations/20261205120000_firm_short_code.sql?raw";
+import sql from "../../../supabase/migrations/20261205043243_firm_short_code.sql?raw";
 import { describe, expect, it } from "vitest";
 import {
   FIRM_CODE_ALPHABET,

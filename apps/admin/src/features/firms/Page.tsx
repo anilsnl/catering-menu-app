@@ -1,12 +1,12 @@
 import { formatFirmCode } from "@cma/supabase/firm-code";
-import { Avatar, Button, GlassCard, GlassPanel, StatusPill } from "@cma/ui";
+import { Avatar, Button, GlassCard, GlassPanel, StatusPill, useNarrow } from "@cma/ui";
 import { useEffect, useRef, useState } from "react";
 import tenant from "virtual:tenant";
 import { PageHeader } from "../../layout/PageHeader.tsx";
 import { AddForm } from "../admins/AddForm.tsx";
 import "../admins/admins.css";
 import { ConfirmPanel } from "../admins/ConfirmPanel.tsx";
-import { useNarrow } from "../admins/useNarrow.ts";
+
 import { loadFirms, rotateQr, saveFirm, type FirmRow, type FirmsData } from "./api.ts";
 import { FirmDetail } from "./FirmDetail.tsx";
 import "./firms.css";
