@@ -1,15 +1,19 @@
 -- #143 Login and firm-code throttling: IP buckets (IPv6 by /64, IPv4 by address, no client-controlled fallback,
 -- one shared bucket without an IP), per-firm and global failure budgets, bounded attempt storage and its nightly
--- roll-up. Budgets with login_max_attempts = 5 and login_lock_minutes = 15 (failures per 15-minute window):
---   employee_login:  last name 5 (and 20 per 24 hours, login_lockout.test.sql), IP 20, firm 100, global 250
---   firm_code_login: IP 20, global 125
+-- roll-up, and the cap on active sessions per employee. Budgets with login_max_attempts = 5 and
+-- login_lock_minutes = 15 (failures per 15-minute window):
+--   employee_login:  last name 5 (and 20 per 24 hours), IP 20 (100 for the shared missing-IP bucket), firm 100,
+--                    global 250
+--   firm_code_login: IP 20 (100 for the missing-IP bucket), global 125
+-- retry_after is the time until the oldest counted failure leaves the window, so fixtures spread the counted
+-- failures in time: the old rule (newest failure + window) gives a different value.
 -- Windows are relative to now(), so fixtures are placed relative to now() as well.
 -- Run with `npx supabase test db` (CI: #9).
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(40);
+select plan(47);
 
 update public.tenant_settings set login_max_attempts = 5, login_lock_minutes = 15 where id;
 
@@ -24,7 +28,9 @@ insert into public.firms (id, name, slug, package_id, quota, qr_token, short_cod
   ('00000000-0000-0000-0000-00000000f434', 'Throttle D', 'test-throttle-d', '00000000-0000-0000-0000-00000000a143',
    10, 'qr-test-throttle-d', 'T143D0', true),
   ('00000000-0000-0000-0000-00000000f435', 'Throttle E', 'test-throttle-e', '00000000-0000-0000-0000-00000000a143',
-   10, 'qr-test-throttle-e', 'T143E0', true);
+   10, 'qr-test-throttle-e', 'T143E0', true),
+  ('00000000-0000-0000-0000-00000000f436', 'Throttle F', 'test-throttle-f', '00000000-0000-0000-0000-00000000a143',
+   10, 'qr-test-throttle-f', 'T143F0', true);
 insert into public.employees (id, firm_id, first_name, last_name, phone_last4, is_active) values
   ('00000000-0000-0000-0000-00000000e431', '00000000-0000-0000-0000-00000000f431', 'Kim', 'Known', '1234', true);
 
@@ -87,13 +93,30 @@ select ok(pg_temp.ip_hash(null) ~ '^[0-9a-f]{64}$' and pg_temp.ip_hash(pg_temp.i
 -- ---------------------------------------------------------------------------
 -- employee_login: what is recorded
 -- ---------------------------------------------------------------------------
+-- Five live sessions of the employee, created one to five days ago.
+insert into app.employee_sessions (token_hash, employee_id, firm_id, expires_at, created_at)
+select sha256(convert_to('fixture-session-' || g, 'UTF8')), '00000000-0000-0000-0000-00000000e431',
+       '00000000-0000-0000-0000-00000000f431', now() + interval '20 days', now() - make_interval(days => g)
+from generate_series(1, 5) g;
+
 set local role anon;
 select is(
   (select coalesce(public.employee_login('test-throttle-a', 'wrong-qr', 'Known', '1234') ->> 'error', 'ok')
    from (select set_config('request.headers', pg_temp.ip('192.0.2.50'), true)) h),
   'invalid_credentials', 'a wrong firm link fails');
+reset role;
+select ok(not exists (select 1 from pg_locks where locktype = 'advisory' and pid = pg_backend_pid()),
+  'a wrong firm link takes no tenant-wide lock (it writes nothing)');
+set local role anon;
 select is(pg_temp.login('test-throttle-a', 'Known', '1234', pg_temp.ip('192.0.2.50')), 'ok', 'a correct login succeeds');
 reset role;
+select ok(exists (select 1 from pg_locks where locktype = 'advisory' and pid = pg_backend_pid()),
+  'a login against a known firm serializes on the tenant-wide lock');
+select results_eq(
+  $$select count(*)::int, min(created_at) > now() - interval '5 days'
+    from app.employee_sessions where employee_id = '00000000-0000-0000-0000-00000000e431'$$,
+  $$values (5, true)$$,
+  'a login keeps at most five active sessions per employee: the oldest is deleted');
 select is(
   (select count(*)::int from public.login_attempts where ip_hash = pg_temp.ip_hash(pg_temp.ip('192.0.2.50'))), 0,
   'neither a wrong firm link nor a successful login is stored (only failures against a known firm count)');
@@ -112,34 +135,57 @@ select is(pg_temp.login('test-throttle-a', 'Rotate22', '0000', pg_temp.ip('2001:
   'IP budget: another /64 has its own');
 
 select is(
-  (select count(*)::int from generate_series(1, 20) g
+  (select count(*)::int from generate_series(1, 21) g
    where pg_temp.login('test-throttle-a', 'Spoof' || g, '0000',
                        json_build_object('x-forwarded-for', '198.51.100.' || g)::text) = 'invalid_credentials'),
-  20, 'missing IP: 20 failures without cf-connecting-ip are recorded');
-select is(pg_temp.login('test-throttle-a', 'Spoof21', '0000', '{"x-forwarded-for":"198.51.100.21"}'), 'locked',
-  'missing IP: requests without cf-connecting-ip share one bucket; X-Forwarded-For cannot open new ones');
+  21, 'missing IP: the shared bucket has the firm budget, so 21 failures without cf-connecting-ip are recorded');
+reset role;
+-- Top up the missing-IP bucket to 99 failures on firm F, which stays under its firm budget.
+insert into public.login_attempts (firm_id, last_name_key, ip_hash, success, created_at)
+select '00000000-0000-0000-0000-00000000f436', 'MISSING' || g, pg_temp.ip_hash(null), false, now() - interval '1 minute'
+from generate_series(1, 99 - (select count(*)::int from public.login_attempts
+                              where ip_hash = pg_temp.ip_hash(null) and created_at > now() - interval '15 minutes')) g;
+set local role anon;
+select is(pg_temp.login('test-throttle-a', 'Spoof22', '0000', '{"x-forwarded-for":"198.51.100.22"}'),
+  'invalid_credentials', 'missing IP: the 100th failure in the shared bucket is recorded');
+select is(pg_temp.login('test-throttle-c', 'Spoof23', '0000', '{"x-forwarded-for":"198.51.100.23"}'), 'locked',
+  'missing IP: then requests without cf-connecting-ip are locked; X-Forwarded-For cannot open new buckets');
 
 -- ---------------------------------------------------------------------------
 -- employee_login: firm budget
 -- ---------------------------------------------------------------------------
 reset role;
--- 99 failures inside the window from different addresses and last names, 50 older ones that must not count.
+-- 99 failures inside the window from different addresses and last names (the oldest 10 minutes ago, the others
+-- 1 minute ago), and 50 older ones that must not count.
 insert into public.login_attempts (firm_id, last_name_key, ip_hash, success, created_at)
 select '00000000-0000-0000-0000-00000000f432', 'FIXTURE' || g, 'fixture-ip-' || g, false,
-       case when g <= 99 then now() - interval '1 minute' else now() - interval '16 minutes' end
+       case when g = 1 then now() - interval '10 minutes'
+            when g <= 99 then now() - interval '1 minute'
+            else now() - interval '16 minutes' end
 from generate_series(1, 149) g;
 set local role anon;
 select is(pg_temp.login('test-throttle-b', 'Fresh1', '0000', pg_temp.ip('198.51.100.10')), 'invalid_credentials',
   'firm budget: the 100th failure in the window is recorded (older failures do not count)');
 select is(pg_temp.login('test-throttle-b', 'Fresh2', '0000', pg_temp.ip('198.51.100.11')), 'locked',
   'firm budget: then the firm is locked for every address and last name');
-select ok(
+select is(
   (select (public.employee_login('test-throttle-b', 'qr-test-throttle-b', 'Fresh3', '0000') ->> 'retry_after')::int
-          between 13 * 60 and 15 * 60
    from (select set_config('request.headers', pg_temp.ip('198.51.100.12'), true)) h),
-  'firm budget: retry_after is when the oldest counted failure leaves the window');
+  5 * 60, 'firm budget: retry_after is when the oldest counted failure (10 minutes old) leaves the window');
 select is(pg_temp.login('test-throttle-c', 'Fresh4', '0000', pg_temp.ip('198.51.100.13')), 'invalid_credentials',
   'firm budget: other firms are not affected');
+
+-- (firm, last name) long window: 20 failures in 24 hours, the oldest 20 hours ago.
+reset role;
+insert into public.login_attempts (firm_id, last_name_key, ip_hash, success, created_at)
+select '00000000-0000-0000-0000-00000000f433', public.normalize_name('Longkey'), 'fixture-long-' || g, false,
+       case when g = 1 then now() - interval '20 hours' else now() - interval '2 hours' end
+from generate_series(1, 20) g;
+set local role anon;
+select is(
+  (select (public.employee_login('test-throttle-c', 'qr-test-throttle-c', 'Longkey', '0000') ->> 'retry_after')::int
+   from (select set_config('request.headers', pg_temp.ip('198.51.100.17'), true)) h),
+  4 * 60 * 60, 'last name long window: retry_after is when the oldest of its 20 failures leaves the 24 hours');
 
 -- ---------------------------------------------------------------------------
 -- employee_login: global budget
@@ -177,16 +223,25 @@ select is(pg_temp.code('T143A0', pg_temp.ip('2001:db8:c::ffff')) ->> 'error', 'l
 select is(pg_temp.code('T143A0', pg_temp.ip('2001:db8:d::1')) ->> 'slug', 'test-throttle-a',
   'firm code IP budget: another /64 has its own');
 select is(
-  (select count(*)::int from generate_series(1, 20) g
+  (select count(*)::int from generate_series(1, 21) g
    where pg_temp.code('ZZZZZZ', json_build_object('x-forwarded-for', '198.51.100.' || g)::text) ->> 'error' = 'invalid'),
-  20, 'firm code missing IP: 20 failures without cf-connecting-ip are recorded');
-select is(pg_temp.code('T143A0', '{"x-forwarded-for":"198.51.100.21"}') ->> 'error', 'locked',
-  'firm code missing IP: requests without cf-connecting-ip share one bucket');
+  21, 'firm code missing IP: the shared bucket has a larger budget, so 21 failures are recorded');
+reset role;
+insert into app.firm_code_attempts (ip_hash, created_at)
+select pg_temp.ip_hash(null), now() - interval '1 minute'
+from generate_series(1, 99 - (select count(*)::int from app.firm_code_attempts
+                              where ip_hash = pg_temp.ip_hash(null) and created_at > now() - interval '15 minutes')) g;
+set local role anon;
+select is(pg_temp.code('ZZZZZZ', '{"x-forwarded-for":"198.51.100.22"}') ->> 'error', 'invalid',
+  'firm code missing IP: the 100th failure in the shared bucket is recorded');
+select is(pg_temp.code('T143A0', '{"x-forwarded-for":"198.51.100.23"}') ->> 'error', 'locked',
+  'firm code missing IP: then requests without cf-connecting-ip are locked, even with a valid code');
 
 reset role;
--- Top up to 124 failures in the window from different addresses, plus 30 older ones that must not count.
+-- Top up to 124 failures in the window from different addresses (one of them 10 minutes old, the oldest counted),
+-- plus 30 older ones that must not count.
 insert into app.firm_code_attempts (ip_hash, created_at)
-select 'fixture-code-ip-' || g, now() - interval '1 minute'
+select 'fixture-code-ip-' || g, case when g = 1 then now() - interval '10 minutes' else now() - interval '1 minute' end
 from generate_series(1, 124 - (select count(*)::int from app.firm_code_attempts
                                where created_at > now() - interval '15 minutes')) g;
 insert into app.firm_code_attempts (ip_hash, created_at)
@@ -196,10 +251,10 @@ select is(pg_temp.code('ZZZZZZ', pg_temp.ip('198.51.100.30')) ->> 'error', 'inva
   'firm code global budget: the 125th failure in the window is recorded (older failures do not count)');
 select is(pg_temp.code('T143A0', pg_temp.ip('198.51.100.31')) ->> 'error', 'locked',
   'firm code global budget: then every address is refused, even with a valid code');
-select ok((pg_temp.code('T143A0', pg_temp.ip('198.51.100.32')) ->> 'retry_after')::int between 13 * 60 and 15 * 60,
-  'firm code global budget: retry_after is when the oldest counted failure leaves the window');
+select is((pg_temp.code('T143A0', pg_temp.ip('198.51.100.32')) ->> 'retry_after')::int, 5 * 60,
+  'firm code global budget: retry_after is when the oldest counted failure (10 minutes old) leaves the window');
 reset role;
-select is((select count(*)::int from app.firm_code_attempts where created_at = now()), 41,
+select is((select count(*)::int from app.firm_code_attempts where created_at = now()), 43,
   'firm code: only the recorded failures were stored (refused and valid codes are not)');
 
 -- ---------------------------------------------------------------------------
@@ -226,6 +281,12 @@ insert into app.login_failure_daily (day, source, firm_id, failures) values
   ((select today - 89 from d), 'employee_login', '00000000-0000-0000-0000-00000000f431', 2),
   ((select today - 91 from d), 'employee_login', '00000000-0000-0000-0000-00000000f431', 9);
 
+create temp table missing as
+select (select count(*) from public.login_attempts
+        where ip_hash = pg_temp.ip_hash(null) and created_at > now() - interval '24 hours')
+     + (select count(*) from app.firm_code_attempts
+        where ip_hash = pg_temp.ip_hash(null) and created_at > now() - interval '24 hours') as n;
+
 create temp table p as select app.purge_old_data() as v;
 
 select results_eq(
@@ -248,6 +309,8 @@ select ok(
   'purge deletes firm code attempts older than two days and keeps recent ones');
 select ok((select (v ->> 'login_attempts')::int >= 4 and (v ->> 'firm_code_attempts')::int >= 2 from p),
   'purge reports the deleted attempts');
+select ok((select (v ->> 'missing_ip_failures')::int = n and n > 0 from p, missing),
+  'purge reports the failures of the last 24 hours without a client IP, so a lost header gets noticed');
 
 set local role anon;
 select throws_ok('select * from app.login_failure_daily', '42501', null, 'anon cannot read the daily failure counts');

@@ -104,7 +104,7 @@ test("biçimsiz kod sunucuya gitmez; geçersiz, pasif ve kilit mesajları duyuru
   await field.fill("7Q4-X9M");
   await submit.click();
   await expect(page.getByRole("alert")).toHaveText(
-    "Çok fazla hatalı deneme yapıldı. 2:05 sonra tekrar dene.",
+    "Şu an çok fazla deneme yapılıyor. 2:05 sonra tekrar dene.",
   );
   expect(axeSummary(await axe(page))).toEqual([]);
 });
