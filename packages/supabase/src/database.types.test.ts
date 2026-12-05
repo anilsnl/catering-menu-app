@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { TablesInsert, TablesUpdate } from "./database.types";
 
 // #152: API roles have no INSERT/UPDATE privilege on these `employees` columns (per-column grants in
-// 20261205231000_anonymized_insert_guard.sql), so database.types.ts marks them `never` for writes by hand.
+// 20261205183806_anonymized_insert_guard.sql), so database.types.ts marks them `never` for writes by hand.
 // `supabase gen types` does not model column privileges and would make them writable again. The expected
 // type errors below would then disappear and `pnpm typecheck` fails (unused directive), flagging the lost edit.
 describe("employees write types", () => {
