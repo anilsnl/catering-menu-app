@@ -4,6 +4,7 @@ import { deflateSync, crc32 } from "node:zlib";
 import { axe, axeSummary, hasHorizontalScroll } from "@cma/ui/e2e/axe";
 import type { Page, Route } from "@playwright/test";
 import { SUPABASE, expect, signInAs, test } from "./fixtures.ts";
+import { bigPhotoJpeg, isJpeg, isWebp, withoutWebpEncoder } from "./images.ts";
 
 // ---------------------------------------------------------------------------
 // Test verisi
@@ -102,7 +103,7 @@ function png(width: number, height: number) {
 }
 const PUBLIC_IMAGE = png(120, 120);
 
-type Upload = { path: string; contentType: string; body: Buffer; auth: boolean };
+type Upload = { path: string; contentType: string; cacheControl: string; body: Buffer; auth: boolean };
 type Write = { method: string; url: URL; body: Record<string, unknown> };
 
 /** Kütüphane taklidi: listeler, yazmaları ve yüklemeleri kaydeder. */
@@ -151,6 +152,7 @@ async function mockLibrary(page: Page, opts: { failWrite?: boolean; failLoadOnce
     uploads.push({
       path,
       contentType: req.headers()["content-type"] ?? "",
+      cacheControl: req.headers()["cache-control"] ?? "",
       body: req.postDataBuffer() ?? Buffer.alloc(0),
       auth: (req.headers()["authorization"] ?? "").startsWith("Bearer "),
     });
@@ -252,8 +254,8 @@ test("yeni yemek fotoğrafla eklenir: kırpılır, WebP üç boyut, içerik hash
   let chooser = page.waitForEvent("filechooser");
   await panel.getByRole("button", { name: "Fotoğraf seç" }).click();
   await (await chooser).setFiles({ name: "kucuk.png", mimeType: "image/png", buffer: png(600, 500) });
-  await expect(panel.getByRole("alert").filter({ hasText: "Fotoğraf" })).toHaveText(
-    "Fotoğraf çok küçük (500 px). Kısa kenarı en az 800 px olmalı.",
+  await expect(panel.getByRole("alert").filter({ hasText: "çok küçük" })).toHaveText(
+    "Görsel çok küçük (500 px). Kısa kenarı en az 800 px olmalı.",
   );
 
   chooser = page.waitForEvent("filechooser");
@@ -282,7 +284,8 @@ test("yeni yemek fotoğrafla eklenir: kırpılır, WebP üç boyut, içerik hash
     "Fırında sebzeli tavuk kütüphaneye eklendi.",
   );
 
-  // Storage: <hash>/{1200,800,400}.webp, gerçek WebP, oturumla, boyut hedefleri içinde
+  // Storage: <hash>/{1200,800,400}.webp, gerçek WebP (ham gövde), oturumla, boyut hedefleri içinde,
+  // bir yıllık değişmez önbellek başlığıyla
   expect(m.uploads.map((u) => u.path.split("/")[1]).sort()).toEqual(["1200.webp", "400.webp", "800.webp"]);
   const key = m.uploads[0]!.path.split("/")[0]!;
   expect(key).toMatch(/^[0-9a-f]{32}$/);
@@ -290,9 +293,9 @@ test("yeni yemek fotoğrafla eklenir: kırpılır, WebP üç boyut, içerik hash
   for (const u of m.uploads) {
     expect(u.path.startsWith(`${key}/`)).toBe(true);
     expect(u.contentType).toBe("image/webp");
+    expect(u.cacheControl).toBe("public, max-age=31536000, immutable");
     expect(u.auth).toBe(true);
-    expect(u.body.subarray(0, 4).toString()).toBe("RIFF");
-    expect(u.body.subarray(8, 12).toString()).toBe("WEBP");
+    expect(isWebp(u.body)).toBe(true);
     expect(u.body.length).toBeLessThanOrEqual(limits[u.path.split("/")[1]!]!);
   }
 
@@ -312,6 +315,74 @@ test("yeni yemek fotoğrafla eklenir: kırpılır, WebP üç boyut, içerik hash
   const added = card(page, "Fırında sebzeli tavuk");
   await expect(added.locator("img")).toHaveAttribute("src", new RegExp(`/dishes/${key}/400\\.webp$`));
   await expect(added).toContainText("Ana yemek · Henüz menüde yok");
+});
+
+/** Yeni yemeği verilen fotoğrafla ekler (ad ve kategori zorunlu). */
+async function addWithPhoto(page: Page, file: { name: string; mimeType: string; buffer: Buffer }) {
+  await page.goto("/yemekler");
+  await page.getByRole("button", { name: "Yeni yemek" }).click();
+  const panel = page.getByRole("dialog", { name: "Yeni yemek" });
+  const chooser = page.waitForEvent("filechooser");
+  await panel.getByRole("button", { name: "Fotoğraf seç" }).click();
+  await (await chooser).setFiles(file);
+  await expect(panel.getByRole("img", { name: "Fotoğraf önizlemesi" })).toBeVisible();
+  await panel.getByLabel("Yemek adı (Türkçe)").fill("Izgara köfte");
+  await panel.getByRole("radio", { name: "Ana yemek" }).check();
+  await panel.getByRole("button", { name: "Kütüphaneye ekle" }).click();
+  await expect(panel).toBeHidden({ timeout: 20_000 });
+}
+
+test("#8: 5 MB'lık JPEG depoya ≤ 250 KB ana + ≤ 40 KB küçük görsel olarak gider", async ({ page }) => {
+  test.slow(); // 12 MP fotoğraf tarayıcıda üretilip küçültülür
+  const m = await mockLibrary(page);
+  await page.goto("/yemekler");
+  const source = await bigPhotoJpeg(page);
+  expect(source.length).toBeGreaterThanOrEqual(5_000_000);
+  await addWithPhoto(page, { name: "telefon.jpg", mimeType: "image/jpeg", buffer: source });
+
+  const bySize = Object.fromEntries(m.uploads.map((u) => [u.path.split("/")[1]!, u]));
+  expect(Object.keys(bySize).sort()).toEqual(["1200.webp", "400.webp", "800.webp"]);
+  for (const u of m.uploads) expect(isWebp(u.body)).toBe(true);
+  expect(bySize["1200.webp"]!.body.length).toBeLessThanOrEqual(250_000);
+  expect(bySize["800.webp"]!.body.length).toBeLessThanOrEqual(100_000);
+  expect(bySize["400.webp"]!.body.length).toBeLessThanOrEqual(40_000);
+});
+
+test("WebP üretemeyen tarayıcıda (Safari) fotoğraf JPEG olarak yüklenir; anahtar biçimi taşır", async ({
+  page,
+}) => {
+  test.slow();
+  await withoutWebpEncoder(page);
+  const m = await mockLibrary(page);
+  await page.goto("/yemekler");
+  const source = await bigPhotoJpeg(page);
+  await addWithPhoto(page, { name: "iphone.jpg", mimeType: "image/jpeg", buffer: source });
+
+  // <hash>-jpg/{1200,800,400}.jpg, gerçek JPEG, aynı boyut hedefleri ve önbellek başlığı
+  const key = m.uploads[0]!.path.split("/")[0]!;
+  expect(key).toMatch(/^[0-9a-f]{32}-jpg$/);
+  expect(m.uploads.map((u) => u.path).sort()).toEqual([
+    `${key}/1200.jpg`,
+    `${key}/400.jpg`,
+    `${key}/800.jpg`,
+  ]);
+  const limits: Record<string, number> = { "400.jpg": 40_000, "800.jpg": 100_000, "1200.jpg": 250_000 };
+  for (const u of m.uploads) {
+    expect(u.contentType).toBe("image/jpeg");
+    expect(u.cacheControl).toBe("public, max-age=31536000, immutable");
+    expect(isJpeg(u.body)).toBe(true);
+    expect(u.body.length).toBeLessThanOrEqual(limits[u.path.split("/")[1]!]!);
+  }
+  expect(m.writes[0]!.body).toMatchObject({ image_path: key });
+  // Kart, menü ile aynı adres kuralıyla JPEG'i ister
+  await expect(card(page, "Izgara köfte").locator("img")).toHaveAttribute(
+    "src",
+    `${SUPABASE}/storage/v1/object/public/dishes/${key}/400.jpg`,
+  );
+  await expect(card(page, "Izgara köfte").locator("img")).toHaveAttribute(
+    "srcset",
+    new RegExp(`${key}/1200\\.jpg 1200w`),
+  );
 });
 
 test("düzenleme ve pasife alma: silinmez, PATCH ile pasif olur ve ayrı bölüme geçer", async ({ page }) => {

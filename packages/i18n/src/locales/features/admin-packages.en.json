@@ -21,7 +21,7 @@
       "coverChoose": "Choose image",
       "coverChange": "Change image",
       "coverRemove": "Remove image",
-      "coverHint": "JPG, PNG or WebP. Cropped to 4:3 and uploaded as 400, 800 and 1200 px WebP.",
+      "coverHint": "JPG, PNG or WebP. Cropped to 4:3, then resized to 400, 800 and 1200 px and uploaded.",
       "coverWorking": "Preparing and uploading the image…",
       "coverReady": "Image uploaded. Save to keep it.",
       "coverAlt": "Cover image of the {{name}} package",
@@ -51,13 +51,7 @@
         "inUse": "Companies are using this package, so it cannot be deleted. First move them to another package on the Companies screen.",
         "forbidden": "You are not allowed to do this.",
         "generic": "Something went wrong. Check your connection and try again.",
-        "load": "Packages could not be loaded.",
-        "image": {
-          "notImage": "This file is not an image. Choose a JPG, PNG or WebP.",
-          "tooLarge": "The image can be at most 15 MB.",
-          "encode": "This browser cannot convert the image to WebP. Try Chrome, Edge or Firefox.",
-          "upload": "The image could not be uploaded. Try again."
-        }
+        "load": "Packages could not be loaded."
       }
     }
   }

@@ -1,8 +1,9 @@
 import { SegmentedControl, Switch, TextField } from "@cma/ui";
 import { useEffect, useId, useRef, useState } from "react";
 import tenant from "virtual:tenant";
-import { saveDish, uploadImageSet } from "./api.ts";
-import { ImageError, buildImageSet } from "./image.ts";
+import { ImageError, describeImageError, prepareImage, uploadImage } from "../../shared/images/index.ts";
+import { useText } from "../../shared/useText.ts";
+import { saveDish } from "./api.ts";
 import {
   ALLERGENS,
   TAGS,
@@ -13,8 +14,7 @@ import {
   type DishRow,
   type I18nValue,
 } from "./logic.ts";
-import { PhotoField, type PhotoValue } from "./PhotoField.tsx";
-import { displayName, nativeName, useText } from "./useText.ts";
+import { DISH_ASPECT, PhotoField, type PhotoValue } from "./PhotoField.tsx";
 
 const LOCALES = tenant.i18n.locales;
 const DEFAULT_LOCALE = tenant.i18n.defaultLocale;
@@ -40,7 +40,7 @@ export function DishForm({
   onBusy: (busy: Busy) => void;
   onSaved: (dish: DishRow, isNew: boolean) => void;
 }) {
-  const { t, lang, text } = useText();
+  const { t, text, languageName, nativeName } = useText();
   const [locale, setLocale] = useState<string>(DEFAULT_LOCALE);
   const [name, setName] = useState<I18nValue>(dish?.name_i18n ?? {});
   const [description, setDescription] = useState<I18nValue>(dish?.description_i18n ?? {});
@@ -64,7 +64,7 @@ export function DishForm({
   });
 
   const multi = LOCALES.length > 1;
-  const defaultName = displayName(DEFAULT_LOCALE, lang);
+  const defaultName = languageName(DEFAULT_LOCALE);
   const isDefault = locale === DEFAULT_LOCALE;
   const toggle = (list: string[], key: string, on: boolean) =>
     on ? [...new Set([...list, key])] : list.filter((k) => k !== key);
@@ -89,7 +89,12 @@ export function DishForm({
       if (photo.kind === "new") {
         stage = "upload";
         onBusy(stage);
-        imagePath = await uploadImageSet(await buildImageSet(photo.source, photo.crop));
+        const img = await prepareImage(photo.source, {
+          bucket: "dishes",
+          aspect: DISH_ASPECT,
+          crop: photo.crop,
+        });
+        imagePath = await uploadImage(img);
       }
       stage = "save";
       onBusy(stage);
@@ -105,9 +110,10 @@ export function DishForm({
       });
       onSaved(saved, dish === null);
     } catch (e) {
-      if (e instanceof ImageError) setFailure(t(`admin.dishes.photo.${e.code}`, { size: e.size }));
-      else if (stage === "upload") setFailure(t("admin.dishes.photo.uploadError"));
-      else if ((e as { code?: string }).code === "42501") setFailure(t("admin.dishes.form.forbidden"));
+      if (e instanceof ImageError || stage === "upload") {
+        const { key, params } = describeImageError(e);
+        setFailure(t(key, params));
+      } else if ((e as { code?: string }).code === "42501") setFailure(t("admin.dishes.form.forbidden"));
       else setFailure(t("admin.dishes.form.saveError"));
     } finally {
       onBusy(null);

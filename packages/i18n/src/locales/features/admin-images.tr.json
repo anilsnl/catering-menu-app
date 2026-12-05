@@ -1,0 +1,14 @@
+{
+  "admin": {
+    "images": {
+      "errors": {
+        "notImage": "Bu dosya açılamadı. JPG, PNG ya da WebP görsel seç.",
+        "fileTooLarge": "Görsel en fazla {{max}} MB olabilir.",
+        "tooSmall": "Görsel çok küçük ({{size}} px). Kısa kenarı en az {{min}} px olmalı.",
+        "encode": "Görsel bu cihazda işlenemedi. Daha küçük bir görsel dene.",
+        "outputTooLarge": "Görsel sıkıştırıldıktan sonra da çok büyük. Daha sade bir görsel dene.",
+        "upload": "Görsel yüklenemedi. Tekrar dene."
+      }
+    }
+  }
+}

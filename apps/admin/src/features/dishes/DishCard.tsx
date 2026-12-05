@@ -2,7 +2,7 @@ import { imageSrcSet, imageUrl } from "@cma/supabase/images";
 import { DishImage, StatusPill } from "@cma/ui";
 import tenant from "virtual:tenant";
 import { TAGS, type DishRow } from "./logic.ts";
-import { useText } from "./useText.ts";
+import { useText } from "../../shared/useText.ts";
 
 export function dishImageProps(key: string | null, sizes: string, size: 400 | 800 = 400) {
   return key
