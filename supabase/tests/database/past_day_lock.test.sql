@@ -5,7 +5,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(22);
+select plan(24);
 
 update public.tenant_settings
 set default_workdays = '{1,2,3,4,5}', timezone = 'Europe/Istanbul', selection_retention_months = 24
@@ -118,6 +118,17 @@ select lives_ok(
 select lives_ok(
   $$delete from public.service_days where day = (select today from k)$$,
   'today can go back to the default before its first cutoff');
+
+-- A firm whose cutoff has passed locks today; deleting that firm (it has no selections) does not unlock it.
+insert into public.firms (id, name, slug, package_id, quota, cutoff_time) values
+  ('00000000-0000-0000-0000-00000000f0e1', 'Erken', 'test-erken', '00000000-0000-0000-0000-00000000a001', 10, '00:00:00');
+select throws_ok(
+  $$insert into public.service_days (day, is_open) values ((select today from k), false)$$,
+  'P0001', null, 'an early firm cutoff locks today');
+delete from public.firms where id = '00000000-0000-0000-0000-00000000f0e1';
+select throws_ok(
+  $$insert into public.service_days (day, is_open) values ((select today from k), false)$$,
+  'P0001', null, 'deleting that firm afterwards does not unlock today');
 
 -- Later days are free.
 select lives_ok(

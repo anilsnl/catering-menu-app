@@ -87,7 +87,10 @@ insert into public.selections (id, employee_id, firm_id, day, category_id, dish_
    '2094-05-03', (select c_main from k), '00000000-0000-0000-0000-0000000bfd01', app.legacy_package_id(), now() - interval '1 day'),
   -- e04 also chose Y on 4 May, which is not on bf03's published week
   ('00000000-0000-0000-0000-0000000bf508', '00000000-0000-0000-0000-0000000bfe04', '00000000-0000-0000-0000-0000000bff04',
-   '2094-05-04', (select c_main from k), '00000000-0000-0000-0000-0000000bfd02', app.legacy_package_id(), now() - interval '1 day');
+   '2094-05-04', (select c_main from k), '00000000-0000-0000-0000-0000000bfd02', app.legacy_package_id(), now() - interval '1 day'),
+  -- e05 chose X on 17 May, whose published week was deleted before #151 (bf03 has no week there)
+  ('00000000-0000-0000-0000-0000000bf509', '00000000-0000-0000-0000-0000000bfe05', '00000000-0000-0000-0000-0000000bff04',
+   '2094-05-17', (select c_main from k), '00000000-0000-0000-0000-0000000bfd01', app.legacy_package_id(), now() - interval '1 day');
 
 -- Reproduction: F1 moves to bf04 (audited by firms_audit, now), then bf01 is deleted.
 update public.firms set package_id = '00000000-0000-0000-0000-0000000bf004' where id = '00000000-0000-0000-0000-0000000bff01';
@@ -111,7 +114,8 @@ select results_eq(
     ('00000000-0000-0000-0000-0000000bf505', '00000000-0000-0000-0000-0000000bf003'),
     ('00000000-0000-0000-0000-0000000bf506', '00000000-0000-0000-0000-0000000bf003'),
     ('00000000-0000-0000-0000-0000000bf507', '00000000-0000-0000-0000-0000000bf003'),
-    ('00000000-0000-0000-0000-0000000bf508', '00000000-0000-0000-0000-0000000bf003')$$,
+    ('00000000-0000-0000-0000-0000000bf508', '00000000-0000-0000-0000-0000000bf003'),
+    ('00000000-0000-0000-0000-0000000bf509', '00000000-0000-0000-0000-0000000bf003')$$,
   'each row gets the package of its firm at the time of the choice, or the legacy marker');
 select is(app.firm_package_at('00000000-0000-0000-0000-0000000bff03', '2020-11-10 09:00+03'),
   '00000000-0000-0000-0000-0000000bf004'::uuid, 'a change at the very moment counts as made');
@@ -150,7 +154,7 @@ alter table public.firms disable trigger firms_remove_open_selections;
 update public.firms set package_id = '00000000-0000-0000-0000-0000000bf004' where id = '00000000-0000-0000-0000-0000000bff04';
 alter table public.firms enable trigger firms_remove_open_selections;
 select is(
-  (select count(*)::int from public.selections where firm_id = '00000000-0000-0000-0000-0000000bff04'), 4,
+  (select count(*)::int from public.selections where firm_id = '00000000-0000-0000-0000-0000000bff04'), 5,
   'precondition: the stale open rows are there');
 -- Back to bf03 for the (a) and (b) cases; (e) is shown with F4 on bf04 after them.
 alter table public.firms disable trigger firms_remove_open_selections;
@@ -160,7 +164,8 @@ alter table public.employees disable trigger employees_remove_open_selections;
 update public.employees set is_active = false where id = '00000000-0000-0000-0000-0000000bfe06';
 alter table public.employees enable trigger employees_remove_open_selections;
 
-select is(app.remove_stale_open_selections(), 2, 'the clean-up removes the inactive employee''s row and the off-menu row');
+select is(app.remove_stale_open_selections(), 3,
+  'the clean-up removes the inactive employee''s row, the off-menu row and the row of a package with no week');
 select results_eq(
   $$select id::text from public.selections where firm_id = '00000000-0000-0000-0000-0000000bff04' order by id$$,
   $$values ('00000000-0000-0000-0000-0000000bf505'), ('00000000-0000-0000-0000-0000000bf506')$$,
@@ -168,8 +173,8 @@ select results_eq(
 select results_eq(
   $$select employee_id::text, day from app.selection_notices
     where employee_id::text like '00000000-0000-0000-0000-0000000bfe%' order by 1, 2$$,
-  $$values ('00000000-0000-0000-0000-0000000bfe04', '2094-05-04'::date)$$,
-  'only the off-menu removal leaves a notice (the inactive employee cannot act on one)');
+  $$values ('00000000-0000-0000-0000-0000000bfe04', '2094-05-04'::date), ('00000000-0000-0000-0000-0000000bfe05', '2094-05-17'::date)$$,
+  'the menu removals leave a notice; the inactive employee''s removal does not');
 
 alter table public.firms disable trigger firms_remove_open_selections;
 update public.firms set package_id = '00000000-0000-0000-0000-0000000bf004' where id = '00000000-0000-0000-0000-0000000bff04';
@@ -179,7 +184,7 @@ select is_empty(
   $$select 1 from public.selections where firm_id = '00000000-0000-0000-0000-0000000bff04'$$,
   'the firm has no open rows from its old package left');
 select is(
-  (select count(*)::int from app.selection_notices where employee_id::text like '00000000-0000-0000-0000-0000000bfe%'), 3,
+  (select count(*)::int from app.selection_notices where employee_id::text like '00000000-0000-0000-0000-0000000bfe%'), 4,
   'their employees get a notice to choose again');
 select is(
   (select count(*)::int from public.selections where id::text like '00000000-0000-0000-0000-0000000bf5%' and day < '2021-01-01'), 4,

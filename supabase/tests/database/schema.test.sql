@@ -136,6 +136,11 @@ insert into public.selections (employee_id, day, category_id, dish_id) values
   ('00000000-0000-0000-0000-00000000e003', (select mon from t), (select c_main from t), '00000000-0000-0000-0000-00000000d002'),
   ('00000000-0000-0000-0000-00000000e003', (select mon from t), (select c_soup from t), '00000000-0000-0000-0000-00000000d003');
 reset app.bypass_selection_rules;
+-- The reports are catering admin only (#151).
+insert into auth.users (id, email, aud, role) values
+  ('00000000-0000-0000-0000-0000000005a1', 'schema-admin@test.local', 'authenticated', 'authenticated');
+insert into public.profiles (user_id, role) values ('00000000-0000-0000-0000-0000000005a1', 'catering_admin');
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000005a1","role":"authenticated"}';
 select is(
   (select portions::int from public.daily_portions((select mon from t)) where dish_id = '00000000-0000-0000-0000-00000000d002'),
   2, 'daily_portions yemek bazında sayar');

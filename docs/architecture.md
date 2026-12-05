@@ -151,9 +151,10 @@ Migration `selection_basis_changes`; plan `docs/plans/2026-12-05-selection-basis
   rule: `daily_portions`, `firm_participation`, `monthly_reconciliation`, `print_firms`, `print_portions`,
   `print_selections` and `employee_week › selections`; `dish_future_usage` counts by `selections.package_id`.
   `employee_week` passes the employee and `monthly_reconciliation` the firm, so they build only the keys they join.
-  The rule is security invoker; `monthly_reconciliation` is security definer (its scope check is the gate) because
-  firm admins cannot read the menu. `daily_portions` and `firm_participation` stay invoker: they are catering admin
-  reports.
+  The rule is security invoker and must only run for a caller who can read the menu and the packages: for anyone
+  else every selection would look like history and count. So `monthly_reconciliation` is security definer (its scope
+  check is the gate, a null firm is rejected) because firm admins cannot read the menu, and `daily_portions`,
+  `firm_participation` and `print_*` are catering admin only (42501 otherwise).
 - **Final selections keep their menu.** `menu_edit_deadline(package, day)`, and so the menu item and week locks, also
   takes the cutoffs of the firms that have selections of that package that day. A firm moved to another package or
   deactivated after its cutoff keeps the day locked, so a dish cannot be removed and the week cannot be reverted or
@@ -163,10 +164,12 @@ Migration `selection_basis_changes`; plan `docs/plans/2026-12-05-selection-basis
   published menu does not list the dish (removed before #151) gets `app.legacy_package_id()`, an id no package can
   have (`packages_id_not_legacy`), so it keeps counting exactly as before; no other package is guessed. Open rows
   the triggers would already have removed are removed once (`app.remove_stale_open_selections`), with a notice where
-  the employee can choose again. Tests: `selection_package_backfill.test.sql`.
+  the employee can choose again, including rows whose package has no week for that day. The migration header holds a
+  read-only query that counts these rows before applying, and the migration reports the number (`RAISE NOTICE`).
+  Tests: `selection_package_backfill.test.sql`.
 - **Concurrency.** `validate_selection` holds the employee and firm rows `FOR SHARE` until the choice commits, so a
   concurrent deactivation, move or package change waits and its trigger sees the choice. A choice waits while an
-  Excel import holds the firm row.
+  Excel import holds the firm row. A firm-row writer and the firm's new choices therefore wait for each other: an Excel import (or its dry run) holds the firm row `FOR UPDATE` for its whole call, so a slow import delays that firm's menu choices rather than failing them; it is not a menu outage.
 - **Per case** (after triggers, so every path behaves the same; final selections are never touched):
 
   | Change | Selections | Notice |
@@ -190,7 +193,8 @@ Migration `selection_basis_changes`; plan `docs/plans/2026-12-05-selection-basis
 - **Day lock at the first cutoff** (owner decision): a day's open/closed state cannot change once its first cutoff
   has passed (`app.service_day_lock_time(day)`: the earlier of the tenant default cutoff and the earliest cutoff of
   an active firm or of a firm with selections that day, the moment `menu_edit_deadline` uses, across all packages).
-  The lock is monotonic: before a firm's cutoff or activity, or the tenant's default cutoff or time zone, changes,
+  The lock is monotonic: before a firm's cutoff or activity changes or the firm is deleted, or the tenant's default
+  cutoff or time zone changes,
   today's lock is recorded in `app.service_day_locks` if it has passed (`app.service_day_locked` checks both). The past-day trigger rejects it with
   hint `day_locked` (past days keep `past_day`); Settings › calendar and the weekly menu map it to a dictionary
   message. A default workdays change freezes today too once its first cutoff has passed
@@ -212,7 +216,7 @@ Migration `selection_basis_changes`; plan `docs/plans/2026-12-05-selection-basis
   | `weekly_menu_selection_impact(weekly_menu)` | Catering admin | `on_menu`: selections on the week's menu on service days (stop counting when reverted, count again when published, except firm days whose cutoff passed while it was a draft); `off_menu`: open selections no longer on the menu (removed with a notice when published) |
   | `service_day_selection_impact(day)` | Catering admin | Selections that closing the day stops counting (and reopening restores) |
 
-- `daily_portions` and `firm_participation` are no longer executable by `anon` (RLS gave it nothing anyway).
+- `daily_portions` and `firm_participation` are catering admin only (`app.require_catering_admin`, as `print_*`).
 - Tests: `supabase/tests/database/selection_basis.test.sql`, `selection_package_backfill.test.sql`.
 
 ## Firmalar (#15)
@@ -403,7 +407,7 @@ Kaynak: `supabase/migrations/` (ilk şema: `20261204142112_init_schema.sql`). Ti
 - **Seçim:** Yalnızca aktif çalışan, servis gününde, firmanın kapanış saatinden önce ve yayındaki menüde olan yemeği seçebilir. Bakım için `app.bypass_selection_rules` ayarıyla, yalnızca postgres/service_role atlayabilir.
 - **Menü satırı:** Haftanın içinde olmalı, yemeğin kategorisiyle aynı kategoride durmalı; pasif yemek menüye eklenemez (`dish_inactive`). Pasife alma silme değildir: geçmiş menü satırları ve seçimler kalır, çalışan geçmiş menüde yemeği görmeye devam eder.
 - **Yardımcılar:** `effective_cutoff(firm)`, `is_service_day(day)`, `selection_deadline(firm, day)`, `normalize_name(text)`. Soyad karşılaştırma anahtarı Türkçe karakterden bağımsız.
-- **Reports** (security invoker, subject to RLS; they count only counted selections, › Selections when their basis changes): `daily_portions(day)`, `firm_participation(day)`, `monthly_reconciliation(firm, month)` (#26: per service day, employees who chose = portions delivered, active, not chosen, closed or not; catering admin any firm, firm admin only their own); views: `employee_login_conflicts`, `employee_last_selection` (time of each employee's last selection action; employee list, #16), `dish_last_used` (the last day the dish was on a menu; dish library cards).
+- **Reports** (they count only counted selections, › Selections when their basis changes): `daily_portions(day)` and `firm_participation(day)` (security invoker, catering admin only), `monthly_reconciliation(firm, month)` (security definer with an explicit scope check; #26: per service day, employees who chose = portions delivered, active, not chosen, closed or not; catering admin any firm, firm admin only their own); views: `employee_login_conflicts`, `employee_last_selection` (time of each employee's last selection action; employee list, #16), `dish_last_used` (the last day the dish was on a menu; dish library cards).
 - **Çalışan içe aktarma** (#17): Excel tarayıcıda okunur. Telefonun son 4 hanesi istemcide ayrılır (`phoneLast4`); tam numara sunucuya hiç gitmez ve `phone` alanı içeren satır reddedilir. `import_employees(firma, satırlar, dry_run)` önce rapor döner (insert / reactivate / exists / duplicate / invalid / quota_exceeded, gerekirse login_conflict uyarısı). Onaydan sonra aynı satırlar tek çağrıda, tek transaction'da yazılır. Catering admin her firmaya, firma yetkilisi yalnızca kendi firmasına aktarır.
 - **Ayarlar** (#19): `service_calendar(ay)` ayın her günü için açık/kapalı durumunu, kaynağını (varsayılan iş günü ya da gün bazında istisna) ve notu döner; `is_service_day` ile aynı kuralı kullanır. `tenant_settings`, `service_days` ve firmaların ayar kolonlarındaki her değişiklik `settings_audit`'e yazılır: kim, ne zaman, hangi kolon eski/yeni. Kayıt yalnızca catering admin'e okunur, elle yazılamaz. QR token değeri kayda girmez.
 - **Landing publishing** (#28): every change to the landing tables, deletes included, updates `landing_settings.content_changed_at` through a trigger; so does a change to a featured dish's name or image. `landing_status()` returns the last publish time and whether there are unpublished changes. The Publish button calls the Edge Function `publish-landing`: catering admin check, at least 60 s between publishes, build trigger (`trigger.ts`: GitHub `repository_dispatch` `publish-landing`; `PUBLISH_GITHUB_EVENT=workflow_dispatch` for a narrower-permission path; a deploy hook for a Git-connected project; token and URL are function secrets only), then `mark_landing_published()` (service role only): it writes a snapshot of the content to `landing_settings.published_content` together with the publish time; if that fails the function returns 500 `publish_failed` (#29). **Drafts never reach the build** (#29): `landing_content()` (anon) returns only this snapshot, or empty content if nothing was ever published (when the migration ran, an installation that had already published took its current content as the snapshot); the draft `app.landing_draft_content()` is not exposed to the API. Client logos are not part of the snapshot: when the published `show_client_logos` is on, every build reads the currently active firms that have a logo. A featured item carries its image bucket (`image_bucket`: custom image `landing`, library dish `dishes`). `unused_images()` treats images of the published snapshot as in use. Tests: `landing_snapshot.test.sql`.

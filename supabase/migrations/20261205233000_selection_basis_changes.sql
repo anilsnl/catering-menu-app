@@ -72,6 +72,57 @@
 -- the history of a firm that changed packages. It has no foreign key: deleting a package must keep the history, and
 -- an "on delete set null" would rewrite the rows through the selection triggers.
 --
+-- Before applying (review of #178, D14): how many open selections the one-off clean-up at the end will delete, and
+-- why. Read-only; run it on the project before this migration (it does not use anything this migration adds). The
+-- migration itself reports the number with RAISE NOTICE.
+--
+--   with ts as (select timezone from public.tenant_settings where id),
+--   open_rows as (
+--     select s.*, public.selection_deadline(s.firm_id, s.day) as deadline
+--     from public.selections s, ts
+--     where s.day >= (now() at time zone ts.timezone)::date
+--   ),
+--   o as (
+--     select r.*, coalesce(
+--       (select (a.changes -> 'package_id' ->> 'new')::uuid from public.settings_audit a
+--        where a.table_name = 'firms' and a.row_key = r.firm_id::text and a.changes ? 'package_id'
+--          and a.at <= least(r.updated_at, r.deadline)
+--        order by a.at desc, a.id desc limit 1),
+--       (select (a.changes -> 'package_id' ->> 'old')::uuid from public.settings_audit a
+--        where a.table_name = 'firms' and a.row_key = r.firm_id::text and a.changes ? 'package_id'
+--          and a.at > least(r.updated_at, r.deadline)
+--        order by a.at, a.id limit 1),
+--       (select f.package_id from public.firms f where f.id = r.firm_id)
+--     ) as package_id
+--     from open_rows r
+--     where now() < r.deadline
+--   )
+--   select case
+--       when not e.is_active or not f.is_active or e.firm_id <> o.firm_id then 'a: inactive or moved, no notice'
+--       when o.package_id <> f.package_id then 'e: chosen under the old package, notice'
+--       when exists (
+--         select 1 from public.weekly_menus wm
+--         where wm.package_id = o.package_id and wm.status = 'published'
+--           and o.day between wm.week_start and wm.week_start + 6
+--           and not exists (
+--             select 1 from public.menu_items mi
+--             where mi.weekly_menu_id = wm.id
+--               and mi.day = o.day and mi.category_id = o.category_id and mi.dish_id = o.dish_id))
+--         then 'b: dish not on the published week, notice'
+--       when not exists (
+--         select 1 from public.weekly_menus wm
+--         where wm.package_id = o.package_id and o.day between wm.week_start and wm.week_start + 6)
+--         then 'b: package has no week, notice'
+--     end as removed_because,
+--     count(*) as selections
+--   from o
+--   join public.employees e on e.id = o.employee_id
+--   join public.firms f on f.id = o.firm_id
+--   group by 1
+--   order by 1;
+--
+-- The row with an empty removed_because is the open selections that stay.
+--
 -- Read-only previews give the admin the affected count before an action (decision 5, like #125's confirmations):
 -- employee_selection_impact, firm_selection_impact, menu_item_selection_impact, weekly_menu_selection_impact,
 -- service_day_selection_impact. The confirm dialogs and the menu notice are UI follow-ups.
@@ -661,13 +712,20 @@ from public, anon, authenticated;
 -- Readers of selection counts: one rule (app.counted_selection_keys)
 -- ---------------------------------------------------------------------------
 
+-- daily_portions and firm_participation are catering admin reports, like print_* (review of #178, D10). The counting
+-- rule is security invoker and needs to see the menu and the packages; for any other role it would count wrongly, so
+-- they reject other roles instead of returning numbers.
 create or replace function public.daily_portions(p_day date)
 returns table (category_id smallint, dish_id uuid, portions bigint)
-language sql
+language plpgsql
 stable
 security invoker
 set search_path = ''
 as $$
+#variable_conflict use_column
+begin
+  perform app.require_catering_admin();
+  return query
   select s.category_id, s.dish_id, count(*)::bigint
   from public.selections s
   join app.counted_selection_keys(p_day, p_day) k
@@ -676,15 +734,20 @@ as $$
   where s.day = p_day
   group by s.category_id, s.dish_id
   order by s.category_id, count(*) desc;
+end;
 $$;
 
 create or replace function public.firm_participation(p_day date)
 returns table (firm_id uuid, selected_employees bigint, active_employees bigint, deadline timestamptz)
-language sql
+language plpgsql
 stable
 security invoker
 set search_path = ''
 as $$
+#variable_conflict use_column
+begin
+  perform app.require_catering_admin();
+  return query
   with counted as (
     select s.firm_id, count(distinct s.employee_id) as employees
     from public.selections s
@@ -703,6 +766,7 @@ as $$
   left join counted c on c.firm_id = f.id
   where f.is_active
   order by f.name;
+end;
 $$;
 
 -- Admin reports; RLS gave anon nothing, and anon cannot use the counting rule.
@@ -731,7 +795,9 @@ declare
   v_next date := (date_trunc('month', p_month) + interval '1 month')::date;
   v_active bigint;
 begin
-  if not (coalesce((select app.is_catering_admin()), false) or p_firm_id = any (app.firm_ids())) then
+  -- Deny by default: a null firm would make the test null and pass (review of #178, S4).
+  if p_firm_id is null
+     or not (coalesce((select app.is_catering_admin()), false) or p_firm_id = any (app.firm_ids())) then
     raise exception 'You are not allowed to see this firm''s reconciliation' using errcode = '42501';
   end if;
 
@@ -1359,9 +1425,9 @@ as $$
 $$;
 
 -- Records today's lock if today's first cutoff has passed. Runs in BEFORE triggers on the settings that move the
--- first cutoff (a firm's cutoff or activity; the tenant's default cutoff or time zone), so it still sees the values
--- in force: a later cutoff or a deactivated firm then cannot reopen a day whose list the kitchen already has. Calling
--- it can never lock a day early.
+-- first cutoff (a firm's cutoff, activity or deletion; the tenant's default cutoff or time zone), so it still sees
+-- the values in force: a later cutoff, a deactivated or deleted firm then cannot reopen a day whose list the
+-- kitchen already has. Calling it can never lock a day early.
 create function app.record_today_service_day_lock()
 returns void
 language sql
@@ -1387,7 +1453,7 @@ begin
   if not app.past_day_bypassed() then
     perform app.record_today_service_day_lock();
   end if;
-  return new;
+  return coalesce(new, old);
 end;
 $$;
 
@@ -1395,6 +1461,12 @@ create trigger firms_record_service_day_lock
   before update of cutoff_time, is_active on public.firms
   for each row
   when (old.cutoff_time is distinct from new.cutoff_time or old.is_active is distinct from new.is_active)
+  execute function app.record_service_day_lock_before_change();
+
+-- Deleting a firm (possible while it has no selections) can remove the earliest cutoff too (review of #178, D11).
+create trigger firms_record_service_day_lock_on_delete
+  before delete on public.firms
+  for each row
   execute function app.record_service_day_lock_before_change();
 
 create trigger tenant_settings_record_service_day_lock
@@ -1576,8 +1648,9 @@ $$;
 
 -- Open selections that the triggers above would already have removed: (a) the employee or the firm is inactive, or
 -- the employee has moved to another firm (no notice); (e) chosen under a package the firm no longer has (notice);
--- (b) the dish is not on the published week of its package (notice). A draft week keeps its selections (c). Kept as
--- a function so pgTAP can run it on its own fixtures.
+-- (b) the dish is not on the published week of its package, or the package has no week for that day at all (a
+-- published week deleted before #151) (notice). A draft week keeps its selections (c). Kept as a function so pgTAP
+-- can run it on its own fixtures. Returns how many rows it removed.
 create function app.remove_stale_open_selections()
 returns integer
 language plpgsql
@@ -1615,13 +1688,24 @@ begin
         and mi.day = o.day and mi.category_id = o.category_id and mi.dish_id = o.dish_id
     )
   ), true);
+
+  v_removed := v_removed + app.remove_selections(array(
+    select o.id
+    from app.open_selections() o
+    where not exists (
+      select 1 from public.weekly_menus wm
+      where wm.package_id = o.package_id and o.day between wm.week_start and wm.week_start + 6
+    )
+  ), true);
   return v_removed;
 end;
 $$;
 revoke execute on function app.remove_stale_open_selections() from public, anon, authenticated;
 
 do $$
+declare
+  v_removed integer := app.remove_stale_open_selections();
 begin
-  perform app.remove_stale_open_selections();
+  raise notice 'selection_basis_changes: removed % stale open selection(s)', v_removed;
 end;
 $$;

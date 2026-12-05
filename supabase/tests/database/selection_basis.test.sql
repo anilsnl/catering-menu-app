@@ -7,7 +7,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(108);
+select plan(111);
 
 -- ---------------------------------------------------------------------------
 -- Fixtures (as postgres). Open selections live in May 2094 (same calendar as May 2027: Monday 3 May), final ones
@@ -180,6 +180,21 @@ set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000151b1","role":"authenticated"}';
 select throws_ok($$select public.menu_item_selection_impact('00000000-0000-0000-0000-000001510101')$$,
   '42501', null, 'a firm admin cannot call the menu preview');
+select throws_ok($$select * from public.daily_portions('2094-05-03')$$,
+  '42501', null, 'a firm admin cannot call the kitchen list (it would count without the menu)');
+select throws_ok($$select * from public.firm_participation('2094-05-03')$$,
+  '42501', null, 'a firm admin cannot call the day summary');
+do $$
+declare s text;
+begin
+  perform public.monthly_reconciliation(null, '2094-05-01');
+exception when others then
+  get stacked diagnostics s = returned_sqlstate;
+  insert into h values ('reconciliation_null_firm', s, null);
+end;
+$$;
+select results_eq($$select state from h where name = 'reconciliation_null_firm'$$, $$values ('42501'::text)$$,
+  'a firm admin cannot pass a null firm to the reconciliation');
 reset role;
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000151a1","role":"authenticated"}';
