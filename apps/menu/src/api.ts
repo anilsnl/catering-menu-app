@@ -44,8 +44,8 @@ export const employeeLogin = (args: {
 export const employeeLogout = (token: string) => rpc<{ ok: boolean }>("employee_logout", { p_token: token });
 
 /** Firmanın paketinin yayınlanmış haftası ve çalışanın seçimleri. Gün, sunucuda haftanın pazartesisine yuvarlanır. */
-export const employeeWeek = (token: string, day: string) =>
-  rpc<EmployeeWeekResult>("employee_week", { p_token: token, p_week_start: day });
+export const employeeWeek = (token: string, day: string, signal?: AbortSignal) =>
+  rpc<EmployeeWeekResult>("employee_week", { p_token: token, p_week_start: day }, { signal });
 
 /** Seçim yap, değiştir ya da kaldır (`dishId` null). Kapanış, servis günü, hafta ve menü sunucuda denetlenir. */
 export const employeeSelect = (token: string, day: string, categoryId: number, dishId: string | null) =>

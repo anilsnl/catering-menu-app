@@ -6,13 +6,20 @@ import { tenantToday } from "./week.ts";
 /** How often the open page checks whether the tenant's day changed. */
 export const CLOCK_CHECK_MS = 30_000;
 
+/** A week request still unanswered after this is given up, so it cannot block later refetches. */
+export const WEEK_TIMEOUT_MS = 15_000;
+
+/** Data younger than this is kept when the page becomes visible again (quick tab or app switches). */
+export const VISIBLE_AFTER_MS = 30_000;
+
 /** Data older than this is refetched when the page regains focus. */
 export const STALE_AFTER_MS = 5 * 60_000;
 
 /**
  * What asks for a refetch:
  * - `clock`: the periodic check (only a change of the tenant's day counts);
- * - `visible`, `pageshow` (restored from the back/forward cache), `online`: the page may have missed changes;
+ * - `visible`: the page may have missed changes, unless its data is younger than `VISIBLE_AFTER_MS`;
+ * - `pageshow` (restored from the back/forward cache), `online`: the page may have missed changes;
  * - `app-updated`: a new service worker version took over;
  * - `select-failed`: a selection's outcome is unknown (network error) or the server rejected it;
  * - `focus`: refetch only data older than `STALE_AFTER_MS`.
@@ -54,6 +61,8 @@ function isDue(reason: RefreshReason, loaded: RefreshInput["loaded"], now: Date,
   // The week is requested for the tenant's today, so a new day also covers leaving the week (Sunday → Monday)
   if (tenantToday(now, timeZone) !== loaded.day) return true;
   if (reason === "clock") return false;
-  if (reason === "focus") return now.getTime() - loaded.at >= STALE_AFTER_MS;
+  const age = now.getTime() - loaded.at;
+  if (reason === "focus") return age >= STALE_AFTER_MS;
+  if (reason === "visible") return age >= VISIBLE_AFTER_MS;
   return true;
 }

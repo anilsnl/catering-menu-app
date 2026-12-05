@@ -5,10 +5,14 @@ import { employeeLogout, employeeSelect, employeeWeek, sessions } from "../api.t
 import { installMoment, onAppUpdated } from "../pwa/state.ts";
 import type { StoredSession } from "../session.ts";
 import { applySelection, selectionFor, tenantToday, type Week } from "../week.ts";
-import { CLOCK_CHECK_MS, decideRefresh, type RefreshReason } from "../weekRefresh.ts";
+import { CLOCK_CHECK_MS, decideRefresh, WEEK_TIMEOUT_MS, type RefreshReason } from "../weekRefresh.ts";
 
+/**
+ * `network`: the server's week shows the selection was not saved. `unconfirmed`: neither the selection's answer nor
+ * the check reached the device, so the outcome is unknown (#167).
+ */
 export type SelectError =
-  Exclude<EmployeeError, "invalid_credentials" | "locked" | "session_invalid"> | "network";
+  Exclude<EmployeeError, "invalid_credentials" | "locked" | "session_invalid"> | "network" | "unconfirmed";
 
 type State =
   { status: "loading" } | { status: "ready"; week: Week } | { status: "error" } | { status: "expired" };
@@ -19,12 +23,15 @@ type WeekContextValue = {
   slug: string;
   /** The last selection error (announced on screen); cleared by the next selection. */
   error: SelectError | null;
+  /** A selection's answer was lost; the week is being refetched to see whether it was saved. */
+  checking: boolean;
   select: (day: string, categoryId: number, dishId: string | null) => Promise<boolean>;
   reload: () => void;
   signOut: () => Promise<void>;
 };
 
-type Selection = { day: string; categoryId: number; dishId: string | null };
+/** A selection whose answer was lost, and the week shown before it (restored if the check fails too). */
+type Unsure = { day: string; categoryId: number; dishId: string | null; before: Week };
 
 const WeekContext = createContext<WeekContextValue | null>(null);
 
@@ -48,6 +55,7 @@ export function WeekProvider({
 }) {
   const [state, setState] = useState<State>({ status: "loading" });
   const [error, setError] = useState<SelectError | null>(null);
+  const [checking, setChecking] = useState(false);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const weekRef = useRef<Week | null>(null);
   const mounted = useRef(true);
@@ -61,7 +69,7 @@ export function WeekProvider({
   /** A refetch is due once the pending selections settle. */
   const deferred = useRef(false);
   /** A selection whose outcome is unknown after a network error; the refetched week tells. */
-  const unsure = useRef<Selection | null>(null);
+  const unsure = useRef<Unsure | null>(null);
   /** `load` itself, so an answer that arrived too early can ask again. */
   const reloadRef = useRef(() => undefined as void);
   const { token } = session;
@@ -77,7 +85,12 @@ export function WeekProvider({
     deferred.current = false;
     const day = tenantToday(new Date(), tenant.timezone);
     const seq = selectSeq.current;
-    employeeWeek(token, day)
+    // A stalled request (Wi-Fi to cellular handover, captive portal) fails like any other after the timeout.
+    // A timer, not `AbortSignal.timeout`: it is supported by every browser the menu targets and follows the
+    // page clock in tests.
+    const timeout = new AbortController();
+    const timer = window.setTimeout(() => timeout.abort(), WEEK_TIMEOUT_MS);
+    employeeWeek(token, day, timeout.signal)
       .then((r) => {
         if (!mounted.current) return;
         if (!r.ok) return expire();
@@ -86,18 +99,34 @@ export function WeekProvider({
         weekRef.current = r;
         loaded.current = { day, at: Date.now() };
         const doubt = unsure.current;
-        unsure.current = null;
-        const saved = doubt && r.days.find((d) => d.day === doubt.day);
-        // The answer to the failed request was lost, but the server did save the selection
-        if (doubt && saved && (selectionFor(saved, doubt.categoryId) ?? null) === doubt.dishId)
-          setError(null);
+        if (doubt) {
+          // The server's week settles the lost answer: saved, or "not saved" (now known to be true)
+          unsure.current = null;
+          setChecking(false);
+          const shown = r.days.find((d) => d.day === doubt.day);
+          const saved =
+            shown !== undefined && (selectionFor(shown, doubt.categoryId) ?? null) === doubt.dishId;
+          if (!saved) setError("network");
+        }
         setState({ status: "ready", week: r });
       })
       .catch(() => {
+        if (!mounted.current) return;
+        const doubt = unsure.current;
+        if (doubt && seq === selectSeq.current) {
+          // The check failed too: show the week as it was before the tap and say the outcome is unknown
+          unsure.current = null;
+          setChecking(false);
+          weekRef.current = doubt.before;
+          setState({ status: "ready", week: doubt.before });
+          setError("unconfirmed");
+          return;
+        }
         // A background refetch keeps the shown week; only the first load shows the error screen
-        if (mounted.current && !weekRef.current) setState({ status: "error" });
+        if (!weekRef.current) setState({ status: "error" });
       })
       .finally(() => {
+        window.clearTimeout(timer);
         inFlight.current = false;
         if (mounted.current && deferred.current && pending.current === 0) reloadRef.current();
       });
@@ -158,6 +187,7 @@ export function WeekProvider({
         const before = weekRef.current;
         if (!before) return false;
         setError(null);
+        setChecking(false);
         unsure.current = null;
         const optimistic = applySelection(before, day, categoryId, dishId);
         weekRef.current = optimistic;
@@ -180,11 +210,10 @@ export function WeekProvider({
             refresh("select-failed");
           return false;
         } catch {
-          // The request may have been saved before the connection dropped: show the server's state, not ours
-          weekRef.current = before;
-          setState({ status: "ready", week: before });
-          setError("network");
-          unsure.current = { day, categoryId, dishId };
+          // The request may have been saved before the connection dropped: keep the choice on screen and ask
+          // the server instead of guessing (no flicker, and no "not saved" that may be wrong)
+          unsure.current = { day, categoryId, dishId, before };
+          setChecking(true);
           refresh("select-failed");
           return false;
         }
@@ -206,6 +235,7 @@ export function WeekProvider({
     session,
     slug,
     error,
+    checking,
     select,
     reload: load,
     signOut: async () => {

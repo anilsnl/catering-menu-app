@@ -44,7 +44,10 @@ async function weekServer(page: Page) {
       })),
       selections: server.selections.get(d) ?? [],
     }));
-    await route.fulfill({ json: { ok: true, week_start: start, categories: CATEGORIES, days } });
+    // The app may have given up on a held request (timeout): its late answer goes nowhere
+    await route
+      .fulfill({ json: { ok: true, week_start: start, categories: CATEGORIES, days } })
+      .catch(() => undefined);
   });
   return server;
 }
@@ -63,35 +66,45 @@ test.beforeEach(async ({ page }) => {
   await signedIn(page);
 });
 
-test("refetches the week when the tenant's day changes at midnight, and not before", async ({ page }) => {
-  // Tuesday 2026-11-24, 23:58 in Istanbul
-  await page.clock.install({ time: new Date("2026-11-24T20:58:00Z") });
-  const server = await weekServer(page);
-  await page.goto("/aksoy/menu");
-  await expect(page.getByRole("heading", { level: 1, name: "Bugün" })).toBeVisible();
-  expect(server.weekCalls).toEqual(["2026-11-24"]);
+test.describe("day changes", () => {
+  // Far from the tenant (Istanbul): the tenant's calendar decides, never the device's
+  test.use({ timezoneId: "America/Los_Angeles" });
 
-  await page.clock.runFor(60_000);
-  expect(server.weekCalls).toEqual(["2026-11-24"]);
+  test("refetches the week when the tenant's day changes at midnight, and not before", async ({ page }) => {
+    // Tuesday 2026-11-24, 23:58 in Istanbul
+    await page.clock.install({ time: new Date("2026-11-24T20:58:00Z") });
+    const server = await weekServer(page);
+    await page.goto("/aksoy/menu");
+    await expect(page.getByRole("heading", { level: 1, name: "Bugün" })).toBeVisible();
+    expect(server.weekCalls).toEqual(["2026-11-24"]);
 
-  await page.clock.runFor(2 * 60_000);
-  await expect.poll(() => server.weekCalls).toEqual(["2026-11-24", "2026-11-25"]);
-  await expect(page.getByRole("radio", { name: "25 Kasım" })).toBeChecked();
-});
+    await page.clock.runFor(60_000);
+    await page.waitForTimeout(200);
+    expect(server.weekCalls).toEqual(["2026-11-24"]);
 
-test("refetches the next week when Sunday turns into Monday", async ({ page }) => {
-  // Sunday 2026-11-29, 23:59 in Istanbul
-  await page.clock.install({ time: new Date("2026-11-29T20:59:00Z") });
-  const server = await weekServer(page);
-  await page.goto("/aksoy/menu");
-  await expect(page.getByRole("radio", { name: "29 Kasım" })).toBeChecked();
+    // Jump past midnight: the 30-second check fires once (runFor would also fire the request's 15-second
+    // timeout on the fake clock before the real answer arrives)
+    await page.clock.fastForward(2 * 60_000);
+    await expect.poll(() => server.weekCalls).toEqual(["2026-11-24", "2026-11-25"]);
+    await expect(page.getByRole("radio", { name: "25 Kasım" })).toBeChecked();
+  });
 
-  await page.clock.runFor(2 * 60_000);
-  await expect.poll(() => server.weekCalls).toEqual(["2026-11-29", "2026-11-30"]);
-  // The new week is shown: Monday the 30th through Sunday the 6th
-  await expect(page.getByRole("radio", { name: "30 Kasım" })).toBeChecked();
-  await expect(page.getByRole("radio", { name: "6 Aralık" })).toBeVisible();
-  await expect(page.getByRole("radio", { name: "29 Kasım" })).toHaveCount(0);
+  test("refetches the next week when Sunday turns into Monday", async ({ page }) => {
+    // Sunday 2026-11-29, 23:59 in Istanbul
+    await page.clock.install({ time: new Date("2026-11-29T20:59:00Z") });
+    const server = await weekServer(page);
+    await page.goto("/aksoy/menu");
+    await expect(page.getByRole("radio", { name: "29 Kasım" })).toBeChecked();
+
+    // Jump past midnight: the 30-second check fires once (runFor would also fire the request's 15-second
+    // timeout on the fake clock before the real answer arrives)
+    await page.clock.fastForward(2 * 60_000);
+    await expect.poll(() => server.weekCalls).toEqual(["2026-11-29", "2026-11-30"]);
+    // The new week is shown: Monday the 30th through Sunday the 6th
+    await expect(page.getByRole("radio", { name: "30 Kasım" })).toBeChecked();
+    await expect(page.getByRole("radio", { name: "6 Aralık" })).toBeVisible();
+    await expect(page.getByRole("radio", { name: "29 Kasım" })).toHaveCount(0);
+  });
 });
 
 test("refetches when the page comes back, once per burst of events, keeping focus and scroll", async ({
@@ -104,6 +117,8 @@ test("refetches when the page comes back, once per burst of events, keeping focu
   await card(page, 4).focus();
   await page.evaluate(() => window.scrollTo(0, 200));
   const scrollY = await page.evaluate(() => window.scrollY);
+  // Away long enough for visibility to count (quick tab switches within 30 s keep the data)
+  await page.clock.runFor(31_000);
 
   // Returning to the tab: visible, focus and online arrive together while the first answer is held
   const held = gate();
@@ -135,6 +150,30 @@ test("refetches when the page comes back, once per burst of events, keeping focu
   await expect.poll(() => server.weekCalls.length).toBe(4);
 });
 
+test("gives up on a stalled week request after 15 s, so later events can refetch", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-11-24T09:00:00Z") });
+  const server = await weekServer(page);
+  await page.goto("/aksoy/menu");
+  await expect(card(page, 2)).toBeVisible();
+
+  // A request that never answers (a stalled mobile connection)
+  const stalled = gate();
+  server.hold = stalled.promise;
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect.poll(() => server.weekCalls.length).toBe(2);
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await page.waitForTimeout(200);
+  expect(server.weekCalls).toHaveLength(2);
+
+  await page.clock.runFor(15_000);
+  server.hold = null;
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect.poll(() => server.weekCalls.length).toBe(3);
+  // The shown week stayed while the request stalled
+  await expect(card(page, 2)).toBeVisible();
+  stalled.open();
+});
+
 test("does not refetch while a selection is being saved; refetches once it settles", async ({ page }) => {
   await page.clock.install({ time: new Date("2026-11-24T09:00:00Z") });
   const server = await weekServer(page);
@@ -158,7 +197,39 @@ test("does not refetch while a selection is being saved; refetches once it settl
   await expect(card(page, 2)).toHaveAttribute("aria-pressed", "true");
 });
 
-test("after a network error while saving, shows what the server actually stored", async ({ page }) => {
+test("a week answer requested before a tap does not undo the tap; the week is fetched again", async ({
+  page,
+}) => {
+  await page.clock.install({ time: new Date("2026-11-24T09:00:00Z") });
+  const server = await weekServer(page);
+  await page.route(`${SUPABASE}/rest/v1/rpc/employee_select`, async (route) => {
+    server.selections.set("2026-11-24", [{ category_id: 2, dish_id: "2026-11-24-2" }]);
+    await route.fulfill({ json: { ok: true } });
+  });
+  await page.goto("/aksoy/menu");
+  await expect(card(page, 2)).toHaveAttribute("aria-pressed", "false");
+
+  // Back to the app: the refetch starts, and its answer (without the tap) is held on the way
+  await page.clock.runFor(31_000);
+  const held = gate();
+  server.hold = held.promise;
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await expect.poll(() => server.weekCalls.length).toBe(2);
+  await card(page, 2).click();
+  await expect(card(page, 2)).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(() => server.selections.size).toBe(1);
+
+  server.hold = null;
+  held.open();
+  await expect.poll(() => server.weekCalls.length).toBe(3);
+  await page.waitForTimeout(200);
+  await expect(card(page, 2)).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText("1 / 4 seçildi")).toBeVisible();
+});
+
+test("after a network error while saving, checks the server and keeps the saved choice without a flicker", async ({
+  page,
+}, info) => {
   await page.clock.install({ time: new Date("2026-11-24T09:00:00Z") });
   const server = await weekServer(page);
   // The server stores the selection, but the answer is lost on the way back
@@ -167,11 +238,42 @@ test("after a network error while saving, shows what the server actually stored"
     await route.abort("failed");
   });
   await page.goto("/aksoy/menu");
+  await expect(card(page, 2)).toBeEnabled();
+  const checking = gate();
+  server.hold = checking.promise;
   await card(page, 2).click();
 
+  // While the week is refetched: the choice stays on screen and a neutral status says it is being checked
   await expect.poll(() => server.weekCalls.length).toBe(2);
+  await expect(page.getByRole("status").filter({ hasText: "Seçimin kontrol ediliyor" })).toBeVisible();
+  await expect(card(page, 2)).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText("Bağlantı kurulamadı", { exact: false })).toBeHidden();
+  // For visual review: the neutral status above the dishes
+  await page.screenshot({ path: info.outputPath("selection-checking.png") });
+
+  server.hold = null;
+  checking.open();
+  await expect(page.getByText("Seçimin kontrol ediliyor", { exact: false })).toBeHidden();
   await expect(card(page, 2)).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByText("1 / 4 seçildi")).toBeVisible();
-  // The selection was saved after all: no "not saved" error stays on screen
   await expect(page.getByText("Bağlantı kurulamadı", { exact: false })).toBeHidden();
+});
+
+test("when the check cannot reach the server either, rolls back and says the choice is unconfirmed", async ({
+  page,
+}) => {
+  await page.clock.install({ time: new Date("2026-11-24T09:00:00Z") });
+  await weekServer(page);
+  await page.goto("/aksoy/menu");
+  await expect(card(page, 2)).toBeEnabled();
+  // From here on the connection is gone: the selection and the check both fail
+  await page.route(`${SUPABASE}/rest/v1/rpc/employee_select`, (route) => route.abort("failed"));
+  await page.route(`${SUPABASE}/rest/v1/rpc/employee_week`, (route) => route.abort("failed"));
+  await card(page, 2).click();
+
+  await expect(page.getByRole("alert")).toHaveText(
+    "Bağlantı kurulamadı; seçimin kaydedilip kaydedilmediği doğrulanamadı. Bağlantın gelince yeniden seç.",
+  );
+  await expect(card(page, 2)).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByText("Seçimin kontrol ediliyor", { exact: false })).toBeHidden();
 });
