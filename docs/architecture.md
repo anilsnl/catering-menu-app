@@ -194,7 +194,7 @@ Vite SPA'larının build'i Cloudflare Pages için `_headers` ve `_redirects` yaz
 
 | Başlık | Değer |
 |---|---|
-| Content-Security-Policy | `default-src 'self'`; `script-src 'self'`; `connect-src` yalnızca tenant'ın Supabase adresi (https + wss); `img-src` self, data, blob, Supabase; `style-src 'self'` + vurgu stilinin sha256'sı; `style-src-attr 'unsafe-inline'` (React `style`); `manifest-src 'self'` (menu: `'self' blob:` for the per-firm manifest, › PWA); `worker-src 'self'`; `frame-ancestors`, `frame-src`, `object-src`, `base-uri` `'none'`; `form-action 'self'` |
+| Content-Security-Policy | `default-src 'self'`; `script-src 'self'`; `connect-src` only the tenant's Supabase origin (https + wss); `img-src` self, data, blob, Supabase; `style-src 'self'` + the sha256 of the accent style; `style-src-attr 'unsafe-inline'` (React `style`); `manifest-src 'self'` (menu: `'self' blob:` for the per-firm manifest, › PWA); `worker-src 'self'`; `frame-ancestors`, `frame-src`, `object-src`, `base-uri` `'none'`; `form-action 'self'` |
 | Diğer | `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, HSTS (1 yıl), `Permissions-Policy` (kamera, mikrofon, konum, ödeme kapalı), `Cross-Origin-Opener-Policy: same-origin`, `X-Frame-Options: DENY` |
 | `/sw.js`, `/manifest.webmanifest` | `Cache-Control: no-cache` (revalidated on every request; #24) |
 

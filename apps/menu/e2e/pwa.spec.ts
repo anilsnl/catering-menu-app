@@ -499,7 +499,7 @@ test.describe("install", () => {
       const card = page.getByRole("region", { name: "Tarayıcıda aç" });
       await expect(card).toContainText("“Safari'de aç”ı seç");
       await card.getByRole("button", { name: "Bağlantıyı kopyala" }).click();
-      await expect(card.getByRole("status")).toHaveText(/Bağlantı kopyalandı/);
+      await expect(card.getByRole("status")).toContainText("Bağlantı kopyalandı");
       expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`${ORIGIN}/${FIRM.slug}`);
       expect(axeSummary(await axe(page))).toEqual([]);
       await page.screenshot({ path: info.outputPath("in-app-browser-ios.png") });

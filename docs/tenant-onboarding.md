@@ -61,7 +61,7 @@ Bu bölüm müşteriye olduğu gibi gönderilebilir.
 - [ ] SMTP bilgileri (host, port, kullanıcı, şifre, gönderen adresi) geliştiriciye iletildi.
 
 **İçerik**
-- [ ] Logo: SVG tercih, açık ve koyu zemin için iki sürüm. Favicon (en az 512 px kare PNG). Marka vurgu rengi. Uygulama ikonu (kare SVG; ana ekran için PNG'leri geliştirici üretir).
+- [ ] Logo: SVG tercih, açık ve koyu zemin için iki sürüm. Favicon (en az 512 px kare PNG). Marka vurgu rengi.
 - [ ] Landing: slogan, slider görselleri, öne çıkan yemekler, kartvizitler (ad, unvan, telefon, e-posta), WhatsApp numarası, adres, çalışma saatleri.
 - [ ] KVKK aydınlatma metninin yayınlanacağı adres (bkz. `docs/kvkk/veri-envanteri.md`).
 - [ ] Firma listesi: ad, kontenjan, teslim saati, kapanış saati, yetkili e-postası.
@@ -77,7 +77,7 @@ cp tenants/aroma-yemek/tenant.json tenants/<slug>/tenant.json
 
 `tenant.json`'da `slug`, `name`, `domains.root`, `brand.accent`, `supabase.projectRef`, `supabase.url`, `supabase.anonKey` (publishable key: *Project Settings › API Keys*), `supabase.region`, `cloudflare.accountId`, `cloudflare.zoneName` değiştirilir. Marka dosyaları `assets/` altına: `logo.svg`, `logo-dark.svg`, `favicon.png`.
 
-PWA icons (`brand.appIcons`, #24) are rendered from `app-icon.svg` and `app-icon-maskable.svg`:
+PWA icons (`brand.appIcons`, #24) are rendered from `app-icon.svg` and `app-icon-maskable.svg`, drawn by the developer from the customer's logo symbol:
 
 ```bash
 cd tenants/<slug>/assets
