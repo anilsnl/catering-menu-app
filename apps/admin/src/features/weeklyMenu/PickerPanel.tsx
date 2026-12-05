@@ -1,7 +1,9 @@
+import { safeImageProps } from "@cma/supabase/images";
 import { Button, Chip, DishImage, GlassPanel, SearchField } from "@cma/ui";
 import { useMemo, useState } from "react";
+import tenant from "virtual:tenant";
 import type { Category, Dish } from "./api.ts";
-import { DishTags, dishThumb } from "./DayColumn.tsx";
+import { DishTags } from "./DayColumn.tsx";
 import { matchesQuery } from "./search.ts";
 import type { Text } from "./useText.ts";
 import type { IsoDate } from "./week.ts";
@@ -110,7 +112,11 @@ export function PickerPanel({ target, library, categories, onDay, progress, onPi
           return (
             <li key={d.id}>
               <button type="button" className="wm-pick" disabled={added} onClick={() => onPick(d)}>
-                <DishImage src={dishThumb(d)} alt="" size="sm" />
+                <DishImage
+                  {...safeImageProps(tenant.supabase.url, "dishes", d.image_path)}
+                  alt=""
+                  size="sm"
+                />
                 <span className="wm-pick__name">{name}</span>
                 <DishTags tags={d.tags} tx={tx} />
                 {added ? (

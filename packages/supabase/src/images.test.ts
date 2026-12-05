@@ -6,7 +6,9 @@ import {
   imageKey,
   imageSrcSet,
   imageUrl,
+  isImageKey,
   logoBackdrop,
+  safeImageProps,
   withLogoBackdrop,
 } from "./images";
 
@@ -105,5 +107,46 @@ describe("firma logosunun zemini anahtarda (#23)", () => {
   it("yalnızca son parçadaki ek sayılır", () => {
     expect(logoBackdrop(`x_light/${HASH}`)).toBeNull();
     expect(logoBackdrop(`${FIRM}/${HASH}_lightx`)).toBeNull();
+  });
+});
+
+describe("safeImageProps (#158)", () => {
+  const URL = "https://x.supabase.co";
+  const HASH = "0123456789abcdef0123456789abcdef";
+
+  it("returns src only when no sizes are given", () => {
+    expect(safeImageProps(URL, "dishes", HASH)).toEqual({
+      src: `${URL}/storage/v1/object/public/dishes/${HASH}/400.webp`,
+    });
+    expect(safeImageProps(URL, "packages", HASH, { size: 800 })).toEqual({
+      src: `${URL}/storage/v1/object/public/packages/${HASH}/800.webp`,
+    });
+  });
+
+  it("adds srcSet and sizes together when sizes are given", () => {
+    expect(safeImageProps(URL, "dishes", `${HASH}-jpg`, { sizes: "200px" })).toEqual({
+      src: imageUrl(URL, "dishes", `${HASH}-jpg`, 400),
+      srcSet: imageSrcSet(URL, "dishes", `${HASH}-jpg`),
+      sizes: "200px",
+    });
+  });
+
+  it("returns no props for a missing key", () => {
+    expect(safeImageProps(URL, "dishes", null)).toEqual({});
+    expect(safeImageProps(URL, "dishes", undefined)).toEqual({});
+    expect(safeImageProps(URL, "dishes", "", { sizes: "100vw" })).toEqual({});
+  });
+
+  it("never throws for a key that imageUrl rejects", () => {
+    for (const key of ["../secret", "a?x=1", "abc.jpg", "a b", "a/../b"]) {
+      expect(() => imageUrl(URL, "dishes", key)).toThrow();
+      expect(safeImageProps(URL, "dishes", key, { sizes: "100vw" })).toEqual({});
+    }
+  });
+
+  it("isImageKey accepts exactly the keys imageUrl accepts", () => {
+    expect(isImageKey(HASH)).toBe(true);
+    expect(isImageKey(`f1/${HASH}_light-png`)).toBe(true);
+    for (const key of ["", "../secret", "a?x=1", "abc.jpg", "a/../b"]) expect(isImageKey(key)).toBe(false);
   });
 });

@@ -1,18 +1,8 @@
-import { imageSrcSet, imageUrl } from "@cma/supabase/images";
+import { safeImageProps } from "@cma/supabase/images";
 import { DishImage, StatusPill } from "@cma/ui";
 import tenant from "virtual:tenant";
 import { TAGS, type DishRow } from "./logic.ts";
 import { useText } from "../../shared/useText.ts";
-
-export function dishImageProps(key: string | null, sizes: string, size: 400 | 800 = 400) {
-  return key
-    ? {
-        src: imageUrl(tenant.supabase.url, "dishes", key, size),
-        srcSet: imageSrcSet(tenant.supabase.url, "dishes", key),
-        sizes,
-      }
-    : {};
-}
 
 /** Etiket rozeti: kısa harf görünür, tam ad ekran okuyucuya okunur. */
 function TagBadges({ tags }: { tags: readonly string[] }) {
@@ -55,7 +45,9 @@ export function DishCard({
           <DishImage
             alt=""
             size="fill"
-            {...dishImageProps(dish.image_path, "(max-width: 720px) 50vw, 240px")}
+            {...safeImageProps(tenant.supabase.url, "dishes", dish.image_path, {
+              sizes: "(max-width: 720px) 50vw, 240px",
+            })}
           />
         </span>
         <span className="dishes-card__body">

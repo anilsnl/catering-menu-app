@@ -1,4 +1,4 @@
-import { imageSrcSet, imageUrl } from "@cma/supabase/images";
+import { safeImageProps } from "@cma/supabase/images";
 import { DishImage } from "@cma/ui";
 import { Link } from "react-router-dom";
 import tenant from "virtual:tenant";
@@ -16,14 +16,9 @@ export function useDishSubtitle() {
       : text(dish.description_i18n);
 }
 
+/** Image attributes for a dish; a missing or invalid key leaves the plate placeholder. */
 export function dishImage(dish: Dish, sizes: string) {
-  return dish.image_path
-    ? {
-        src: imageUrl(tenant.supabase.url, "dishes", dish.image_path, 400),
-        srcSet: imageSrcSet(tenant.supabase.url, "dishes", dish.image_path),
-        sizes,
-      }
-    : {};
+  return safeImageProps(tenant.supabase.url, "dishes", dish.image_path, { sizes });
 }
 
 /**

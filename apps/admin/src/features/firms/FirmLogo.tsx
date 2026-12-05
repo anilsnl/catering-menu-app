@@ -1,4 +1,4 @@
-import { imageUrl, logoBackdrop, withLogoBackdrop, type LogoBackdrop } from "@cma/supabase/images";
+import { logoBackdrop, safeImageProps, withLogoBackdrop, type LogoBackdrop } from "@cma/supabase/images";
 import { Button, SegmentedControl } from "@cma/ui";
 import { useEffect, useId, useRef, useState } from "react";
 import tenant from "virtual:tenant";
@@ -76,7 +76,7 @@ export function FirmLogo({
   });
 
   const Heading = headingLevel === 2 ? "h2" : "h3";
-  const saved = logoPath ? savedUrl(logoPath) : null;
+  const saved = safeImageProps(tenant.supabase.url, "firm-logos", logoPath).src;
   const current = picked
     ? { src: picked.preview, backdrop: picked.backdrop }
     : logoPath && saved
@@ -261,13 +261,4 @@ export function FirmLogo({
       ) : null}
     </section>
   );
-}
-
-/** Kayıtlı logonun adresi; bozuk anahtar görsel göstermez. */
-function savedUrl(key: string): string | null {
-  try {
-    return imageUrl(tenant.supabase.url, "firm-logos", key, 400);
-  } catch {
-    return null;
-  }
 }
