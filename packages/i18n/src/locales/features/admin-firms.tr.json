@@ -71,7 +71,7 @@
       },
       "rotate": {
         "title": "QR'ı yenile",
-        "note": "Eski QR ve firma kodu hemen geçersiz olur; yeni afişi basıp asman gerekir. Giriş yapmış çalışanların oturumu sürer.",
+        "note": "Eski QR ve firma kodu hemen geçersiz olur; yeni afişi basıp asman gerekir. Giriş yapmış çalışanların oturumu kapanır; yeni afişle yeniden giriş yaparlar.",
         "button": "QR'ı yenile",
         "confirmTitle": "QR yenilensin mi?",
         "confirmBody": "{{firm}} için yeni QR kodu ve yeni firma kodu üretilir. Basılı afişlerdeki QR ve {{code}} kodu hemen geçersiz olur.",
