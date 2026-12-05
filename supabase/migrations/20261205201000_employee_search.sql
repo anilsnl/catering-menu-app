@@ -1,27 +1,27 @@
--- #101 "Tüm firmalar" çalışan araması (karar: open-questions 27).
+-- #101 Cross-firm employee search ("All firms"; decision: open-questions 27).
 --
--- Catering yöneticisi Çalışanlar ekranında firma seçmeden ad/soyad ile bütün firmalarda arar; sonuçta
--- firma adı görünür. Firma listesindeki gibi bütün çalışanlar istemciye indirilmez: arama sunucuda,
--- sonuç sınırlı (en çok 100) ve sayfalı.
+-- On the Employees screen the catering admin can search by first/last name across all firms without
+-- picking a firm first; results include the firm name. Unlike the per-firm list, employees are not
+-- downloaded to the client: the search runs on the server, results are capped (max 100) and paged.
 --
--- Yetki: employees RLS'i ile aynı kapsam açıkça uygulanır (catering yöneticisi bütün firmalar, firma
--- yetkilisi yalnızca kendi firmaları, diğerleri hiçbir şey). security definer olmasının nedeni performans:
--- RLS altında LIKE koşulu indekse inemiyor (güvenlik bariyeri), 20 bin çalışanda arama yarım saniyeyi
--- buluyordu; indeksle milisaniye altı.
+-- Authorization: the same scope as the employees RLS policy, applied explicitly (catering admin: all
+-- firms; firm admin: own firms only; anyone else: nothing). The function is security definer for
+-- performance: under RLS the LIKE predicate cannot use an index (security barrier), so a search over
+-- 20k employees took ~550 ms; with the index it takes ~10 ms.
 --
--- Eşleşme, giriş anahtarıyla aynı normalleştirmeyle (normalize_name: Türkçe harf ve büyük/küçük harf
--- duyarsız) başından: soyad, ad, "ad soyad" ya da "soyad ad". En az 2 karakter. LIKE joker karakterleri
--- metin olarak aranır. Anonimleştirilmiş çalışanlar (KVKK) aranamaz.
+-- Matching uses the same normalization as the login key (normalize_name: Turkish letters and case
+-- insensitive) and is a prefix match on: last name, first name, "first last" or "last first". At least
+-- 2 characters. LIKE wildcards are matched literally. Anonymized employees (KVKK) are never returned.
 
--- Başından arama için (LIKE 'x%'); varsayılan collation'da text_pattern_ops gerekir.
+-- Prefix search (LIKE 'x%') needs text_pattern_ops under the default collation.
 create index employees_last_name_key_prefix_idx on public.employees (last_name_key text_pattern_ops)
   where anonymized_at is null;
 create index employees_first_name_prefix_idx on public.employees (public.normalize_name(first_name) text_pattern_ops)
   where anonymized_at is null;
 
--- plpgsql: kalıp her çağrıda bilindiği için (özel plan) başından arama indeksleri kullanılır. Bütün
--- eşleşme biçimleri soyadın ya da adın sorgunun ilk kelimesiyle başlamasını gerektirir; adaylar bu
--- koşulla indeksten gelir, tam koşul yalnızca onlara uygulanır.
+-- plpgsql: the pattern is known on every call (custom plan), so the prefix indexes are used. Every match
+-- form requires the last name or the first name to start with the query's first word; candidates come
+-- from the indexes on that condition and the full condition is applied only to them.
 create function public.search_employees(p_query text, p_limit integer default 50, p_offset integer default 0)
 returns table (
   id uuid, firm_id uuid, firm_name text, first_name text, last_name text, phone_last4 text,
