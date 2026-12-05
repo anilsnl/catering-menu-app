@@ -1,4 +1,4 @@
-import { imageUrl } from "@cma/supabase/images";
+import { safeImageProps } from "@cma/supabase/images";
 import { Button, DishImage } from "@cma/ui";
 import { useId, useState, type FormEvent } from "react";
 import tenant from "virtual:tenant";
@@ -135,7 +135,7 @@ export function SlidesSection({
                 <DishImage
                   size="fill"
                   alt=""
-                  src={imageUrl(tenant.supabase.url, "landing", s.image_path, 400)}
+                  {...safeImageProps(tenant.supabase.url, "landing", s.image_path)}
                 />
                 <span className="lp-thumb__n" aria-hidden="true">
                   {i + 1}

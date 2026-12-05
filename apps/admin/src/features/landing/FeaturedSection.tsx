@@ -1,4 +1,4 @@
-import { imageSrcSet, imageUrl, type ImageBucket } from "@cma/supabase/images";
+import { safeImageProps, type ImageBucket } from "@cma/supabase/images";
 import { Button, DishImage, GlassPanel, SearchField, useNarrow } from "@cma/ui";
 import { useEffect, useId, useMemo, useState, type FormEvent } from "react";
 import tenant from "virtual:tenant";
@@ -189,11 +189,7 @@ export function FeaturedSection({
                     className="lp-dish__img"
                     alt=""
                     {...(img
-                      ? {
-                          src: imageUrl(tenant.supabase.url, img.bucket, img.key, 400),
-                          srcSet: imageSrcSet(tenant.supabase.url, img.bucket, img.key),
-                          sizes: "200px",
-                        }
+                      ? safeImageProps(tenant.supabase.url, img.bucket, img.key, { sizes: "200px" })
                       : {})}
                   />
                   <span className="lp-dish__body">
@@ -482,7 +478,7 @@ function PickerBody({
                   <DishImage
                     size="sm"
                     alt=""
-                    src={d.image_path ? imageUrl(tenant.supabase.url, "dishes", d.image_path, 400) : null}
+                    {...safeImageProps(tenant.supabase.url, "dishes", d.image_path)}
                   />
                   <span className="lp-picker__name">{name}</span>
                   <Button
