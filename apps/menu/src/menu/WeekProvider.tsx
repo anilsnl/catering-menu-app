@@ -2,6 +2,7 @@ import type { EmployeeError } from "@cma/supabase";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import tenant from "virtual:tenant";
 import { employeeLogout, employeeSelect, employeeWeek, sessions } from "../api.ts";
+import { installMoment } from "../pwa/state.ts";
 import type { StoredSession } from "../session.ts";
 import { applySelection, tenantToday, type Week } from "../week.ts";
 
@@ -74,7 +75,10 @@ export function WeekProvider({
         setState({ status: "ready", week: optimistic });
         try {
           const r = await employeeSelect(session.token, day, categoryId, dishId);
-          if (r.ok) return true;
+          if (r.ok) {
+            installMoment(); // PWA (#24): the first successful selection is a moment to offer installing
+            return true;
+          }
           if (r.error === "session_invalid") {
             expire();
             return false;

@@ -20,7 +20,13 @@
     "logo": "assets/logo.svg",
     "logoDark": "assets/logo-dark.svg",
     "favicon": "assets/favicon.png",
-    "accent": "#FF9F0A"
+    "accent": "#FF9F0A",
+    "appIcons": {
+      "any192": "assets/app-icon-192.png",
+      "any512": "assets/app-icon-512.png",
+      "maskable512": "assets/app-icon-maskable-512.png",
+      "appleTouch": "assets/apple-touch-icon.png"
+    }
   },
   "supabase": {
     "projectRef": "xzozaitttqlqgglemciy",

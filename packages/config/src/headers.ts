@@ -7,6 +7,10 @@ export type HeaderOptions = {
   supabaseUrl: string;
   /** `index.html`'e gömülen `<style>` içerikleri (ör. vurgu rengi); hash ile izinlenir. */
   inlineStyles?: readonly string[];
+  /** Menu: a firm page's manifest is created at runtime and linked through a `blob:` URL (#24). */
+  manifestBlob?: boolean;
+  /** Paths revalidated on every request (service worker, manifest). */
+  noCache?: readonly string[];
 };
 
 const LOCAL = /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/;
@@ -22,7 +26,7 @@ function origin(url: string): URL {
 const sha256 = (text: string) => `'sha256-${createHash("sha256").update(text).digest("base64")}'`;
 
 /** Content-Security-Policy değeri. */
-export function cspFor({ supabaseUrl, inlineStyles = [] }: HeaderOptions): string {
+export function cspFor({ supabaseUrl, inlineStyles = [], manifestBlob = false }: HeaderOptions): string {
   const u = origin(supabaseUrl);
   const ws = `${u.protocol === "https:" ? "wss" : "ws"}://${u.host}`;
   return [
@@ -34,7 +38,7 @@ export function cspFor({ supabaseUrl, inlineStyles = [] }: HeaderOptions): strin
     `img-src 'self' data: blob: ${u.origin}`,
     "font-src 'self'",
     `connect-src 'self' ${u.origin} ${ws}`,
-    "manifest-src 'self'",
+    `manifest-src 'self'${manifestBlob ? " blob:" : ""}`,
     "worker-src 'self'",
     "frame-ancestors 'none'",
     "frame-src 'none'",
@@ -56,7 +60,8 @@ export function headersFile(options: HeaderOptions): string {
     "Cross-Origin-Opener-Policy: same-origin",
     "X-Frame-Options: DENY",
   ];
-  return `/*\n${headers.map((h) => `  ${h}`).join("\n")}\n`;
+  const noCache = (options.noCache ?? []).map((path) => `${path}\n  Cache-Control: no-cache\n`).join("");
+  return `/*\n${headers.map((h) => `  ${h}`).join("\n")}\n${noCache}`;
 }
 
 /** SPA: bilinmeyen her yol uygulamaya düşer. */

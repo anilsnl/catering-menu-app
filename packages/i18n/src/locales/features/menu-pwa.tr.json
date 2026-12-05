@@ -1,0 +1,45 @@
+{
+  "menu": {
+    "pwa": {
+      "card": {
+        "title": "Uygulama gibi kullan",
+        "body": "Menüyü ana ekranına ekle; açınca doğrudan {{firm}} girişi gelsin.",
+        "bodyNoFirm": "Menüyü ana ekranına ekle; açınca doğrudan firmanın girişi gelsin.",
+        "install": "Yükle",
+        "later": "Şimdi değil"
+      },
+      "ios": {
+        "title": "Ana ekrana ekle",
+        "intro": "iPhone'da iki adımda:",
+        "step1": "Safari'de Paylaş simgesine dokun.",
+        "step1Hint": "iOS 26'da önce adres çubuğunun yanındaki ••• düğmesine, sonra Paylaş'a dokun.",
+        "step2": "Listeden “Ana Ekrana Ekle”yi seç, sonra “Ekle”ye dokun.",
+        "step2Hint": "Görmüyorsan listeyi aşağı kaydır.",
+        "addToHome": "Ana Ekrana Ekle",
+        "done": "Tamam"
+      },
+      "webview": {
+        "title": "Tarayıcıda aç",
+        "androidBody": "Bu sayfa başka bir uygulamanın içinde açıldı. Ana ekrana eklemek için Chrome'da aç.",
+        "openChrome": "Chrome'da aç",
+        "iosBody": "Bu sayfa başka bir uygulamanın içinde açıldı. Ana ekrana eklemek için ••• menüsünden “Safari'de aç”ı seç ya da bağlantıyı kopyalayıp Safari'ye yapıştır.",
+        "copy": "Bağlantıyı kopyala",
+        "copied": "Bağlantı kopyalandı. Safari'yi açıp adres çubuğuna yapıştır.",
+        "copyFailed": "Bağlantı kopyalanamadı."
+      },
+      "offline": {
+        "title": "Bağlantı yok",
+        "body": "İnternete bağlanınca bu ekran kendiliğinden kapanır. Seçimlerin çevrimdışıyken kaydedilmez.",
+        "retry": "Tekrar dene"
+      },
+      "update": {
+        "ready": "Uygulamanın yeni sürümü hazır.",
+        "reload": "Yenile"
+      },
+      "verify": {
+        "title": "Firmanı doğrula",
+        "body": "Menüyü bu cihazda ilk kez açıyorsun. Firmandaki QR afişinin altındaki 6 haneli kodu bir kez yazman yeterli."
+      }
+    }
+  }
+}

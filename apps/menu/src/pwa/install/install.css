@@ -1,0 +1,139 @@
+/* Install card and iOS guide (#24). Ships with the lazy chunk. Tokens from @cma/ui. */
+
+.pwa-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-xl);
+  background: var(--glass-bg-panel);
+}
+.pwa-card__head {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+}
+.pwa-card__icon {
+  flex: none;
+  border-radius: var(--radius-sm);
+}
+.pwa-card__title {
+  margin: 0 0 var(--space-1);
+  font: var(--text-headline);
+}
+.pwa-card__body,
+.pwa-card__status {
+  margin: 0;
+  font: var(--text-subhead);
+}
+.pwa-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  justify-content: flex-end;
+}
+
+.pwa-steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: pwa-step;
+}
+.pwa-step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  counter-increment: pwa-step;
+}
+.pwa-step__text {
+  display: flex;
+  gap: var(--space-3);
+  align-items: baseline;
+  margin: 0;
+  font: var(--text-body-strong);
+}
+.pwa-step__text::before {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  color: var(--on-accent);
+  font: var(--text-subhead);
+  content: counter(pwa-step);
+}
+.pwa-step__hint {
+  margin: 0;
+  padding-left: 38px;
+  font: var(--text-subhead);
+}
+
+/* Illustrations: a plain sketch of the iPhone UI (decorative, aria-hidden) */
+.pwa-mock {
+  display: flex;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: var(--glass-border);
+  border-radius: var(--radius-lg);
+  background: var(--fill-subtle);
+}
+.pwa-mock--bar {
+  align-items: center;
+}
+.pwa-mock--sheet {
+  flex-direction: column;
+}
+.pwa-mock__icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-pill);
+  color: var(--tone-info);
+}
+.pwa-mock__icon--hit {
+  outline: 3px solid var(--accent-graphic);
+  outline-offset: 1px;
+  background: var(--accent-soft);
+  color: var(--label);
+}
+.pwa-mock__icon--alt {
+  color: var(--label-secondary);
+}
+.pwa-mock__address {
+  flex: 1;
+  height: 32px;
+  border-radius: var(--radius-pill);
+  background: var(--fill);
+}
+.pwa-mock__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 48px;
+  padding: 0 var(--space-2) 0 var(--space-4);
+  border-radius: var(--radius-sm);
+  background: var(--fill);
+  font: var(--text-body);
+}
+.pwa-mock__row .pwa-mock__icon {
+  color: var(--label);
+}
+.pwa-mock__row--hit {
+  outline: 3px solid var(--accent-graphic);
+  outline-offset: 1px;
+  background: var(--accent-soft);
+}
+.pwa-mock__line {
+  width: 45%;
+  height: 10px;
+  border-radius: var(--radius-pill);
+  background: var(--fill-strong);
+}
