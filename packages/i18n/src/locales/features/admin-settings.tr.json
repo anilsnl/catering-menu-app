@@ -26,6 +26,7 @@
         "closedDone": "{{date}} servise kapatıldı.",
         "reset": "{{date}} varsayılana döndü ({{state}}).",
         "saveError": "{{date}} kaydedilemedi, eski hâline döndü.",
+        "pastError": "{{date}} geçmiş bir gün; servis durumu değiştirilemez.",
         "overrides": "Bu aydaki istisnalar",
         "noOverrides": "Bu ay bütün günler varsayılan.",
         "note": "Not",
@@ -41,7 +42,7 @@
       "defaults": {
         "title": "Varsayılanlar",
         "workdays": "Varsayılan servis günleri",
-        "workdaysHint": "Takvimde ayrıca açılıp kapatılmayan günler için geçerli.",
+        "workdaysHint": "Takvimde ayrıca açılıp kapatılmayan günler için geçerli. Değişiklik bugünden itibaren uygulanır; geçmiş günler aynı kalır.",
         "cutoff": "Varsayılan kapanış saati",
         "cutoffHint": "Firmada ayrıca belirtilmemişse geçerli. Menü uygulaması ve sunucu kontrolü yeni saati hemen kullanır.",
         "security": "Giriş güvenliği",
