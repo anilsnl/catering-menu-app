@@ -195,3 +195,14 @@ test("ekran görüntüleri (gözle kontrol için)", async ({ page }, info) => {
     animations: "disabled",
   });
 });
+
+test("firm admin screen has no all-firms mode and never calls the cross-firm search", async ({ page }) => {
+  const m = await mockEmployees(page, seed([AKSOY, NOVA]));
+  await page.goto("/calisanlarim?firma=tumu&ara=can");
+  // An unknown firm falls back to the first own firm, as before
+  await expect(page).toHaveURL(new RegExp(`/calisanlarim\\?firma=${F.aksoy}`));
+  await expect(names(page)).toHaveText(["Elif Demir", "Mehmet Kaya", "Ayşe Yılmaz"]);
+  await expect(page.getByRole("option", { name: "Tüm firmalar" })).toHaveCount(0);
+  await expect(page.getByRole("searchbox", { name: "Tüm firmalarda çalışan ara" })).toHaveCount(0);
+  expect(m.calls.rpc.filter((c) => c.fn === "search_employees")).toEqual([]);
+});

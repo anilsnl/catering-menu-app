@@ -74,6 +74,8 @@ export async function mockEmployees(page: Page, db: Db, opts: MockOptions = {}) 
     gets: [] as string[],
   };
   const bodies: string[] = [];
+  /** Cross-firm search control: `fail` answers `search_employees` with a server error. */
+  const search = { fail: false };
   page.on("request", (req: Request) => {
     if (req.url().startsWith(SUPABASE)) bodies.push(`${req.method()} ${req.url()} ${req.postData() ?? ""}`);
   });
@@ -176,10 +178,43 @@ export async function mockEmployees(page: Page, db: Db, opts: MockOptions = {}) 
       return route.fulfill({ status: 204, body: "" });
     }
     if (fn === "import_employees") return route.fulfill({ json: importEmployees(db, body) });
+    if (fn === "search_employees")
+      return search.fail
+        ? route.fulfill({ status: 500, json: { code: "XX000", message: "boom", details: null, hint: null } })
+        : route.fulfill({ json: searchEmployees(db, body) });
     return route.fulfill({ status: 404, json: { message: "yok" } });
   });
 
-  return { calls, bodies };
+  return { calls, bodies, search };
+}
+
+/**
+ * `search_employees` mock: same matching, order and paging as
+ * supabase/migrations/20261205073004_employee_search.sql (prefix of last name, first name, "first last" or
+ * "last first"; at least 2 characters; active first; anonymized never; at most 100 rows).
+ */
+function searchEmployees(db: Db, body: Record<string, unknown>) {
+  const q = norm(String(body.p_query ?? ""));
+  if (q.length < 2) return [];
+  const limit = Math.min(Math.max(Number(body.p_limit ?? 50), 1), 100);
+  const offset = Math.max(Number(body.p_offset ?? 0), 0);
+  const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+  return db.employees
+    .filter((e) => !e.anonymized_at)
+    .filter((e) => {
+      const first = norm(e.first_name);
+      const last = norm(e.last_name);
+      return [last, first, `${first} ${last}`, `${last} ${first}`].some((k) => k.startsWith(q));
+    })
+    .sort(
+      (a, b) =>
+        Number(b.is_active) - Number(a.is_active) ||
+        cmp(norm(a.last_name), norm(b.last_name)) ||
+        cmp(norm(a.first_name), norm(b.first_name)) ||
+        cmp(a.id, b.id),
+    )
+    .slice(offset, offset + limit)
+    .map((e) => ({ ...e, firm_name: db.firms.find((f) => f.id === e.firm_id)?.name ?? "" }));
 }
 
 /** `import_employees` taklidi: supabase/migrations/20261204154528_employee_import.sql ile aynı kurallar. */

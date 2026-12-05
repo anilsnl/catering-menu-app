@@ -22,11 +22,26 @@ const HEADER_SCAN = 10;
  */
 export type HeaderAliases = { firstName: string[]; lastName: string[]; phone: string[]; fullName?: string[] };
 
-/** Dosyadaki bir çalışan satırı. `line`: Excel'deki satır numarası (1'den). */
-export type ParsedRow = { line: number; first_name: string; last_name: string; last4: string };
+/**
+ * An employee row of the file. `line`: the row number in Excel (from 1). `full_name`: the original cell when
+ * first and last name share one column (#101); the split is a guess the admin can correct before writing.
+ */
+export type ParsedRow = {
+  line: number;
+  first_name: string;
+  last_name: string;
+  last4: string;
+  full_name?: string;
+};
 
 export type ParseResult =
-  { ok: true; rows: ParsedRow[] } | { ok: false; error: "empty" | "headers" | "too_many" };
+  | {
+      ok: true;
+      rows: ParsedRow[];
+      /** Names came from a single column and were split by `splitFullName`. */
+      fullNameColumn: boolean;
+    }
+  | { ok: false; error: "empty" | "headers" | "too_many" };
 
 const text = (cell: Cell | undefined): string => {
   if (cell === null || cell === undefined) return "";
@@ -73,18 +88,43 @@ export function parseEmployeeSheet(rows: readonly (readonly Cell[])[], aliases: 
   const out: ParsedRow[] = [];
   for (let i = headerAt + 1; i < rows.length; i++) {
     const r = rows[i] ?? [];
+    const full = cols.fullName >= 0 ? text(r[cols.fullName]) : null;
     const [first, last] =
-      cols.fullName >= 0
-        ? splitFullName(text(r[cols.fullName]))
-        : [text(r[cols.firstName]), text(r[cols.lastName])];
+      full !== null ? splitFullName(full) : [text(r[cols.firstName]), text(r[cols.lastName])];
     const phone = r[cols.phone];
     if (!first && !last && !text(phone)) continue;
-    out.push({ line: i + 1, first_name: first, last_name: last, last4: phoneLast4(phone) ?? "" });
+    const row: ParsedRow = {
+      line: i + 1,
+      first_name: first,
+      last_name: last,
+      last4: phoneLast4(phone) ?? "",
+    };
+    out.push(full !== null ? { ...row, full_name: full } : row);
   }
   if (out.length === 0) return { ok: false, error: "empty" };
   if (out.length > MAX_IMPORT_ROWS) return { ok: false, error: "too_many" };
-  return { ok: true, rows: out };
+  return { ok: true, rows: out, fullNameColumn: cols.fullName >= 0 };
 }
+
+/**
+ * Why a split name needs the admin's eye: `many` when the cell has more than two words (the last word was
+ * taken as the last name, but it may be two words, e.g. "Ayşe Ak Yıldız"), `single` when there is only one
+ * word (a name is missing). `null` for a two-word cell or a file with separate name columns.
+ */
+export function nameReview(row: ParsedRow): "many" | "single" | null {
+  if (row.full_name === undefined) return null;
+  const words = row.full_name.split(" ").filter(Boolean).length;
+  return words > 2 ? "many" : words < 2 ? "single" : null;
+}
+
+const clean = (name: string) => name.replace(/\s+/g, " ").trim();
+
+/** The row with the admin's correction of its first and last name. */
+export const renameRow = (row: ParsedRow, names: { first_name: string; last_name: string }): ParsedRow => ({
+  ...row,
+  first_name: clean(names.first_name),
+  last_name: clean(names.last_name),
+});
 
 /** `import_employees` girdisi: alanlar tek tek kurulur, böylece başka hiçbir değer (tam telefon) gitmez. */
 export const toImportPayload = (rows: readonly ParsedRow[]): EmployeeImportRow[] =>

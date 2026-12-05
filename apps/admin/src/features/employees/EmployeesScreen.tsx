@@ -1,5 +1,5 @@
 import { Button, GlassCard, GlassPanel, SearchField, SegmentedControl, useNarrow } from "@cma/ui";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from "react";
 import tenant from "virtual:tenant";
 import { PageHeader } from "../../layout/PageHeader.tsx";
 import {
@@ -59,6 +59,8 @@ export function EmployeesScreen({
   firm,
   picker,
   onChanged,
+  openEmployeeId,
+  onEmployeeOpened,
 }: {
   mode: "catering" | "firm";
   title: string;
@@ -68,6 +70,13 @@ export function EmployeesScreen({
   picker?: ReactNode;
   /** Bir değişiklik kaydedildi (ör. başlıktaki toplamı yenilemek için). */
   onChanged?: () => void;
+  /**
+   * Employee to open in the edit panel once the firm's list has loaded (a link from the all-firms search,
+   * #101). The list is filtered to them so their row is in view when the panel closes.
+   */
+  openEmployeeId?: string | null;
+  /** The request was handled (or the employee is not in this firm); the caller drops it. */
+  onEmployeeOpened?: () => void;
 }) {
   const { t, i18n, lang, nameOf } = useText();
   const narrow = useNarrow();
@@ -97,13 +106,33 @@ export function EmployeesScreen({
   const listTitle = useRef<HTMLHeadingElement>(null);
   const currentFirm = useRef(firmId);
 
+  const openRequested = useEffectEvent((employees: readonly Employee[]) => {
+    if (!openEmployeeId) return;
+    const e = employees.find((x) => x.id === openEmployeeId && !x.anonymized_at);
+    if (e) {
+      setQuery(`${e.first_name} ${e.last_name}`);
+      setStatus(e.is_active ? "active" : "inactive");
+      setEditing({ id: e.id, session: 1 });
+      after.current = {
+        focus: () =>
+          document.querySelector<HTMLElement>(`[data-employee-id="${e.id}"] .emp-row__actions button`) ??
+          listTitle.current,
+      };
+    }
+    onEmployeeOpened?.();
+  });
+
   // Firma değişince (firma seçici) liste, kontenjan ve çakışmalar o firmadan yeniden okunur
   useEffect(() => {
     currentFirm.current = firmId;
     if (!firmId) return;
     let cancelled = false;
     loadFirmData(firmId)
-      .then((d) => !cancelled && setData({ status: "ready", firmId, ...d }))
+      .then((d) => {
+        if (cancelled) return;
+        setData({ status: "ready", firmId, ...d });
+        openRequested(d.employees);
+      })
       .catch(() => !cancelled && setData({ status: "error", firmId }));
     return () => {
       cancelled = true;

@@ -4,10 +4,13 @@ import {
   MAX_IMPORT_ROWS,
   exportRows,
   groupImportResult,
+  nameReview,
   parseEmployeeSheet,
   problemRows,
+  renameRow,
   toImportPayload,
   type HeaderAliases,
+  type ParsedRow,
 } from "./excel.ts";
 
 const aliases: HeaderAliases = {
@@ -30,6 +33,7 @@ describe("Excel satır ayrıştırma", () => {
     );
     expect(r).toEqual({
       ok: true,
+      fullNameColumn: false,
       rows: [{ line: 4, first_name: "Ayşe", last_name: "Yılmaz", last4: "4567" }],
     });
   });
@@ -60,9 +64,10 @@ describe("Excel satır ayrıştırma", () => {
     );
     expect(r).toEqual({
       ok: true,
+      fullNameColumn: true,
       rows: [
-        { line: 2, first_name: "Ayşe Nur", last_name: "Yılmaz", last4: "4521" },
-        { line: 3, first_name: "", last_name: "Kaya", last4: "0873" },
+        { line: 2, first_name: "Ayşe Nur", last_name: "Yılmaz", last4: "4521", full_name: "Ayşe Nur Yılmaz" },
+        { line: 3, first_name: "", last_name: "Kaya", last4: "0873", full_name: "Kaya" },
       ],
     });
   });
@@ -80,6 +85,7 @@ describe("Excel satır ayrıştırma", () => {
     );
     expect(r).toEqual({
       ok: true,
+      fullNameColumn: false,
       rows: [
         { line: 3, first_name: "Ayşe", last_name: "Yılmaz", last4: "4521" },
         { line: 5, first_name: "42", last_name: "Kaya", last4: "0873" },
@@ -121,6 +127,51 @@ describe("Excel satır ayrıştırma", () => {
     const payload = toImportPayload(r.rows);
     expect(payload).toEqual([{ first_name: "Ayşe", last_name: "Yılmaz", last4: "4521" }]);
     expect(JSON.stringify(payload)).not.toMatch(/532|phone/);
+  });
+});
+
+describe("name split of a single name column (#101)", () => {
+  const fromCell = (full_name: string, line = 2): ParsedRow => {
+    const r = parseEmployeeSheet(
+      [
+        ["Ad Soyad", "Telefon"],
+        ...Array.from({ length: line - 2 }, () => [null, null]),
+        [full_name, "0532 111 22 33"],
+      ],
+      aliases,
+    );
+    if (!r.ok || !r.rows[0]) throw new Error("fixture row must parse");
+    return r.rows[0];
+  };
+
+  it("flags rows whose split is a guess: more than two words, or a single word", () => {
+    expect(nameReview(fromCell("Ayşe Ak Yıldız"))).toBe("many");
+    expect(nameReview(fromCell("Kaya"))).toBe("single");
+    expect(nameReview(fromCell("Ayşe Yılmaz"))).toBeNull();
+    expect(nameReview({ line: 2, first_name: "Ayşe Nur", last_name: "Ak Yıldız", last4: "2233" })).toBeNull();
+  });
+
+  it("applies a manual correction, trimmed, and keeps the line, phone and original cell", () => {
+    const row = fromCell("Ayşe Ak Yıldız");
+    expect(row).toEqual({
+      line: 2,
+      first_name: "Ayşe Ak",
+      last_name: "Yıldız",
+      last4: "2233",
+      full_name: "Ayşe Ak Yıldız",
+    });
+    expect(renameRow(row, { first_name: " Ayşe ", last_name: "Ak   Yıldız " })).toEqual({
+      line: 2,
+      first_name: "Ayşe",
+      last_name: "Ak Yıldız",
+      last4: "2233",
+      full_name: "Ayşe Ak Yıldız",
+    });
+  });
+
+  it("sends the corrected names and never the original cell", () => {
+    const row = renameRow(fromCell("Ayşe Ak Yıldız"), { first_name: "Ayşe", last_name: "Ak Yıldız" });
+    expect(toImportPayload([row])).toEqual([{ first_name: "Ayşe", last_name: "Ak Yıldız", last4: "2233" }]);
   });
 });
 

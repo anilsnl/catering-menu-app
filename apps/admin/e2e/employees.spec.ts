@@ -485,3 +485,249 @@ test("ekran görüntüleri (gözle kontrol için)", async ({ page }, info) => {
   await expect(page.getByRole("dialog", { name: "Çalışanı düzenle" })).toBeVisible();
   await page.screenshot({ path: info.outputPath("calisan-duzenle.png"), animations: "disabled" });
 });
+
+// ---------------------------------------------------------------------------
+// All firms (#101): cross-firm search on the server (`search_employees`)
+// ---------------------------------------------------------------------------
+
+const searchBox = (page: Page) => page.getByRole("searchbox", { name: "Tüm firmalarda çalışan ara" });
+const results = (page: Page) => page.getByRole("region", { name: "Arama sonuçları" });
+const searches = (m: Awaited<ReturnType<typeof mockEmployees>>) =>
+  m.calls.rpc.filter((c) => c.fn === "search_employees").map((c) => c.body);
+const SEARCH_HINT = "En az 2 harf yazın. Ad ya da soyadın başından arar.";
+
+/** `count` employees in Nova whose last name starts with "Bulut" (for paging). */
+function withBulk(db: Db, count: number) {
+  for (let i = 0; i < count; i++) {
+    const n = String(i).padStart(4, "0");
+    db.employees.push(emp(F.nova, `Kişi ${n}`, "Bulut", n, { is_active: i % 3 !== 0 }));
+  }
+  return db;
+}
+
+test("all firms: debounced server search from two letters, firm names in results, mode kept in the URL", async ({
+  page,
+}) => {
+  const m = await mockEmployees(page, seed());
+  await page.goto("/calisanlar");
+  await expect(list(page).getByRole("listitem").first()).toBeVisible();
+  await page.getByRole("combobox", { name: "Firma" }).selectOption({ label: "Tüm firmalar" });
+  await expect(page).toHaveURL(/\/calisanlar\?firma=tumu$/);
+  await expect(page.getByRole("combobox", { name: "Firma" })).toHaveValue("tumu");
+  const search = searchBox(page);
+  await expect(search).toHaveAccessibleDescription(SEARCH_HINT);
+  await expect(page.getByText(SEARCH_HINT)).toBeVisible();
+
+  // One letter: nothing is sent
+  await search.pressSequentially("y", { delay: 50 });
+  await page.waitForTimeout(600);
+  expect(searches(m)).toEqual([]);
+  await expect(results(page)).toHaveCount(0);
+
+  // Typing on: a single request once typing pauses
+  await search.pressSequentially("ıl", { delay: 50 });
+  await expect(results(page).getByRole("listitem")).toHaveCount(2);
+  await expect(results(page).getByRole("listitem").nth(0)).toContainText("Can Yıldız");
+  await expect(results(page).getByRole("listitem").nth(0)).toContainText("Nova Yazılım");
+  await expect(results(page).getByRole("listitem").nth(1)).toContainText("Ayşe Yılmaz");
+  await expect(results(page).getByRole("listitem").nth(1)).toContainText("Aksoy Lojistik");
+  await expect(results(page).getByRole("listitem").nth(1)).toContainText("•••• 45 21");
+  await expect(results(page).getByRole("status")).toHaveText("2 çalışan bulundu.");
+  await expect(results(page).getByRole("button", { name: "Daha fazla yükle" })).toHaveCount(0);
+  expect(searches(m)).toEqual([{ p_query: "yıl", p_limit: 50, p_offset: 0 }]);
+  // The per-firm list is not downloaded in this mode
+  const gets = m.calls.gets.length;
+  await expect(page).toHaveURL(/\/calisanlar\?firma=tumu&ara=y%C4%B1l$/);
+  expect(axeSummary(await axe(page))).toEqual([]);
+  expect(await hasHorizontalScroll(page)).toBe(false);
+
+  // Reload keeps the mode and the search
+  await page.reload();
+  await expect(searchBox(page)).toHaveValue("yıl");
+  await expect(results(page).getByRole("listitem")).toHaveCount(2);
+  expect(m.calls.gets.length).toBe(gets);
+});
+
+test("all firms: 1,200 matches are paged 50 at a time with Load more; focus moves to the first new row", async ({
+  page,
+}) => {
+  const m = await mockEmployees(page, withBulk(seed(), 1200));
+  await page.goto("/calisanlar?firma=tumu&ara=bulut");
+  await expect(results(page).getByRole("listitem")).toHaveCount(50);
+  await expect(results(page).getByRole("status")).toHaveText("İlk 50 çalışan gösteriliyor.");
+  // Active employees first (server order), inactive ones marked
+  await expect(results(page).getByRole("listitem").first()).not.toContainText("Pasif");
+  const more = results(page).getByRole("button", { name: "Daha fazla yükle" });
+  await more.click();
+  await expect(results(page).getByRole("listitem")).toHaveCount(100);
+  await expect(results(page).getByRole("status")).toHaveText("İlk 100 çalışan gösteriliyor.");
+  await expect(results(page).getByRole("listitem").nth(50).getByRole("link")).toBeFocused();
+  await more.click();
+  await expect(results(page).getByRole("listitem")).toHaveCount(150);
+  expect(searches(m)).toEqual([
+    { p_query: "bulut", p_limit: 50, p_offset: 0 },
+    { p_query: "bulut", p_limit: 50, p_offset: 50 },
+    { p_query: "bulut", p_limit: 50, p_offset: 100 },
+  ]);
+  expect(m.calls.gets).toEqual([]);
+});
+
+test("all firms: no match, a server error with retry, and back to the hint below two letters", async ({
+  page,
+}) => {
+  const m = await mockEmployees(page, seed());
+  await page.goto("/calisanlar?firma=tumu&ara=zz");
+  await expect(results(page).getByRole("status")).toHaveText("“zz” ile başlayan ad ya da soyad bulunamadı.");
+
+  m.search.fail = true;
+  await searchBox(page).fill("kaya");
+  await expect(results(page).getByRole("alert")).toHaveText("Arama yapılamadı. Bağlantınızı kontrol edin.");
+  m.search.fail = false;
+  await results(page).getByRole("button", { name: "Tekrar dene" }).click();
+  await expect(results(page).getByRole("listitem")).toHaveCount(2);
+  await expect(results(page).getByRole("listitem")).toContainText(["Mehmet Kaya", "Selin Kaya"]);
+
+  await searchBox(page).fill("k");
+  await expect(results(page)).toHaveCount(0);
+  await expect(page.getByText(SEARCH_HINT)).toBeVisible();
+  expect(searches(m).map((b) => b.p_query)).toEqual(["zz", "kaya", "kaya"]);
+});
+
+test("all firms: a result opens in its firm with the edit panel; Back returns to the search", async ({
+  page,
+}) => {
+  const db = seed();
+  await mockEmployees(page, db);
+  const can = db.employees.find((e) => e.first_name === "Can")!;
+  await page.goto("/calisanlar?firma=tumu&ara=can");
+  await results(page).getByRole("link", { name: "Firmasında aç: Can Yıldız (Nova Yazılım)" }).click();
+
+  const dialog = page.getByRole("dialog", { name: "Çalışanı düzenle" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByLabel("Ad", { exact: true })).toHaveValue("Can");
+  await expect(dialog.getByLabel("Soyad")).toHaveValue("Yıldız");
+  // The one-shot parameter is dropped once used: a reload does not reopen the panel
+  await expect(page).toHaveURL(new RegExp(`/calisanlar\\?firma=${F.nova}$`));
+  expect(can.firm_id).toBe(F.nova);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("combobox", { name: "Firma" })).toHaveValue(F.nova);
+  // The firm's list is filtered to the employee
+  await expect(rowOf(page, "Can Yıldız")).toBeVisible();
+  await expect(page.getByRole("searchbox", { name: "Çalışan ara" })).toHaveValue("Can Yıldız");
+
+  await page.goBack();
+  await expect(page).toHaveURL(/\/calisanlar\?firma=tumu&ara=can$/);
+  await expect(results(page).getByRole("listitem")).toHaveCount(1);
+});
+
+test("screenshots: all firms search (hint, results with Load more, no match, error)", async ({
+  page,
+}, info) => {
+  const m = await mockEmployees(page, withBulk(seed(), 60));
+  const shot = (name: string) =>
+    page.screenshot({ path: info.outputPath(name), fullPage: true, animations: "disabled" });
+  await page.goto("/calisanlar?firma=tumu");
+  await expect(page.getByText(SEARCH_HINT)).toBeVisible();
+  await shot("all-firms-hint.png");
+  await searchBox(page).fill("bulut");
+  await expect(results(page).getByRole("button", { name: "Daha fazla yükle" })).toBeVisible();
+  await shot("all-firms-results.png");
+  await searchBox(page).fill("zz");
+  await expect(results(page).getByRole("status")).toContainText("bulunamadı");
+  await shot("all-firms-empty.png");
+  m.search.fail = true;
+  await searchBox(page).fill("kaya");
+  await expect(results(page).getByRole("alert")).toBeVisible();
+  await shot("all-firms-error.png");
+});
+
+// ---------------------------------------------------------------------------
+// Excel with a single name column (#101): the split is reviewed before writing
+// ---------------------------------------------------------------------------
+
+test("Excel with one name column: split shown per row, corrected inline, corrected names are written", async ({
+  page,
+}, info) => {
+  const db = seed();
+  db.firms[0]!.quota = 20;
+  const m = await mockEmployees(page, db);
+  await page.goto(`/calisanlar?firma=${F.aksoy}`);
+  await page.getByLabel("Dosya seç").setInputFiles(
+    await xlsx(
+      [
+        ["Ayşe Ak Yıldız", "0532 111 22 33"],
+        ["Deniz Kara", "0544 555 66 77"],
+        ["Ali Rıza Tan", "0505 777 88 99"],
+      ],
+      ["Ad Soyad", "Telefon"],
+    ),
+  );
+  const dialog = page.getByRole("dialog", { name: "Excel'den içe aktar" });
+  await expect(dialog.getByRole("heading", { name: "Ad ve soyadı kontrol edin" })).toBeVisible();
+  // Nothing is sent before the split is confirmed
+  expect(m.calls.rpc).toEqual([]);
+
+  const check = dialog.getByRole("region", { name: "Kontrol edilecek satırlar: 2" });
+  const ayse = check.getByRole("group", { name: "Satır 2: Ayşe Ak Yıldız" });
+  await expect(ayse).toHaveAccessibleDescription("İkiden fazla kelime: soyad iki kelime olabilir.");
+  await expect(ayse.getByLabel("Ad", { exact: true })).toHaveValue("Ayşe Ak");
+  await expect(ayse.getByLabel("Soyad")).toHaveValue("Yıldız");
+  await expect(check.getByRole("group", { name: "Satır 4: Ali Rıza Tan" }).getByLabel("Soyad")).toHaveValue(
+    "Tan",
+  );
+  // Two-word rows are listed too, under a collapsed group
+  await dialog.getByText("Diğer satır: 1").click();
+  await expect(
+    dialog.getByRole("group", { name: "Satır 3: Deniz Kara" }).getByLabel("Ad", { exact: true }),
+  ).toHaveValue("Deniz");
+
+  await ayse.getByLabel("Ad", { exact: true }).fill("Ayşe");
+  await ayse.getByLabel("Soyad").fill(" Ak  Yıldız ");
+  expect(axeSummary(await axe(page))).toEqual([]);
+  expect(await hasHorizontalScroll(page)).toBe(false);
+  await page.screenshot({ path: info.outputPath("import-name-split.png"), animations: "disabled" });
+
+  await dialog.getByRole("button", { name: "Devam et" }).click();
+  await expect(dialog.getByRole("heading", { name: "Önizleme" })).toBeFocused();
+  await expect(dialog.getByRole("listitem").filter({ hasText: "Eklenecek: 3" })).toBeVisible();
+
+  // Back to the names: corrections are kept, and the check runs again
+  await dialog.getByRole("button", { name: "Ad ve soyadı düzenle" }).click();
+  await expect(dialog.getByRole("heading", { name: "Ad ve soyadı kontrol edin" })).toBeFocused();
+  await expect(ayse.getByLabel("Ad", { exact: true })).toHaveValue("Ayşe");
+  await expect(ayse.getByLabel("Soyad")).toHaveValue("Ak Yıldız");
+  await dialog.getByRole("button", { name: "Devam et" }).click();
+  await dialog.getByRole("button", { name: "3 kişiyi ekle" }).click();
+  await expect(dialog.getByRole("status")).toHaveText("3 çalışan eklendi, 0 çalışan yeniden aktif edildi.");
+
+  const imports = m.calls.rpc.filter((c) => c.fn === "import_employees").map((c) => c.body);
+  expect(imports.map((b) => b.p_dry_run)).toEqual([true, true, false]);
+  for (const body of imports)
+    expect(body.p_rows).toEqual([
+      { first_name: "Ayşe", last_name: "Ak Yıldız", last4: "2233" },
+      { first_name: "Deniz", last_name: "Kara", last4: "6677" },
+      { first_name: "Ali Rıza", last_name: "Tan", last4: "8899" },
+    ]);
+  expect(db.employees.find((e) => e.last_name === "Ak Yıldız")).toMatchObject({ first_name: "Ayşe" });
+});
+
+test("Excel with one name column: a single-word cell is flagged and can be completed", async ({ page }) => {
+  const db = seed();
+  db.firms[0]!.quota = 20;
+  const m = await mockEmployees(page, db);
+  await page.goto(`/calisanlar?firma=${F.aksoy}`);
+  await page
+    .getByLabel("Dosya seç")
+    .setInputFiles(await xlsx([["Kaya", "0532 111 22 33"]], ["Adı Soyadı", "Cep telefonu"]));
+  const dialog = page.getByRole("dialog", { name: "Excel'den içe aktar" });
+  const kaya = dialog.getByRole("group", { name: "Satır 2: Kaya" });
+  await expect(kaya).toHaveAccessibleDescription("Tek kelime: ad ya da soyad eksik.");
+  await expect(kaya.getByLabel("Ad", { exact: true })).toHaveValue("");
+  await kaya.getByLabel("Ad", { exact: true }).fill("Oya");
+  await dialog.getByRole("button", { name: "Devam et" }).click();
+  await expect(dialog.getByRole("listitem").filter({ hasText: "Eklenecek: 1" })).toBeVisible();
+  expect(m.calls.rpc.find((c) => c.fn === "import_employees")?.body.p_rows).toEqual([
+    { first_name: "Oya", last_name: "Kaya", last4: "2233" },
+  ]);
+});

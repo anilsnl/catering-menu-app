@@ -1,10 +1,11 @@
 import { Button, GlassPanel, StatusPill, type StatusTone } from "@cma/ui";
 import type { EmployeeImportStatus } from "@cma/supabase";
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { importEmployees } from "./api.ts";
 import {
   groupImportResult,
   MAX_IMPORT_ROWS,
+  renameRow,
   toImportPayload,
   type ImportGroups,
   type ParsedRow,
@@ -13,10 +14,13 @@ import {
 import { downloadReport, headerAliases, readEmployeeFile } from "./excelIo.ts";
 import { WarningIcon } from "./icons.tsx";
 import { errorKey, maskedPhone } from "./logic.ts";
+import { NameSplit, type Rename } from "./NameSplit.tsx";
 import { useText } from "./useText.ts";
 
 type Step =
   | { step: "reading" }
+  /** Single name column (#101): the admin reviews the split before anything is sent. */
+  | { step: "names"; rows: ParsedRow[]; error?: string }
   | { step: "checking"; count: number }
   | { step: "error"; message: string }
   | { step: "preview"; rows: ParsedRow[]; groups: ImportGroups; writeError?: string }
@@ -34,10 +38,14 @@ const ORDER: { status: EmployeeImportStatus; tone: StatusTone }[] = [
 
 const P = "admin.employees.import.";
 
+type Session = { active: boolean };
+
 /**
- * Excel'den toplu ekleme (#17). Dosya tarayıcıda okunur, telefon hücresi son 4 haneye indirilir; önce
- * `import_employees(dry_run = true)` ile önizleme, onaydan sonra aynı satırlar tek çağrıda (tek
- * transaction) yazılır. Hatalı ve kontenjanı aşan satırlar ayrı listelenir ve rapor olarak indirilebilir.
+ * Bulk add from Excel (#17). The file is read in the browser and the phone cell is cut to its last 4 digits;
+ * `import_employees(dry_run = true)` previews the rows, and after confirmation the same rows are written in one
+ * call (one transaction). Invalid rows and rows over the quota are listed separately and can be downloaded.
+ * When first and last name share one column, the admin first reviews and corrects the split (#101); the
+ * corrected rows are what is checked and written.
  */
 export function ImportPanel({
   file,
@@ -56,32 +64,79 @@ export function ImportPanel({
 }) {
   const { t, i18n } = useText();
   const [state, setState] = useState<Step>({ step: "reading" });
+  /** The current file's session; it is deactivated on close or a new file, so late answers are dropped. */
+  const session = useRef<Session>({ active: false });
+  /** Step heading that receives focus after the admin moves between the names and the preview. */
+  const heading = useRef<HTMLHeadingElement>(null);
+  const focusHeading = useRef(false);
+
+  /** Dry run of the rows; from the name review, a failure returns there with the corrections kept. */
+  async function check(rows: ParsedRow[], current: Session, fromNames: boolean) {
+    setState({ step: "checking", count: rows.length });
+    try {
+      const result = await importEmployees(firmId, toImportPayload(rows), true);
+      if (current.active) setState({ step: "preview", rows, groups: groupImportResult(result, rows) });
+    } catch (err) {
+      if (!current.active) return;
+      const message = t(errorKey(err));
+      setState(fromNames ? { step: "names", rows, error: message } : { step: "error", message });
+    }
+  }
 
   useEffect(() => {
     if (!file) return;
-    let cancelled = false;
-    const set = (s: Step) => !cancelled && setState(s);
+    const current: Session = { active: true };
+    session.current = current;
+    const set = (s: Step) => current.active && setState(s);
     set({ step: "reading" });
     void (async () => {
       const parsed = await readEmployeeFile(file.file, headerAliases(i18n));
+      if (!current.active) return;
       if (!parsed.ok) {
         set({ step: "error", message: t(`${P}errors.${parsed.error}`, { max: MAX_IMPORT_ROWS }) });
         return;
       }
-      set({ step: "checking", count: parsed.rows.length });
-      try {
-        const result = await importEmployees(firmId, toImportPayload(parsed.rows), true);
-        set({ step: "preview", rows: parsed.rows, groups: groupImportResult(result, parsed.rows) });
-      } catch (err) {
-        set({ step: "error", message: t(errorKey(err)) });
-      }
+      if (parsed.fullNameColumn) set({ step: "names", rows: parsed.rows });
+      else await check(parsed.rows, current, false);
     })();
     return () => {
-      cancelled = true;
+      current.active = false;
     };
     // Yeni dosya (oturum) seçilince yeniden başlar
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [file?.session, firmId]);
+
+  useEffect(() => {
+    if (!focusHeading.current || !heading.current) return;
+    focusHeading.current = false;
+    heading.current.focus();
+  });
+
+  const rename: Rename = useCallback(
+    (line, names) =>
+      setState((s) =>
+        s.step === "names"
+          ? { ...s, rows: s.rows.map((r) => (r.line === line ? { ...r, ...names } : r)) }
+          : s,
+      ),
+    [],
+  );
+
+  function confirmNames() {
+    if (state.step !== "names") return;
+    focusHeading.current = true;
+    void check(
+      state.rows.map((r) => renameRow(r, r)),
+      session.current,
+      true,
+    );
+  }
+
+  function editNames() {
+    if (state.step !== "preview") return;
+    focusHeading.current = true;
+    setState({ step: "names", rows: state.rows });
+  }
 
   async function write() {
     if (state.step !== "preview") return;
@@ -124,7 +179,25 @@ export function ImportPanel({
     ) : null;
 
   let body: ReactNode = null;
-  if (state.step === "reading" || state.step === "checking") {
+  if (state.step === "names") {
+    body = (
+      <>
+        {file ? (
+          <p className="secondary emp-import__file">{t(`${P}file`, { name: file.file.name })}</p>
+        ) : null}
+        <h3 ref={heading} tabIndex={-1} className="emp-import__heading">
+          {t(`${P}names.title`)}
+        </h3>
+        <p className="emp-import__intro">{t(`${P}names.intro`)}</p>
+        {state.error ? (
+          <p role="alert" className="emp-error">
+            {state.error}
+          </p>
+        ) : null}
+        <NameSplit rows={state.rows} onRename={rename} />
+      </>
+    );
+  } else if (state.step === "reading" || state.step === "checking") {
     body = (
       <p role="status" className="emp-import__progress">
         {state.step === "reading" ? t(`${P}reading`) : t(`${P}checking`, { count: state.count })}
@@ -143,9 +216,14 @@ export function ImportPanel({
         {file ? (
           <p className="secondary emp-import__file">{t(`${P}file`, { name: file.file.name })}</p>
         ) : null}
-        <h3 className="emp-import__heading">
+        <h3 ref={heading} tabIndex={-1} className="emp-import__heading">
           {t(state.step === "done" ? `${P}doneTitle` : `${P}previewTitle`)}
         </h3>
+        {state.step === "preview" && state.rows.some((r) => r.full_name !== undefined) ? (
+          <Button className="emp-import__edit-names" onClick={editNames}>
+            {t(`${P}names.edit`)}
+          </Button>
+        ) : null}
         <ul className="emp-import__summary" aria-label={t(`${P}summaryLabel`)}>
           {ORDER.map(({ status, tone }) => (
             <li key={status}>
@@ -211,7 +289,14 @@ export function ImportPanel({
 
   const canWrite = state.step === "preview" && state.groups.toWrite > 0;
   const footer = file ? (
-    state.step === "done" || state.step === "error" || (state.step === "preview" && !canWrite) ? (
+    state.step === "names" ? (
+      <>
+        <Button onClick={onClose}>{t(`${P}cancel`)}</Button>
+        <Button variant="primary" onClick={confirmNames}>
+          {t(`${P}names.continue`)}
+        </Button>
+      </>
+    ) : state.step === "done" || state.step === "error" || (state.step === "preview" && !canWrite) ? (
       <Button variant="primary" onClick={onClose}>
         {t(`${P}close`)}
       </Button>

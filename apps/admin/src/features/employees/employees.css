@@ -239,6 +239,42 @@
   }
 }
 
+/* ---------- All firms (#101): server-side search across firms ---------- */
+.emp-all {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.emp-all__search {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 560px;
+}
+.emp-all__hint {
+  margin: 0;
+  color: var(--label-secondary);
+  font: var(--text-caption);
+}
+.emp-all__firm {
+  color: var(--label-secondary);
+  font: var(--text-subhead);
+  overflow-wrap: anywhere;
+}
+.emp-all__error,
+.emp-all__more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  border-top: 1px solid var(--separator);
+}
+.emp-all__more {
+  justify-content: center;
+}
+
 /* ---------- Ekleme paneli ---------- */
 .emp-aside {
   display: flex;
@@ -480,6 +516,57 @@
 .emp-import__details summary:focus-visible {
   outline: var(--focus-ring);
   outline-offset: var(--focus-offset);
+}
+
+/* Name split review (#101): one card per row with its original cell and the two name fields */
+.emp-import__intro {
+  margin: 0;
+  font: var(--text-subhead);
+}
+.emp-import__edit-names {
+  align-self: flex-start;
+}
+.emp-names {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.emp-name {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-3);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--fill-subtle);
+}
+.emp-name__legend {
+  float: left; /* keeps the legend inside the padded box instead of on the border */
+  width: 100%;
+  padding: 0;
+  font: var(--text-body-strong);
+  overflow-wrap: anywhere;
+}
+.emp-name__note {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--tone-warning);
+  font: var(--text-subhead);
+}
+.emp-name__note svg {
+  flex: none;
+}
+.emp-name__fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: var(--space-3);
 }
 
 /* Kontenjan dolu: düğme odaklanabilir kalır (nedeni okunur) ama devre dışı görünür */
