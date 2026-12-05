@@ -19,6 +19,7 @@ Kişisel veri, işin gerektirdiğinden uzun tutulmamalı (KVKK m.4 ölçülülü
 
 - **Günlük temizlik:** `app.purge_old_data()`, pg_cron ile her gece 00:23 UTC. API'den çağrılamaz.
 - **Anonimleştirme:** Çalışan satırı silinmez. Ad ve soyad `—`, son 4 hane `0000` olur; çalışan pasife alınır ve oturumları silinir. Seçimler kalır, böylece raporlardaki günlük sayılar değişmez; rapor ekranları anonim çalışanın adını gösteremez çünkü ad artık veritabanında yoktur.
+  - Amendment (#144): anonymization also deletes the employee's `settings_audit` entries (credential changes, firm moves, admin sign-outs), which link the employee id to firms and dates. One entry recording the anonymization itself (employee id, who, when) is kept as the accountability record for the erasure.
 - **Yetki:** Anonimleştirmeyi yalnızca catering yöneticisi yapar. Firma yetkilisi çalışanı pasife alır; silme talebini catering'e iletir.
 - **Aydınlatma metni:** URL `tenant_settings.kvkk_url`. Menü giriş ekranı oturum açmadan `public_settings()` ile alır ve bağlantıyı gösterir.
 
