@@ -32,6 +32,7 @@ export function DishDetail({
   /** Why the last "Choose this" failed; shown and announced inside the sheet, next to the button. */
   const [error, setError] = useState<SelectError | null>(null);
   const errorId = useId();
+  const noteId = useId();
   const titleRef = useRef<HTMLHeadingElement>(null);
   const shownDish = useRef(dishId);
 
@@ -76,6 +77,12 @@ export function DishDetail({
           <p id={errorId} className="menu-detail__error" role="alert">
             {error ? t(`menu.errors.${error}`) : null}
           </p>
+          {/* Why the button is inactive when nothing failed: the day's selection has closed. */}
+          {!open && !error ? (
+            <p id={noteId} className="menu-detail__note">
+              {t("menu.week.closed")}
+            </p>
+          ) : null}
           {/* `aria-disabled`, never `disabled`: the button flips state under the user's finger (optimistic
               choice while saving, the cutoff passing while the sheet is open), and a disabled button would drop
               focus to <body>. */}
@@ -83,12 +90,12 @@ export function DishDetail({
             variant="primary"
             size="lg"
             block
-            className="menu-detail__choose"
             aria-disabled={inactive || undefined}
-            aria-describedby={error ? errorId : undefined}
-            onClick={() => !inactive && void choose()}
+            aria-describedby={error ? errorId : !open ? noteId : undefined}
+            onClick={() => void choose()}
           >
-            {chosen ? t("menu.detail.chosen") : t("menu.detail.choose")}
+            {/* The optimistic choice marks the dish as chosen while saving; say so only once it is saved. */}
+            {chosen && !busy ? t("menu.detail.chosen") : t("menu.detail.choose")}
           </Button>
         </div>
       }

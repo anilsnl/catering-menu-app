@@ -185,13 +185,40 @@ test("sheet removed by its screen while open is closed through close() and focus
   expect(await page.evaluate(() => (window as { closeCalls?: number }).closeCalls)).toBe(1);
 });
 
-test("sheet title takes focus when the screen swaps the content in place (#119)", async ({ page }) => {
-  await page.getByRole("button", { name: "Alt sayfayı aç" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Yayla çorbası" }).click();
-  const title = page.getByRole("dialog").getByRole("heading", { name: "Yayla çorbası" });
-  await expect(title).toBeFocused();
-  // Focusable by script only: not a Tab stop.
-  await expect(title).toHaveAttribute("tabindex", "-1");
+test("opening a panel starts on its first control; the title is focusable from script only (#119)", async ({
+  page,
+}) => {
+  for (const [opener, name] of [
+    ["Paneli aç", "Çalışan ekle"],
+    ["Alt sayfayı aç", "Mercimek çorbası"],
+  ] as const) {
+    await page.getByRole("button", { name: opener }).click();
+    const dialog = page.getByRole("dialog", { name });
+    await expect(dialog.getByRole("button", { name: "Kapat" })).toBeFocused();
+    const title = dialog.getByRole("heading", { level: 2, name });
+    await expect(title).toHaveAttribute("tabindex", "-1");
+    await title.evaluate((el) => el.focus());
+    await expect(title).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+  }
+});
+
+test("an aria-disabled button looks disabled on hover, keeps focus and ignores clicks (#119)", async ({
+  page,
+}) => {
+  const inactive = page.getByRole("button", { name: "Kaydediliyor" });
+  const disabled = page.locator(".cma-btn:disabled", { hasText: "Devre dışı" });
+  const look = (el: Element) => {
+    const style = getComputedStyle(el);
+    return { background: style.backgroundColor, color: style.color, shadow: style.boxShadow };
+  };
+  await inactive.hover();
+  expect(await inactive.evaluate(look)).toEqual(await disabled.evaluate(look));
+  await inactive.click({ force: true }); // Playwright treats aria-disabled as not actionable
+  await expect(inactive).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(inactive).toHaveAttribute("data-clicks", "0");
 });
 
 test("ekran görüntüleri (gözle kontrol için): varsayılan, başka tema, açık panel", async ({ page }, info) => {

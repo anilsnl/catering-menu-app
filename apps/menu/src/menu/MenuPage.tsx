@@ -1,5 +1,5 @@
 import { Avatar, Button, DishImage, FloatingBar, GlassCard, SegmentedControl, StatusPill } from "@cma/ui";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import tenant from "virtual:tenant";
 import {
@@ -37,6 +37,13 @@ function ClockIcon() {
   );
 }
 
+/** Runs `run` once after it is rendered, for a reaction to a state the page can only detect while rendering. */
+function OnMount({ run }: { run: () => void }) {
+  const latest = useRef(run);
+  useEffect(() => latest.current(), []);
+  return null;
+}
+
 /** Günlük seçim ekranı (#21) ve yemek detayı (#22, `?yemek=`). */
 export function MenuPage() {
   const { state, session, select, reload } = useWeek();
@@ -48,7 +55,21 @@ export function MenuPage() {
   const [accountOpen, setAccountOpen] = useState(false);
   /** Last failed choice made on the page itself; the dish sheet shows its own errors. */
   const [error, setError] = useState<SelectError | null>(null);
+  /** Last failed choice made in the dish sheet, in case the reload that follows removes the sheet's dish. */
+  const sheetFailure = useRef<{ dishId: string; categoryId: number; error: SelectError } | null>(null);
+  /** Element to focus once `?yemek=` is gone (the sheet's opener no longer exists). */
+  const focusAfterDetail = useRef<string | null>(null);
   const today = tenantToday(now, tenant.timezone);
+
+  useEffect(() => {
+    const id = focusAfterDetail.current;
+    if (!id || params.has("yemek")) return;
+    focusAfterDetail.current = null;
+    const target = document.getElementById(id) ?? document.querySelector<HTMLElement>("h1");
+    if (!target) return;
+    if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
+    target.focus();
+  }, [params]);
 
   useEffect(() => {
     document.title = `${t("menu.week.today")} · ${tenant.name}`;
@@ -147,6 +168,24 @@ export function MenuPage() {
   const closeDetail = () => {
     if ((location.state as { detail?: boolean } | null)?.detail) navigate(-1);
     else setParams({ gun: day.day }, { replace: true });
+  };
+  const chooseInDetail = async (categoryId: number, id: string) => {
+    const result = await select(day.day, categoryId, id);
+    sheetFailure.current =
+      result.saved || !result.error ? null : { dishId: id, categoryId, error: result.error };
+    return result;
+  };
+  // `?yemek=` names a dish that is not (or no longer) on this day: a stale link, or the reload after a rejected
+  // choice removed it while its sheet was open. Drop the parameter. In the second case the sheet and its message are
+  // gone, so show the message on the page and focus the dish's category (or the page heading).
+  const detailGone = () => {
+    const failure = sheetFailure.current?.dishId === detailId ? sheetFailure.current : null;
+    sheetFailure.current = null;
+    if (failure) {
+      setError(failure.error);
+      focusAfterDetail.current = `kategori-${failure.categoryId}`;
+    }
+    closeDetail();
   };
 
   return (
@@ -258,9 +297,11 @@ export function MenuPage() {
           dishId={detailId}
           now={now}
           onShow={(id) => setParams({ gun: day.day, yemek: id }, { replace: true, state: location.state })}
-          onChoose={(id) => select(day.day, detailCategory.id, id)}
+          onChoose={(id) => chooseInDetail(detailCategory.id, id)}
           onClose={closeDetail}
         />
+      ) : detailId ? (
+        <OnMount run={detailGone} />
       ) : null}
       <AccountSheet open={accountOpen} onClose={() => setAccountOpen(false)} />
     </>

@@ -324,6 +324,9 @@
 .wm-picker__error {
   color: var(--tone-danger);
 }
+.wm-picker__retry {
+  align-self: flex-start;
+}
 .wm-picker__filters {
   display: flex;
   flex-wrap: wrap;
