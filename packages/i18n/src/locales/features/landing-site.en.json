@@ -1,0 +1,77 @@
+{
+  "landing": {
+    "site": {
+      "nav": {
+        "label": "Top menu",
+        "home": "home page",
+        "language": "Language",
+        "login": "Employee login"
+      },
+      "hero": {
+        "label": "Featured images",
+        "carousel": "carousel",
+        "slide": "slide",
+        "slideOf": "{{n}} of {{count}}",
+        "controls": "Slide controls",
+        "prev": "Previous slide",
+        "next": "Next slide",
+        "goTo": "Slide {{n}}",
+        "pause": "Pause slides",
+        "play": "Play slides",
+        "whatsapp": "Message us on WhatsApp",
+        "dishes": "Our dishes",
+        "contact": "Get in touch",
+        "fallbackTitle": "Fresh every day, homemade every day",
+        "fallbackText": "Corporate catering with packages tailored to your company."
+      },
+      "how": {
+        "eyebrow": "How it works",
+        "title": "Every employee picks their own plate",
+        "steps": {
+          "1": {
+            "title": "A QR code for your company",
+            "text": "Employees sign in from the QR in your dining area, no app to install."
+          },
+          "2": {
+            "title": "Pick from the daily menu",
+            "text": "Everyone chooses one dish per category from the day’s menu."
+          },
+          "3": {
+            "title": "Only what was chosen",
+            "text": "Choices reach the kitchen at cut-off: less waste, transparent numbers."
+          }
+        }
+      },
+      "featured": {
+        "eyebrow": "Featured",
+        "title": "From our kitchen this week"
+      },
+      "contact": {
+        "eyebrow": "Contact",
+        "title": "Get a quote for your company",
+        "call": "Call",
+        "whatsapp": "WhatsApp",
+        "vcard": "Save contact",
+        "visit": "Visit us",
+        "map": "Open in Maps",
+        "newTab": "(opens in a new tab)",
+        "phone": "Phone",
+        "email": "Email"
+      },
+      "clients": {
+        "title": "Companies we serve"
+      },
+      "footer": {
+        "rights": "© {{year}} {{name}}"
+      },
+      "bar": {
+        "label": "Quick contact",
+        "call": "Call",
+        "whatsapp": "WhatsApp"
+      },
+      "meta": {
+        "description": "{{name}}: corporate catering. Packages tailored to your company; employees pick their own meal every day via QR."
+      }
+    }
+  }
+}

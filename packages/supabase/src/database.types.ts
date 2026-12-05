@@ -298,6 +298,7 @@ export type Database = {
           last_published_at: string | null
           map_url: string | null
           opening_hours_i18n: NonNullable<Json>
+          published_content: Json | null
           show_client_logos: boolean
           slogan_i18n: NonNullable<Json>
           updated_at: string
@@ -312,6 +313,7 @@ export type Database = {
           last_published_at?: string | null
           map_url?: string | null
           opening_hours_i18n?: NonNullable<Json>
+          published_content?: Json | null
           show_client_logos?: boolean
           slogan_i18n?: NonNullable<Json>
           updated_at?: string
@@ -325,6 +327,7 @@ export type Database = {
           last_published_at?: string | null
           map_url?: string | null
           opening_hours_i18n?: NonNullable<Json>
+          published_content?: Json | null
           show_client_logos?: boolean
           slogan_i18n?: NonNullable<Json>
           updated_at?: string

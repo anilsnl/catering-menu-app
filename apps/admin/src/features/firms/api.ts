@@ -4,7 +4,7 @@ import type { Json, RotateFirmQrResult } from "@cma/supabase";
 import tenant from "virtual:tenant";
 import { supabase } from "../../supabase.ts";
 import type { AdminUser } from "../admins/logic.ts";
-import { firmValues, type FirmValue } from "./logic.ts";
+import { firmInsertValues, firmUpdateValues, type FirmValue } from "./logic.ts";
 
 const FIRM_COLUMNS =
   "id, name, slug, package_id, quota, cutoff_time, delivery_time, logo_path, qr_token, short_code, is_active";
@@ -83,10 +83,14 @@ export async function activeEmployeeCount(firmId: string): Promise<number> {
   return count ?? 0;
 }
 
-/** Yeni firma ya da güncelleme; kaydedilen satırı döner (QR token ve kod sunucuda üretilir). */
+/**
+ * Creates a firm (`id` null) or updates one, and returns the saved row. The server generates the QR token and
+ * the firm code; an update never sends the address, which is locked after the first save (#99).
+ */
 export async function saveFirm(id: string | null, value: FirmValue): Promise<FirmRow> {
-  const values = firmValues(value);
-  const q = id ? supabase.from("firms").update(values).eq("id", id) : supabase.from("firms").insert(values);
+  const q = id
+    ? supabase.from("firms").update(firmUpdateValues(value)).eq("id", id)
+    : supabase.from("firms").insert(firmInsertValues(value));
   const { data, error } = await q.select(FIRM_COLUMNS).single();
   if (error) throw error;
   return data;

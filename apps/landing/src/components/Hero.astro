@@ -1,0 +1,126 @@
+---
+import type { T } from "../i18n.ts";
+import type { LandingView } from "../lib/view.ts";
+
+interface Props {
+  view: LandingView;
+  t: T;
+  heading: string;
+  /** Target of the "Contact us" button (when there is no WhatsApp) */
+  contactHref: string | null;
+}
+const { view, t, heading, contactHref } = Astro.props;
+
+// Without published slides: a single image-less slide (plate background) with default text
+const slides = view.slides.length
+  ? view.slides
+  : [{ src: "", srcset: "", title: t("landing.site.hero.fallbackTitle"), subtitle: t("landing.site.hero.fallbackText") }];
+const count = slides.length;
+// Viewport width minus 32 px of margin; at most 1200 px
+const SIZES = "(max-width: 1232px) calc(100vw - 32px), 1200px";
+---
+
+<section
+  class="lp-hero"
+  data-slider
+  aria-roledescription={count > 1 ? t("landing.site.hero.carousel") : undefined}
+  aria-label={t("landing.site.hero.label")}
+>
+  <h1 class="lp-hero__eyebrow">{heading}</h1>
+  <div class="lp-hero__slides" id="lp-hero-slides" data-slides aria-live="off">
+    {
+      slides.map((s, i) => (
+        <div
+          class="lp-hero__slide"
+          data-slide
+          role={count > 1 ? "group" : undefined}
+          aria-roledescription={count > 1 ? t("landing.site.hero.slide") : undefined}
+          aria-label={count > 1 ? t("landing.site.hero.slideOf", { n: i + 1, count }) : undefined}
+          hidden={i > 0}
+        >
+          {s.src ? (
+            <img
+              class="lp-hero__img"
+              src={s.src}
+              srcset={s.srcset}
+              sizes={SIZES}
+              width="1200"
+              height="675"
+              alt=""
+              loading={i === 0 ? "eager" : "lazy"}
+              fetchpriority={i === 0 ? "high" : undefined}
+              decoding={i === 0 ? "sync" : "async"}
+            />
+          ) : (
+            <span class="lp-hero__img lp-hero__img--plate" aria-hidden="true" />
+          )}
+          {s.title ? <p class="lp-hero__title">{s.title}</p> : null}
+          {s.subtitle ? <p class="lp-hero__sub">{s.subtitle}</p> : null}
+        </div>
+      ))
+    }
+  </div>
+  <div class="lp-hero__cta">
+    {
+      view.whatsapp ? (
+        <a class="lp-btn lp-btn--wa lp-btn--lg" href={view.whatsapp} rel="noopener">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+            <path d="M4 20l1.4-4A8 8 0 1 1 8 18.6L4 20z" />
+          </svg>
+          {t("landing.site.hero.whatsapp")}
+        </a>
+      ) : contactHref ? (
+        <a class="lp-btn lp-btn--accent lp-btn--lg" href={contactHref}>
+          {t("landing.site.hero.contact")}
+        </a>
+      ) : null
+    }
+    {
+      view.featured.length ? (
+        <a class="lp-btn lp-btn--glass lp-btn--lg" href="#dishes">
+          {t("landing.site.hero.dishes")}
+        </a>
+      ) : null
+    }
+  </div>
+  {
+    count > 1 && (
+      <div class="lp-hero__controls glass" data-controls hidden role="group" aria-label={t("landing.site.hero.controls")}>
+        <button type="button" class="lp-ctl" data-prev aria-controls="lp-hero-slides" aria-label={t("landing.site.hero.prev")}>
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="2" /></svg>
+        </button>
+        {slides.map((_, i) => (
+          <button
+            type="button"
+            class="lp-dot"
+            data-go={i}
+            aria-controls="lp-hero-slides"
+            aria-label={t("landing.site.hero.goTo", { n: i + 1 })}
+            aria-current={i === 0 ? "true" : undefined}
+          />
+        ))}
+        <span class="lp-hero__count" data-count aria-hidden="true">{`1 / ${count}`}</span>
+        <button type="button" class="lp-ctl" data-next aria-controls="lp-hero-slides" aria-label={t("landing.site.hero.next")}>
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" /></svg>
+        </button>
+        <button
+          type="button"
+          class="lp-ctl lp-ctl--toggle"
+          data-toggle
+          aria-controls="lp-hero-slides"
+          aria-label={t("landing.site.hero.pause")}
+          data-label-pause={t("landing.site.hero.pause")}
+          data-label-play={t("landing.site.hero.play")}
+        >
+          <svg class="lp-ctl__pause" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1" width="3" height="10" rx="1" fill="currentColor" /><rect x="7" y="1" width="3" height="10" rx="1" fill="currentColor" /></svg>
+          <svg class="lp-ctl__play" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 1.5v9l7.5-4.5z" fill="currentColor" /></svg>
+        </button>
+      </div>
+    )
+  }
+</section>
+
+<script>
+  import { mountSliders } from "../scripts/slider.ts";
+  mountSliders();
+</script>

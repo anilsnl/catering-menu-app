@@ -1,0 +1,49 @@
+---
+import tenant from "virtual:tenant";
+import { nativeName, type T } from "../i18n.ts";
+import { pathFor } from "../lib/seo.ts";
+
+interface Props {
+  lang: string;
+  t: T;
+  loginUrl: string;
+}
+const { lang, t, loginUrl } = Astro.props;
+const { locales, defaultLocale } = tenant.i18n;
+---
+
+<header class="lp-top">
+  <nav class="lp-nav glass" aria-label={t("landing.site.nav.label")}>
+    <a class="lp-brand" href={pathFor(lang, defaultLocale)}>
+      {/* Square brand icon (favicon) + name; a horizontal logo does not fit narrow screens */}
+      {tenant.brand.favicon ? (
+        <img class="lp-brand__logo" src={tenant.brand.favicon} alt="" width="34" height="34" />
+      ) : null}
+      <span class="lp-brand__name">{tenant.name}</span>
+      <span class="visually-hidden"> {t("landing.site.nav.home")}</span>
+    </a>
+    <div class="lp-nav__end">
+      {
+        locales.length > 1 && (
+          <ul class="lp-langs" aria-label={t("landing.site.nav.language")}>
+            {locales.map((l) => (
+              <li>
+                <a
+                  class="lp-lang"
+                  href={pathFor(l, defaultLocale)}
+                  hreflang={l}
+                  lang={l}
+                  aria-current={l === lang ? "page" : undefined}
+                >
+                  <span aria-hidden="true">{l.toUpperCase()}</span>
+                  <span class="visually-hidden">{nativeName(l)}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        )
+      }
+      <a class="lp-btn lp-btn--glass lp-login" href={loginUrl}>{t("landing.site.nav.login")}</a>
+    </div>
+  </nav>
+</header>
