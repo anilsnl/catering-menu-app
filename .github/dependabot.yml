@@ -1,0 +1,37 @@
+# Dependency updates (#146). Workflows pin actions to commit SHAs; Dependabot moves the SHA and its `# vX.Y.Z`
+# comment together. A cooldown leaves new releases alone for a week, so a hijacked release is usually yanked before it
+# is proposed here.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]
+        update-types: [minor, patch]
+    commit-message:
+      prefix: "deps(actions)"
+
+  # Dependabot's npm ecosystem reads pnpm 9 lockfiles and updates pnpm-lock.yaml. One grouped PR per week for minor
+  # and patch updates; every major update gets its own PR.
+  - package-ecosystem: npm
+    directories: ["/", "/apps/*", "/packages/*"]
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    groups:
+      npm-minor-and-patch:
+        patterns: ["*"]
+        update-types: [minor, patch]
+    ignore:
+      # TypeScript stays on 5.9 until typescript-eslint and astro check support TS 7 (CLAUDE.md › Commands).
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+    commit-message:
+      prefix: "deps"

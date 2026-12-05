@@ -21,6 +21,13 @@ GitHub Actions › Tenant deploy (workflow_dispatch: tenant, targets, dry_run; "
 
 `.github/workflows/deploy-tenant.yml` (#32): bir iş başarısızsa sonrakiler çalışmaz (başarısız migration'da site deploy'u yok); secret'lar yalnızca environment'lı işlerde ve yalnızca kullanan adımın `env`'inde; aksiyonlar commit SHA'sına, Supabase CLI ve wrangler sürüme sabit; `permissions` iş başına en dar; girdiler betiğe değil `env`'e yazılır ve `infra/scripts/deploy-plan.ts` ile doğrulanır; deploy yalnızca `main`'den. Kurulum script'leri: `infra/scripts/provision-*.ts` (aşağıda).
 
+All workflows (`ci.yml`, `backup.yml`, `deploy-tenant.yml`) follow the same supply-chain rules (#146), enforced by
+`infra/scripts/lib/workflows.test.ts`: actions pinned to a full commit SHA with a `# vX.Y.Z` comment and kept current by
+Dependabot (`.github/dependabot.yml`, weekly, 7-day cooldown, also npm); `persist-credentials: false` on every
+checkout; `permissions: {}` at workflow level and the narrowest set per job; secrets reach steps only through `env`; no
+shared cache (`actions/cache`, `setup-node` `cache:`) in a job that can read secrets; the backup hands the database
+password to the Supabase CLI through `PGPASSWORD` (masked), never on a command line.
+
 ## Alan adları
 
 | Host | Pages projesi | Not |
