@@ -33,5 +33,8 @@ updates:
       # TypeScript stays on 5.9 until typescript-eslint and astro check support TS 7 (CLAUDE.md › Commands).
       - dependency-name: typescript
         update-types: ["version-update:semver-major"]
+      # The runtime is Node 22 (engines, CI); the types follow the runtime's major, not the newest Node release.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
     commit-message:
       prefix: "deps"
