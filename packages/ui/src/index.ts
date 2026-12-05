@@ -40,4 +40,5 @@ export {
 export { Stepper, type StepperProps } from "./components/Stepper.tsx";
 export { Switch, type SwitchProps } from "./components/Switch.tsx";
 export { TextField, type TextFieldProps } from "./components/TextField.tsx";
+export { NARROW_QUERY, useMediaQuery, useNarrow } from "./hooks.ts";
 export { avatarColor, initials } from "./util.ts";

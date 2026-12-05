@@ -33,6 +33,8 @@ export const dbErrorHints = [
   "source_empty",
   // #12 yemek kütüphanesi
   "dish_inactive",
+  // #77 firma kodu
+  "short_code_readonly",
 ] as const;
 export type DbErrorHint = (typeof dbErrorHints)[number];
 
@@ -144,3 +146,17 @@ export type FirmLoginInfo =
   | { ok: true; firm: { name: string; slug: string; logo_path: string | null }; kvkk_url: string | null }
   | { ok: false; error: "invalid" }
   | { ok: false; error: "inactive"; firm: { name: string } };
+
+/**
+ * `firm_code_login` dönüşü: firma kodundan giriş adresi, oturum açmadan (#77). Başarılıysa istemci
+ * `/<slug>?q=<qr_token>` adresine gider. Hata biçimi `firm_login_info` ile aynı; ek olarak IP başına
+ * hatalı deneme sınırı (`locked`, `retry_after` saniye).
+ */
+export type FirmCodeLogin =
+  | { ok: true; slug: string; qr_token: string }
+  | { ok: false; error: "invalid" }
+  | { ok: false; error: "inactive"; firm: { name: string } }
+  | { ok: false; error: "locked"; retry_after: number };
+
+/** `rotate_firm_qr` dönüşü: yeni QR token ve yeni firma kodu; eskileri geçersiz (#15, #77). */
+export type RotateFirmQrResult = { qr_token: string; short_code: string };

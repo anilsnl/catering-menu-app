@@ -1,25 +1,21 @@
-import { createFormatters } from "@cma/i18n";
-import { useTranslation } from "@cma/i18n/react";
 import { useMemo } from "react";
-import tenant from "virtual:tenant";
+import { useText as useBaseText } from "../../shared/useText.ts";
 import type { AdminUser } from "./logic.ts";
 
-/** Sözlük, aktif dil ve tarih biçimi (Intl, tenant saat dilimi). */
+/** Ortak metin kancası (`shared/useText.ts`) + yöneticiler ekranının biçimleri. */
 export function useText() {
-  const { t, i18n } = useTranslation();
-  const lang = i18n.resolvedLanguage ?? i18n.language;
-  return useMemo(() => {
-    const fmt = createFormatters(lang, tenant.timezone);
-    return {
-      t,
-      lang,
+  const base = useBaseText();
+  return useMemo(
+    () => ({
+      ...base,
       /** Ad yoksa e-posta. */
       nameOf: (u: Pick<AdminUser, "full_name" | "email">) => u.full_name?.trim() || u.email,
-      /** "Davet bekliyor" ya da "Son giriş: 4 Ara 2026 10:30" (tenant saat dilimi). */
+      /** "Son giriş: 4 Ara 2026 10:30" (tenant saat dilimi). */
       lastSignIn: (iso: string) =>
-        t("admin.admins.lastSignIn", {
-          date: fmt.date(new Date(iso), { dateStyle: "medium", timeStyle: "short" }),
+        base.t("admin.admins.lastSignIn", {
+          date: base.fmt.date(new Date(iso), { dateStyle: "medium", timeStyle: "short" }),
         }),
-    };
-  }, [t, lang]);
+    }),
+    [base],
+  );
 }

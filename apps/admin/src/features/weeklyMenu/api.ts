@@ -2,7 +2,7 @@
 // buradaki fonksiyonlar hata olursa Supabase hatasını fırlatır, ekran `errorKey` ile mesaja çevirir.
 import type { I18nText } from "@cma/i18n";
 import { supabase } from "../../supabase.ts";
-import type { PackageRule } from "./warnings.ts";
+import type { RuleInput } from "../../shared/menuRules.ts";
 import { addDays, type DayOverrides, type IsoDate } from "./week.ts";
 
 export type Category = { id: number; key: string; name_i18n: I18nText; sort: number };
@@ -32,7 +32,7 @@ export type WeekData = {
   menu: WeeklyMenu | null;
   items: MenuItem[];
   overrides: DayOverrides;
-  rules: PackageRule[];
+  rules: RuleInput[];
   /** Gün → menü kapanışı (ISO zaman). Yayındaki menüde bu andan sonra gün kilitlenir. */
   deadlines: Record<IsoDate, string>;
 };
@@ -91,7 +91,7 @@ export async function loadWeek(packageId: string, monday: IsoDate): Promise<Week
     menu,
     items,
     overrides: Object.fromEntries((check(days) ?? []).map((d) => [d.day, d.is_open])),
-    rules: (check(rules) ?? []) as PackageRule[],
+    rules: (check(rules) ?? []) as RuleInput[],
     deadlines: Object.fromEntries((check(deadlines) ?? []).map((d) => [d.day, d.deadline])),
   };
 }
