@@ -499,7 +499,7 @@ test("ileri tarihli menüdeki yemek pasife alınırken uyarı verilir; fotoğraf
 
   await card(page, "Sütlaç").getByRole("button").click();
   await expect(
-    page.getByRole("dialog", { name: "Yemeği düzenle" }).getByText(/tarihli menüde\. Pasife alırken/),
+    page.getByRole("dialog", { name: "Yemeği düzenle" }).getByText("tarihli menüde. Pasife alırken"),
   ).toBeVisible();
 });
 
@@ -549,7 +549,7 @@ test("ekran görüntüleri (gözle kontrol için)", async ({ page }, info) => {
 
 const P_STD = "00000000-0000-0000-0000-00000000a001";
 const P_PRE = "00000000-0000-0000-0000-00000000a002";
-/** Sütlaç (d2): locked today (5 choices); tomorrow published on Standart (2 choices) and draft on Premium. */
+/** Rice pudding (d2): locked today (5 choices); tomorrow published on Standart (2 choices) and draft on Premium. */
 const USAGE: Record<string, Usage[]> = {
   d2: [
     {
@@ -584,7 +584,7 @@ const longDay = (iso: string) =>
   );
 const choiceDialog = (page: Page) => page.getByRole("dialog", { name: "Sütlaç ileri tarihli menülerde" });
 
-/** Opens Sütlaç for editing, turns it inactive and saves; returns the edit panel once the dialog is up. */
+/** Opens the rice pudding (d2) for editing, turns it inactive and saves; returns the edit panel once the dialog is up. */
 async function deactivateSutlac(page: Page) {
   await card(page, "Sütlaç").getByRole("button").click();
   const panel = page.getByRole("dialog", { name: "Yemeği düzenle" });
