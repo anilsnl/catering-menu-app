@@ -37,8 +37,14 @@ export const dbErrorHints = [
   "short_code_readonly",
   // #100 geçmiş gün kilidi
   "past_day",
+  // #151 a day's open/closed state locks at its first cutoff
+  "day_locked",
   // #99 firma adresi kilidi
   "slug_readonly",
+  // #152 anonymized employees are read-only; anonymized_at is written only by anonymize_employee
+  "anonymized_readonly",
+  // #144 sign_out_employee (with "not_found" above)
+  "forbidden",
 ] as const;
 export type DbErrorHint = (typeof dbErrorHints)[number];
 
@@ -86,6 +92,13 @@ export type EmployeeDish = {
   allergens: string[];
 };
 
+/** A choice removed by a menu change: the dish is no longer on that day's menu, so the employee can choose again. */
+export type EmployeeRemovedSelection = {
+  category_id: number;
+  dish: { id: string; name_i18n: I18nText };
+  removed_at: string;
+};
+
 /** `employee_week` dönüşü: firmanın paketinin yayınlanmış haftalık menüsü ve çalışanın seçimleri. */
 export type EmployeeWeekResult =
   | {
@@ -103,7 +116,13 @@ export type EmployeeWeekResult =
         is_open: boolean;
         deadline: string;
         items: { category_id: number; dish: EmployeeDish }[];
+        /** Choices that count: on the published menu, on a service day (#151). */
         selections: { category_id: number; dish_id: string }[];
+        /**
+         * Choices an admin's menu change removed while the day was still open (#151). Shown until the employee
+         * chooses again in that category or clears it (`employee_select` with a null dish), or the cutoff passes.
+         */
+        removed_selections: EmployeeRemovedSelection[];
       }[];
     }
   | Fail<"session_invalid">;

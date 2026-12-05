@@ -27,6 +27,7 @@
         "reset": "{{date}} varsayılana döndü ({{state}}).",
         "saveError": "{{date}} kaydedilemedi, eski hâline döndü.",
         "pastError": "{{date}} geçmiş bir gün; servis durumu değiştirilemez.",
+        "lockedError": "{{date}} için ilk kapanış saati geçti; servis durumu artık değiştirilemez.",
         "overrides": "Bu aydaki istisnalar",
         "noOverrides": "Bu ay bütün günler varsayılan.",
         "note": "Not",

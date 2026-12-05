@@ -1,10 +1,12 @@
 import { Button, Chip, DishImage, GlassPanel, SearchField } from "@cma/ui";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { Category, Dish } from "./api.ts";
 import { DishTags, dishThumb } from "./DayColumn.tsx";
 import { matchesQuery } from "./search.ts";
 import type { Text } from "./useText.ts";
 import type { IsoDate } from "./week.ts";
+
+const SEARCH_ID = "wm-picker-search";
 
 export type PickerTarget = { day: IsoDate; categoryId: number };
 
@@ -20,6 +22,8 @@ type Props = {
   /** Hedef kategoride kaç kalem var / kural kaç istiyor. */
   progress: { count: number; expected: number | null };
   feedback: PickerFeedback;
+  /** Given when the library failed to load: offers to load it again. */
+  onRetry?: () => void;
   onPick: (dish: Dish) => void;
   onClose: () => void;
   tx: Text;
@@ -33,6 +37,7 @@ export function PickerPanel({
   onDay,
   progress,
   feedback,
+  onRetry,
   onPick,
   onClose,
   tx,
@@ -57,6 +62,14 @@ export function PickerPanel({
   }, [library, category, query, tx]);
 
   const targetCategory = categories.find((c) => c.id === target?.categoryId);
+
+  // A retry that succeeds removes the retry button: continue in the search field instead of on <body>.
+  const retrying = useRef(false);
+  useEffect(() => {
+    if (!library || !retrying.current) return;
+    retrying.current = false;
+    document.getElementById(SEARCH_ID)?.focus();
+  }, [library]);
 
   return (
     <GlassPanel
@@ -104,6 +117,7 @@ export function PickerPanel({
         </p>
       ) : null}
       <SearchField
+        id={SEARCH_ID}
         label={tx.t("admin.weeklyMenu.picker.search")}
         placeholder={tx.t("admin.weeklyMenu.picker.search")}
         value={query}
@@ -130,6 +144,17 @@ export function PickerPanel({
             ? null
             : tx.t("common.loading")}
       </p>
+      {!library && onRetry ? (
+        <Button
+          className="wm-picker__retry"
+          onClick={() => {
+            retrying.current = true;
+            onRetry();
+          }}
+        >
+          {tx.t("common.retry")}
+        </Button>
+      ) : null}
       {library && list.length === 0 ? (
         <p className="secondary">{tx.t("admin.weeklyMenu.picker.empty")}</p>
       ) : null}

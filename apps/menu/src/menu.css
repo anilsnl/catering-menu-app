@@ -84,6 +84,12 @@
   color: var(--label-secondary);
   font: var(--text-subhead);
 }
+/* Storage blocked (#166): the shared disabled style dims both colour and opacity (about 1.7:1). Here the label
+   is referred to by the note below it, so it stays readable: one level of dimming, secondary label colour. */
+.menu-remember.cma-switch--disabled .cma-switch__label {
+  color: var(--label-secondary);
+  opacity: 1;
+}
 
 .menu-link {
   align-self: flex-start;
@@ -188,6 +194,11 @@
   background: var(--tone-danger-soft);
   color: var(--tone-danger);
   font: var(--text-subhead);
+}
+.menu-live--neutral {
+  margin: 0;
+  background: var(--tone-neutral-soft);
+  color: var(--tone-neutral);
 }
 
 .menu-category {
@@ -396,13 +407,14 @@
   border-radius: var(--radius-sm);
   background: var(--tone-danger-soft);
 }
-/* Same look as a disabled button; it stays focusable (see DishDetail) */
-.menu-detail__choose[aria-disabled="true"] {
-  border-color: transparent;
-  background: var(--fill-subtle);
-  color: var(--label-disabled);
-  box-shadow: none;
-  cursor: not-allowed;
+.menu-detail__note {
+  margin: 0 0 var(--space-3);
+  color: var(--label-secondary);
+  font: var(--text-subhead);
+  text-align: center;
+}
+.menu-detail__note:empty {
+  margin: 0;
 }
 .menu-detail__others-title {
   margin: 0 0 var(--space-2);

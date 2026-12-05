@@ -1,0 +1,8 @@
+{
+  "menu": {
+    "weekRefresh": {
+      "checking": "The connection dropped. Checking your choice…",
+      "unconfirmed": "No connection: we couldn't confirm whether your choice was saved. Choose it again once you're back online."
+    }
+  }
+}

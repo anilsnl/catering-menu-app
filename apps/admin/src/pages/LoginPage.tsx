@@ -18,14 +18,16 @@ export function LoginPage() {
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
+  const sentMessage = useRef<HTMLParagraphElement>(null);
   const shownMode = useRef(mode);
 
-  // Login, "forgot password" and "sent" are views on one route, so RouteAnnouncer does not run. Move focus to the
-  // new view's heading: the button that was pressed is gone, and focus would otherwise fall to <body>.
+  // Login, "forgot password" and "sent" are views on one route, so RouteAnnouncer does not run. The button that was
+  // pressed is gone, so move focus into the new view instead of letting it fall to <body>: to its heading, or for
+  // "sent" to the result itself, which is then read once (a live region changing as focus moves is often cut off).
   useEffect(() => {
     if (shownMode.current === mode) return;
     shownMode.current = mode;
-    heading.current?.focus();
+    (mode === "sent" ? sentMessage : heading).current?.focus();
   }, [mode]);
 
   if (auth.status === "ready") return <Navigate to={homeFor(auth.role)} replace />;
@@ -71,14 +73,16 @@ export function LoginPage() {
   if (mode === "forgot" || mode === "sent") {
     return (
       <AuthLayout title={t("admin.auth.forgotTitle")} headingRef={heading}>
-        {/* The same element in both views; only its text changes, so screen readers announce the result. */}
-        <p className="secondary" role="status">
-          {mode === "sent" ? t("admin.auth.resetSent") : t("admin.auth.forgotBody")}
-        </p>
         {mode === "sent" ? (
-          <Button onClick={() => setMode("login")}>{t("admin.auth.backToLogin")}</Button>
+          <>
+            <p ref={sentMessage} tabIndex={-1} className="secondary admin-auth__result">
+              {t("admin.auth.resetSent")}
+            </p>
+            <Button onClick={() => setMode("login")}>{t("admin.auth.backToLogin")}</Button>
+          </>
         ) : (
           <form className="admin-form" onSubmit={(e) => void forgot(e)} noValidate>
+            <p className="secondary">{t("admin.auth.forgotBody")}</p>
             <TextField
               label={t("admin.auth.email")}
               type="email"

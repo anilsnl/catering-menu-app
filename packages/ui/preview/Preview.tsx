@@ -102,6 +102,7 @@ export function Preview() {
   const [panel, setPanel] = useState(false);
   const [sheetDish, setSheetDish] = useState<string | null>(null);
   const [guide, setGuide] = useState(false);
+  const [inactiveClicks, setInactiveClicks] = useState(0);
   const sheetTitle = useRef<HTMLHeadingElement>(null);
   const shownDish = useRef(sheetDish);
 
@@ -143,6 +144,15 @@ export function Preview() {
               </Button>
               <Button variant="primary" disabled>
                 Devre dışı
+              </Button>
+              {/* Inactive but focusable (e.g. while saving); counts clicks so a test can check they are ignored. */}
+              <Button
+                variant="primary"
+                aria-disabled
+                data-clicks={inactiveClicks}
+                onClick={() => setInactiveClicks((n) => n + 1)}
+              >
+                {"Kaydediliyor"}
               </Button>
             </div>
             <div className="pv-row">

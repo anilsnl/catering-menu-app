@@ -27,6 +27,7 @@
         "reset": "{{date}} is back to default ({{state}}).",
         "saveError": "{{date}} could not be saved and was restored.",
         "pastError": "{{date}} is in the past; its service status cannot be changed.",
+        "lockedError": "The first cutoff for {{date}} has passed; its service status can no longer be changed.",
         "overrides": "Exceptions this month",
         "noOverrides": "Every day this month follows the default.",
         "note": "Note",

@@ -147,6 +147,10 @@
   margin: 0;
   font: var(--text-title);
 }
+/* The "sent" result, focused from script so it is read out (LoginPage); not interactive, so no ring */
+.admin-auth__result:focus {
+  outline: none;
+}
 .admin-form {
   display: flex;
   flex-direction: column;

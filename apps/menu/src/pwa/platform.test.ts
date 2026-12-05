@@ -83,7 +83,11 @@ describe("installOffer", () => {
   };
   const store = () => {
     const m = new Map<string, string>();
-    return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) };
+    return {
+      persistent: true,
+      getItem: (k: string) => m.get(k) ?? null,
+      setItem: (k: string, v: string) => void m.set(k, v),
+    };
   };
 
   it("is not offered before the moment (sign-in or first selection)", () => {
@@ -123,5 +127,14 @@ describe("installOffer", () => {
     const s = store();
     s.setItem("cma.install.done", "1");
     expect(installOffer({ ...base, storage: s })).toBeNull();
+  });
+
+  it('is not offered when the browser blocks storage: it could not remember the user, nor "Not now" (#166)', () => {
+    const blocked = { ...store(), persistent: false };
+    expect(installOffer({ ...base, storage: blocked })).toBeNull();
+    expect(installOffer({ ...base, platform: "ios", canPrompt: false, storage: blocked })).toBeNull();
+    expect(
+      installOffer({ ...base, platform: "android-webview", canPrompt: false, storage: blocked }),
+    ).toBeNull();
   });
 });

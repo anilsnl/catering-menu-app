@@ -100,8 +100,8 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
-          anonymized_at?: string | null
-          created_at?: string
+          anonymized_at?: never
+          created_at?: never
           firm_id: string
           first_name: string
           id?: string
@@ -109,19 +109,19 @@ export type Database = {
           last_name: string
           last_name_key?: never
           phone_last4: string
-          updated_at?: string
+          updated_at?: never
         }
         Update: {
-          anonymized_at?: string | null
-          created_at?: string
+          anonymized_at?: never
+          created_at?: never
           firm_id?: string
           first_name?: string
-          id?: string
+          id?: never
           is_active?: boolean
           last_name?: string
           last_name_key?: never
           phone_last4?: string
-          updated_at?: string
+          updated_at?: never
         }
         Relationships: [
           {
@@ -552,6 +552,7 @@ export type Database = {
           employee_id: string
           firm_id: string
           id: string
+          package_id: string
           updated_at: string
         }
         ComputedFields: never
@@ -563,6 +564,7 @@ export type Database = {
           employee_id: string
           firm_id: string
           id?: string
+          package_id: string
           updated_at?: string
         }
         Update: {
@@ -573,6 +575,7 @@ export type Database = {
           employee_id?: string
           firm_id?: string
           id?: string
+          package_id?: string
           updated_at?: string
         }
         Relationships: [
@@ -687,6 +690,7 @@ export type Database = {
           package_id: string
           published_at: string | null
           status: string
+          unpublished_at: string | null
           updated_at: string
           week_start: string
         }
@@ -697,6 +701,7 @@ export type Database = {
           package_id: string
           published_at?: string | null
           status?: string
+          unpublished_at?: string | null
           updated_at?: string
           week_start: string
         }
@@ -706,6 +711,7 @@ export type Database = {
           package_id?: string
           published_at?: string | null
           status?: string
+          unpublished_at?: string | null
           updated_at?: string
           week_start?: string
         }
@@ -844,6 +850,7 @@ export type Database = {
         }
         Returns: Json
       }
+      employee_selection_impact: { Args: { p_employee_id: string }; Returns: number }
       employee_week: {
         Args: { p_token: string; p_week_start: string }
         Returns: Json
@@ -859,6 +866,7 @@ export type Database = {
           selected_employees: number
         }[]
       }
+      firm_selection_impact: { Args: { p_firm_id: string }; Returns: number }
       grant_admin: {
         Args: { p_email: string; p_firm_id?: string; p_full_name?: string; p_role: string }
         Returns: Json
@@ -883,6 +891,7 @@ export type Database = {
         Args: { p_day: string; p_package_id: string }
         Returns: string
       }
+      menu_item_selection_impact: { Args: { p_menu_item_id: string }; Returns: number }
       monthly_reconciliation: {
         Args: { p_firm_id: string; p_month: string }
         Returns: {
@@ -972,10 +981,12 @@ export type Database = {
         Args: { p_month: string }
         Returns: { day: string; is_open: boolean; note: string | null; source: string }[]
       }
+      service_day_selection_impact: { Args: { p_day: string }; Returns: number }
       set_firm_logo: {
         Args: { p_firm_id: string; p_key: string }
         Returns: undefined
       }
+      sign_out_employee: { Args: { p_employee_id: string }; Returns: number }
       unused_images: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -984,6 +995,13 @@ export type Database = {
           image_key: string
           last_created: string
           objects: number
+        }[]
+      }
+      weekly_menu_selection_impact: {
+        Args: { p_weekly_menu_id: string }
+        Returns: {
+          off_menu: number
+          on_menu: number
         }[]
       }
     }

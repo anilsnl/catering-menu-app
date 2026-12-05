@@ -12,9 +12,9 @@ export type GlassPanelProps = {
    * content in place, it moves focus here so the new title is announced (WCAG 2.4.3).
    */
   titleRef?: Ref<HTMLHeadingElement>;
-  /** Accessible name of the close button (from the dictionary). */
+  /** Kapat düğmesinin erişilebilir adı (sözlükten). */
   closeLabel: string;
-  /** `side`: panel from the right (desktop); `sheet`: bottom sheet (phone). */
+  /** `side`: sağdan açılan panel (masaüstü), `sheet`: alttan açılan sayfa (mobil). */
   variant?: "side" | "sheet";
   children: ReactNode;
   footer?: ReactNode;
@@ -25,6 +25,10 @@ export type GlassPanelProps = {
  * Returns focus to the element that opened the panel, unless it was deliberately moved elsewhere while closing
  * (e.g. a route change focusing the new heading): only when focus was lost or is still inside the panel.
  */
+/** Elements that can be the panel's initial focus: real controls, not containers. */
+const CONTROL = 'a[href], button, input, select, textarea, [tabindex="0"]';
+const CLOSE = "cma-panel__close";
+
 function restoreFocus(dialog: HTMLDialogElement, opener: HTMLElement | null) {
   const active = document.activeElement;
   if (!active || active === document.body || dialog.contains(active)) opener?.focus();
@@ -89,7 +93,14 @@ export function GlassPanel({
     if (!dialog) return;
     if (open && !dialog.open) {
       opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      // The browser focuses the first focusable element. That would be the title (focusable from script, no visible
+      // ring) or, in Chrome, a scrollable container. Start on a control instead: the close button, unless the
+      // browser already picked one. Screens that want another control focus it after opening.
+      const heading = dialog.querySelector<HTMLElement>(".cma-panel__title");
+      heading?.removeAttribute("tabindex");
       dialog.showModal();
+      heading?.setAttribute("tabindex", "-1");
+      if (!document.activeElement?.matches(CONTROL)) dialog.querySelector<HTMLElement>(`.${CLOSE}`)?.focus();
     } else if (!open && dialog.open) {
       dialog.close();
     }
@@ -116,8 +127,8 @@ export function GlassPanel({
       aria-labelledby={titleId}
       className={cx("cma-panel", `cma-panel--${variant}`, className)}
       onClose={() => {
-        // The close event arrives in a later task. If the panel was reopened meanwhile (quick reselection), this
-        // late event must not close the new session (#97).
+        // close olayı bir sonraki görevde gelir. Panel bu arada yeniden açıldıysa (hızlı yeniden
+        // seçim) bu gecikmiş olay yeni oturumu kapatmamalı (#97).
         if (ref.current?.open) return;
         if (ref.current) restoreFocus(ref.current, opener.current);
         opener.current = null;
@@ -132,6 +143,7 @@ export function GlassPanel({
           <IconButton
             label={closeLabel}
             icon={<CloseIcon />}
+            className={CLOSE}
             variant="plain"
             onClick={() => ref.current?.close()}
           />

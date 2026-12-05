@@ -1,5 +1,6 @@
 // PWA layer above the app (#24): per-firm manifest, offline screen, update notice and install card. The card
 // and the iOS guide are lazy-loaded (menu initial load budget).
+import { safeStorage } from "@cma/config/storage";
 import { useTranslation } from "@cma/i18n/react";
 import { Button } from "@cma/ui";
 import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -41,7 +42,7 @@ export function PwaLayer() {
           standalone: isStandalone(window),
           platform: installPlatform(navigator.userAgent, navigator.maxTouchPoints),
           canPrompt: prompt !== null,
-          storage: localStorage,
+          storage: safeStorage("local"),
           now: openedAt,
         })
       : null;

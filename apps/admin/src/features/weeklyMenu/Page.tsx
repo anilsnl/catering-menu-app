@@ -83,6 +83,7 @@ export default function WeeklyMenuPage() {
   const [library, setLibrary] = useState<Dish[] | null>(null);
   const [picker, setPicker] = useState<PickerTarget | null>(null);
   const [pickerFeedback, setPickerFeedback] = useState<PickerFeedback>(NO_FEEDBACK);
+  const [libraryFailed, setLibraryFailed] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [openMenu, setOpenMenu] = useState<string | null>(null);
   const [showAllWarnings, setShowAllWarnings] = useState(false);
@@ -204,15 +205,24 @@ export default function WeeklyMenuPage() {
 
   const showPickerError = (error: string) => setPickerFeedback({ message: "", error });
 
+  const loadLibrary = () => {
+    setPickerFeedback(NO_FEEDBACK);
+    api
+      .loadLibrary()
+      .then((dishes) => {
+        setLibrary(dishes);
+        setLibraryFailed(false);
+      })
+      .catch((e) => {
+        setLibraryFailed(true);
+        showPickerError(t(errorKey(e)));
+      });
+  };
+
   const openPicker = (day: IsoDate, categoryId: number) => {
     setPicker({ day, categoryId });
     setPickerFeedback(NO_FEEDBACK);
-    if (!library) {
-      api
-        .loadLibrary()
-        .then(setLibrary)
-        .catch((e) => showPickerError(t(errorKey(e))));
-    }
+    if (!library) loadLibrary();
   };
 
   const closePicker = () => {
@@ -228,6 +238,8 @@ export default function WeeklyMenuPage() {
 
   // Results of a pick stay inside the picker: the page's status and alert regions are inert behind it.
   const pick = (dish: Dish) => {
+    // `run` ignores a second action while one is in flight; keep the first one's feedback in that case.
+    if (busy.current) return;
     setPickerFeedback(NO_FEEDBACK);
     return run(async () => {
       if (!picker || !packageId || !data) return;
@@ -563,6 +575,7 @@ export default function WeeklyMenuPage() {
         onDay={onDay}
         progress={{ count: pickerGroup.length, expected: pickerExpected }}
         feedback={pickerFeedback}
+        onRetry={libraryFailed ? loadLibrary : undefined}
         onPick={(d) => void pick(d)}
         onClose={closePicker}
         tx={tx}

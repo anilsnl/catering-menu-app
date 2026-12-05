@@ -13,7 +13,8 @@ insert into public.profiles (user_id, role) values
   ('00000000-0000-0000-0000-0000000000b1', 'firm_admin');
 insert into public.packages (id, name_i18n) values ('00000000-0000-0000-0000-00000000a001', '{"tr":"Standart"}');
 insert into public.dishes (id, category_id, name_i18n) values
-  ('00000000-0000-0000-0000-00000000d001', (select id from public.categories where key = 'main'), '{"tr":"Nohut"}');
+  ('00000000-0000-0000-0000-00000000d001', (select id from public.categories where key = 'main'), '{"tr":"Nohut"}'),
+  ('00000000-0000-0000-0000-00000000d002', (select id from public.categories where key = 'soup'), '{"tr":"Mercimek"}');
 insert into public.firms (id, name, slug, package_id, quota) values
   ('00000000-0000-0000-0000-00000000f001', 'Aksoy Lojistik', 'test-aksoy', '00000000-0000-0000-0000-00000000a001', 10),
   ('00000000-0000-0000-0000-00000000f002', 'Deniz Tekstil', 'test-deniz', '00000000-0000-0000-0000-00000000a001', 10);
@@ -28,11 +29,17 @@ update public.tenant_settings set default_workdays = '{1,2,3,4,5}' where id;
 -- past-day lock (#100, #153): Saturday 1 May opened, Wednesday 19 May closed.
 insert into public.service_days (day, is_open, note) values ('2094-05-01', true, 'Telafi'), ('2094-05-19', false, 'Bayram')
   on conflict (day) do update set is_open = excluded.is_open;
+-- Selections count only for dishes on the published menu (#151).
+insert into public.weekly_menus (id, package_id, week_start, status) values
+  ('00000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-00000000a001', '2094-05-03', 'published');
+insert into public.menu_items (weekly_menu_id, day, category_id, dish_id) values
+  ('00000000-0000-0000-0000-0000000000b1', '2094-05-03', (select id from public.categories where key = 'main'), '00000000-0000-0000-0000-00000000d001'),
+  ('00000000-0000-0000-0000-0000000000b1', '2094-05-03', (select id from public.categories where key = 'soup'), '00000000-0000-0000-0000-00000000d002');
 set local app.bypass_selection_rules = 'on';
 insert into public.selections (employee_id, day, category_id, dish_id) values
   ('00000000-0000-0000-0000-00000000e001', '2094-05-03', (select id from public.categories where key = 'main'), '00000000-0000-0000-0000-00000000d001'),
   ('00000000-0000-0000-0000-00000000e002', '2094-05-03', (select id from public.categories where key = 'main'), '00000000-0000-0000-0000-00000000d001'),
-  ('00000000-0000-0000-0000-00000000e002', '2094-05-03', (select id from public.categories where key = 'soup'), '00000000-0000-0000-0000-00000000d001');
+  ('00000000-0000-0000-0000-00000000e002', '2094-05-03', (select id from public.categories where key = 'soup'), '00000000-0000-0000-0000-00000000d002');
 reset app.bypass_selection_rules;
 
 set local role authenticated;

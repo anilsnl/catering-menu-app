@@ -570,14 +570,19 @@ test("picker: closing returns focus to the slot, or to the last added dish once 
   await expect(actions(page, "Pazartesi", "Fırın tavuk")).toBeFocused();
 });
 
-test("picker: a failed library load is shown inside the picker (#119)", async ({ page }) => {
+test("picker: a failed library load is shown inside the picker and can be retried there (#119)", async ({
+  page,
+}) => {
   await setup(page);
+  let fail = true;
   await page.route(`${SUPABASE}/rest/v1/dishes*`, (route) =>
-    route.fulfill({
-      status: 500,
-      contentType: "application/json",
-      body: JSON.stringify({ message: "boom" }),
-    }),
+    fail
+      ? route.fulfill({
+          status: 500,
+          contentType: "application/json",
+          body: JSON.stringify({ message: "boom" }),
+        })
+      : route.fallback(),
   );
   await page.goto(`/haftalik-menu?hafta=${NEXT}`);
   await day(page, "Pazartesi").getByRole("button", { name: "Çorba: kütüphaneden seç" }).click();
@@ -585,6 +590,18 @@ test("picker: a failed library load is shown inside the picker (#119)", async ({
   await expect(picker.getByRole("alert")).toHaveText("İşlem tamamlanamadı. Tekrar dene.");
   await expect(picker.getByText("Yükleniyor…")).toHaveCount(0);
   await expect(page.locator(".wm-error")).toBeEmpty();
+
+  // Retry in place: a second failure keeps the button; a success shows the list and focus moves to the search.
+  const retry = picker.getByRole("button", { name: "Tekrar dene" });
+  await retry.click();
+  await expect(picker.getByRole("alert")).toHaveText("İşlem tamamlanamadı. Tekrar dene.");
+  await expect(retry).toBeFocused();
+  fail = false;
+  await retry.click();
+  await expect(picker.getByRole("button", { name: "Mercimek çorbası" })).toBeVisible();
+  await expect(retry).toHaveCount(0);
+  await expect(picker.getByRole("alert")).toBeEmpty();
+  await expect(picker.getByLabel("Yemek ara")).toBeFocused();
 });
 
 test("kütüphane: yalnızca aktif yemekler, Türkçe karakter duyarsız arama, kategori filtresi", async ({

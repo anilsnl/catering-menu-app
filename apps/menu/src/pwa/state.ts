@@ -1,4 +1,5 @@
 // Install and update state (PWA, #24): a small store in the initial load. The UI pieces are lazy-loaded.
+import { safeStorage } from "@cma/config/storage";
 import { useSyncExternalStore } from "react";
 import { markInstalled } from "./policy.ts";
 
@@ -37,7 +38,7 @@ export function captureInstallEvents(win: Window = window) {
     set({ prompt: e as InstallPromptEvent });
   });
   win.addEventListener("appinstalled", () => {
-    markInstalled(localStorage);
+    markInstalled(safeStorage("local"));
     set({ prompt: null });
   });
 }
@@ -51,3 +52,16 @@ export function installMoment() {
 export const clearPrompt = () => set({ prompt: null });
 
 export const setStale = (reload: () => void) => set({ reload });
+
+const updateListeners = new Set<() => void>();
+
+/** A new service worker version took over (sw-client `onUpdated`): the menu refetches its week (#167). */
+export function appUpdated() {
+  for (const l of updateListeners) l();
+}
+
+/** Subscribes to `appUpdated`; returns the unsubscribe function. */
+export function onAppUpdated(listener: () => void): () => void {
+  updateListeners.add(listener);
+  return () => void updateListeners.delete(listener);
+}

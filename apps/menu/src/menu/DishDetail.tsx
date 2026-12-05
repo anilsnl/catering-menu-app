@@ -4,7 +4,8 @@ import type { Category, WeekDay } from "../week.ts";
 import { isOpenForSelection, selectionFor } from "../week.ts";
 import { dishImage } from "./DishCard.tsx";
 import { useText } from "./useText.ts";
-import type { SelectError, SelectResult } from "./WeekProvider.tsx";
+import { selectErrorKey } from "./selectError.ts";
+import type { SelectError } from "./WeekProvider.tsx";
 
 /**
  * Rendered width of the photo: the sheet is at most 640 px wide above 720 px and full width below, minus the
@@ -23,6 +24,8 @@ export function DishDetail({
   now,
   onShow,
   onChoose,
+  error,
+  checking,
   onClose,
 }: {
   day: WeekDay;
@@ -30,14 +33,19 @@ export function DishDetail({
   dishId: string;
   now: Date;
   onShow: (dishId: string) => void;
-  onChoose: (dishId: string) => Promise<SelectResult>;
+  /** Resolves to whether the choice was saved. */
+  onChoose: (dishId: string) => Promise<boolean>;
+  /** Result of the last choice made in this sheet: why it was not saved, shown and announced next to the button. */
+  error: SelectError | null;
+  /** The last choice's answer was lost and the week is being re-read to find out whether it was saved. */
+  checking: boolean;
   onClose: () => void;
 }) {
   const { t, text } = useText();
   const [busy, setBusy] = useState(false);
-  /** Why the last "Choose this" failed; shown and announced inside the sheet, next to the button. */
-  const [error, setError] = useState<SelectError | null>(null);
   const errorId = useId();
+  const statusId = useId();
+  const noteId = useId();
   const titleRef = useRef<HTMLHeadingElement>(null);
   const shownDish = useRef(dishId);
 
@@ -56,16 +64,16 @@ export function DishDetail({
   const name = text(dish.name_i18n);
   const chosen = selectionFor(day, category.id) === dish.id;
   const open = isOpenForSelection(day, now);
-  const inactive = !open || chosen || busy;
+  // While saving or checking, the optimistic choice already marks the dish as chosen; say so only once it is saved.
+  const pending = busy || checking;
+  const inactive = !open || chosen || pending;
 
   async function choose() {
     setBusy(true);
-    setError(null);
-    const result = await onChoose(dish!.id);
+    const saved = await onChoose(dish!.id);
     // Saved: the screen closes the sheet and GlassPanel returns focus to the control that opened it.
-    if (result.saved) return onClose();
+    if (saved) return onClose();
     setBusy(false);
-    setError(result.error ?? null);
   }
 
   return (
@@ -80,8 +88,17 @@ export function DishDetail({
         <div className="menu-detail__action">
           {/* Always mounted so that the message is announced when it appears. */}
           <p id={errorId} className="menu-detail__error" role="alert">
-            {error ? t(`menu.errors.${error}`) : null}
+            {error ? t(selectErrorKey(error)) : null}
           </p>
+          <p id={statusId} className="menu-detail__note" role="status">
+            {checking ? t("menu.weekRefresh.checking") : null}
+          </p>
+          {/* Why the button is inactive when nothing failed: the day's selection has closed. */}
+          {!open && !error && !checking ? (
+            <p id={noteId} className="menu-detail__note">
+              {t("menu.week.closed")}
+            </p>
+          ) : null}
           {/* `aria-disabled`, never `disabled`: the button flips state under the user's finger (optimistic
               choice while saving, the cutoff passing while the sheet is open), and a disabled button would drop
               focus to <body>. */}
@@ -89,12 +106,11 @@ export function DishDetail({
             variant="primary"
             size="lg"
             block
-            className="menu-detail__choose"
             aria-disabled={inactive || undefined}
-            aria-describedby={error ? errorId : undefined}
-            onClick={() => !inactive && void choose()}
+            aria-describedby={error ? errorId : checking ? statusId : !open ? noteId : undefined}
+            onClick={() => void choose()}
           >
-            {chosen ? t("menu.detail.chosen") : t("menu.detail.choose")}
+            {chosen && !pending ? t("menu.detail.chosen") : t("menu.detail.choose")}
           </Button>
         </div>
       }
@@ -139,14 +155,7 @@ export function DishDetail({
               .filter((d) => d.id !== dish.id)
               .map((d) => (
                 <li key={d.id}>
-                  <button
-                    type="button"
-                    className="menu-detail__other"
-                    onClick={() => {
-                      setError(null);
-                      onShow(d.id);
-                    }}
-                  >
+                  <button type="button" className="menu-detail__other" onClick={() => onShow(d.id)}>
                     <DishImage alt="" size="sm" shape="circle" {...dishImage(d, "40px")} />
                     <span>{text(d.name_i18n)}</span>
                   </button>
