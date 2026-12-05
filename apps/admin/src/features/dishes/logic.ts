@@ -1,4 +1,5 @@
-// Yemek kütüphanesinin saf mantığı (#12): arama, süzme, son menü etiketi, form doğrulama, kırpma.
+// Yemek kütüphanesinin saf mantığı (#12): arama, süzme, son menü etiketi, form doğrulama.
+// Kırpma ve görsel işleme ortak modülde: `apps/admin/src/shared/images` (#73).
 // Tarayıcıya ve tenant'a bağlı değildir; Vitest ile sınanır (logic.test.ts).
 
 /** AB'nin 14 alerjeni; etiketleri `menu.allergens.*` sözlüğünde. */
@@ -136,28 +137,4 @@ export function validateDish(
   if (!(name[defaultLocale] ?? "").trim()) errors.name = "required";
   if (categoryId === null) errors.category = "required";
   return errors;
-}
-
-// ---------------------------------------------------------------------------
-// Görsel
-// ---------------------------------------------------------------------------
-
-/** Kırpma: `zoom` ≥ 1; `x`, `y` karenin boşluk içindeki konumu (0 sol/üst, 1 sağ/alt). */
-export type Crop = { zoom: number; x: number; y: number };
-export const DEFAULT_CROP: Crop = { zoom: 1, x: 0.5, y: 0.5 };
-
-const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
-
-/** Kaynak görselde kare kırpma alanı (piksel). */
-export function cropRect(width: number, height: number, crop: Crop) {
-  const side = Math.round(Math.min(width, height) / Math.max(1, crop.zoom));
-  return {
-    sx: Math.round((width - side) * clamp(crop.x, 0, 1)),
-    sy: Math.round((height - side) * clamp(crop.y, 0, 1)),
-    side,
-  };
-}
-
-export function toHex(buffer: ArrayBuffer): string {
-  return [...new Uint8Array(buffer)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }

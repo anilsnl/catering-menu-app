@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import { useSearchParams } from "react-router-dom";
 import tenant from "virtual:tenant";
 import { PageHeader } from "../../layout/PageHeader.tsx";
+import { menuWarnings, type MenuWarning } from "../../shared/menuRules.ts";
 import * as api from "./api.ts";
 import type { Base, Dish, MenuItem, WeekData } from "./api.ts";
 import { DayColumn, type DayCategory } from "./DayColumn.tsx";
@@ -14,7 +15,6 @@ import { ChevronLeft, ChevronRight, WarningIcon } from "./icons.tsx";
 import { groupOf, moveToDay, moveWithin } from "./order.ts";
 import { PickerPanel, type PickerTarget } from "./PickerPanel.tsx";
 import { useText } from "./useText.ts";
-import { menuWarnings, type MenuWarning } from "./warnings.ts";
 import { addDays, defaultWeek, hiddenDays, isoWeek, todayIn, weekColumns, type IsoDate } from "./week.ts";
 import "./weeklyMenu.css";
 

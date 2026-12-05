@@ -1,6 +1,6 @@
 // Yemek kütüphanesi (#12): fotoğraflı kart grid'i, kategori filtresi, Türkçe karakterden bağımsız
 // arama, yan panelde ekle/düzenle, pasife alma. Tasarım: AdminYemekler artboard.
-import { Button, Chip, GlassCard, GlassPanel, SearchField } from "@cma/ui";
+import { Button, Chip, GlassCard, GlassPanel, SearchField, useNarrow } from "@cma/ui";
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import tenant from "virtual:tenant";
 import { PageHeader } from "../../layout/PageHeader.tsx";
@@ -9,7 +9,7 @@ import { DishCard } from "./DishCard.tsx";
 import { DishForm } from "./DishForm.tsx";
 import "./dishes.css";
 import { filterDishes, lastUsedLabel, splitByStatus, todayIn, type DishRow } from "./logic.ts";
-import { useText } from "./useText.ts";
+import { useText } from "../../shared/useText.ts";
 
 type Load = { status: "loading" } | { status: "error" } | ({ status: "ready" } & Library);
 type Panel = { dish: DishRow | null; seq: number } | null;
@@ -20,18 +20,6 @@ function PlusIcon() {
       <path d="M12 5v14M5 12h14" />
     </svg>
   );
-}
-
-function useNarrow() {
-  const query = "(max-width: 720px)";
-  const [narrow, setNarrow] = useState(() => window.matchMedia(query).matches);
-  useEffect(() => {
-    const mq = window.matchMedia(query);
-    const on = () => setNarrow(mq.matches);
-    mq.addEventListener("change", on);
-    return () => mq.removeEventListener("change", on);
-  }, []);
-  return narrow;
 }
 
 export default function DishesPage() {

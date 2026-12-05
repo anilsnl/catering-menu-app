@@ -3,14 +3,12 @@ import {
   ALLERGENS,
   TAGS,
   cleanI18n,
-  cropRect,
   daysBetween,
   filterDishes,
   lastUsedLabel,
   matchesQuery,
   normalizeSearch,
   splitByStatus,
-  toHex,
   validateDish,
   type DishRow,
 } from "./logic.ts";
@@ -105,25 +103,9 @@ describe("çevrilebilir alanlar", () => {
   });
 });
 
-describe("kare kırpma", () => {
-  it("varsayılan: ortadan en büyük kare", () => {
-    expect(cropRect(1600, 1200, { zoom: 1, x: 0.5, y: 0.5 })).toEqual({ sx: 200, sy: 0, side: 1200 });
-    expect(cropRect(1000, 1500, { zoom: 1, x: 0.5, y: 0.5 })).toEqual({ sx: 0, sy: 250, side: 1000 });
-  });
-
-  it("yakınlaştırma kareyi küçültür, konum boşluk içinde kalır", () => {
-    expect(cropRect(1600, 1200, { zoom: 2, x: 0, y: 1 })).toEqual({ sx: 0, sy: 600, side: 600 });
-    expect(cropRect(1600, 1200, { zoom: 2, x: 5, y: -1 })).toEqual({ sx: 1000, sy: 0, side: 600 });
-  });
-});
-
 describe("sabitler", () => {
   it("AB'nin 14 alerjeni ve dört etiket", () => {
     expect(ALLERGENS).toHaveLength(14);
     expect(TAGS).toEqual(["vegetarian", "vegan", "gluten_free", "spicy"]);
-  });
-
-  it("içerik hash'i onaltılık", () => {
-    expect(toHex(new Uint8Array([0, 15, 255]).buffer)).toBe("000fff");
   });
 });

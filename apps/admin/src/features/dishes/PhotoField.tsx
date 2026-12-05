@@ -1,14 +1,25 @@
 import { Button, DishImage, IconButton } from "@cma/ui";
 import { useEffect, useId, useRef, useState, type PointerEvent } from "react";
+import {
+  DEFAULT_CROP,
+  cropRect,
+  describeImageError,
+  drawCrop,
+  readImage,
+  type Crop,
+  type SourceImage,
+} from "../../shared/images/index.ts";
+import { useText } from "../../shared/useText.ts";
 import { dishImageProps } from "./DishCard.tsx";
-import { ImageError, drawCrop, readSource, type SourceImage } from "./image.ts";
-import { DEFAULT_CROP, cropRect, type Crop } from "./logic.ts";
-import { useText } from "./useText.ts";
 
 export type PhotoValue =
   { kind: "keep" } | { kind: "remove" } | { kind: "new"; source: SourceImage; crop: Crop };
 
 const PREVIEW_PX = 600;
+/** Kısa kenar en az bu kadar olmalı (panel yardım metniyle aynı). */
+export const MIN_SOURCE_PX = 800;
+/** Yemek fotoğrafı karedir. */
+export const DISH_ASPECT = 1;
 
 function CropIcon() {
   return (
@@ -82,7 +93,8 @@ export function PhotoField({
   const hasPhoto = fresh !== null || (value.kind === "keep" && existingKey !== null);
 
   useEffect(() => {
-    if (fresh && canvasRef.current) drawCrop(canvasRef.current, fresh.source, fresh.crop, PREVIEW_PX);
+    if (fresh && canvasRef.current)
+      drawCrop(canvasRef.current, fresh.source, { aspect: DISH_ASPECT, crop: fresh.crop, width: PREVIEW_PX });
   }, [fresh]);
 
   const setCrop = (patch: Partial<Crop>) => {
@@ -93,11 +105,11 @@ export function PhotoField({
     if (!file) return;
     setError(null);
     try {
-      const source = await readSource(file);
+      const source = await readImage(file, { minSide: MIN_SOURCE_PX });
       onChange({ kind: "new", source, crop: DEFAULT_CROP });
     } catch (e) {
-      const code = e instanceof ImageError ? e.code : "unreadable";
-      setError(t(`admin.dishes.photo.${code}`, { size: e instanceof ImageError ? e.size : undefined }));
+      const { key, params } = describeImageError(e);
+      setError(t(key, params));
     } finally {
       if (fileRef.current) fileRef.current.value = "";
     }
@@ -106,7 +118,7 @@ export function PhotoField({
   function onPointerMove(e: PointerEvent<HTMLCanvasElement>) {
     if (!fresh || !drag.current) return;
     const { width, height } = fresh.source;
-    const { side } = cropRect(width, height, fresh.crop);
+    const { sw: side } = cropRect(width, height, DISH_ASPECT, fresh.crop);
     const scale = side / e.currentTarget.getBoundingClientRect().width;
     const dx = (e.clientX - drag.current.x) * scale;
     const dy = (e.clientY - drag.current.y) * scale;

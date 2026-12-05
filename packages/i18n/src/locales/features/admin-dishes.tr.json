@@ -63,12 +63,7 @@
         "vertical": "Dikey konum",
         "preview": "Fotoğraf önizlemesi",
         "dragHint": "Fotoğrafı sürükleyerek ya da kaydırıcılarla konumlandır.",
-        "tooSmall": "Fotoğraf çok küçük ({{size}} px). Kısa kenarı en az 800 px olmalı.",
-        "unreadable": "Bu dosya açılamadı. JPEG, PNG ya da WebP fotoğraf seç.",
-        "webpUnsupported": "Tarayıcın fotoğrafı WebP'ye çeviremiyor. Güncel Chrome, Edge ya da Firefox ile dene.",
-        "tooLarge": "Fotoğraf sıkıştırıldıktan sonra da çok büyük. Daha sade bir fotoğraf dene.",
-        "uploading": "Fotoğraf yükleniyor…",
-        "uploadError": "Fotoğraf yüklenemedi. Tekrar dene."
+        "uploading": "Fotoğraf yükleniyor…"
       }
     }
   }

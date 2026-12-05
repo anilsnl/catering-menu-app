@@ -1,0 +1,14 @@
+{
+  "admin": {
+    "images": {
+      "errors": {
+        "notImage": "This file couldn't be opened. Choose a JPG, PNG or WebP image.",
+        "fileTooLarge": "The image can be at most {{max}} MB.",
+        "tooSmall": "The image is too small ({{size}} px). Its short side must be at least {{min}} px.",
+        "encode": "The image couldn't be processed on this device. Try a smaller image.",
+        "outputTooLarge": "The image is still too large after compression. Try a simpler image.",
+        "upload": "The image couldn't be uploaded. Try again."
+      }
+    }
+  }
+}

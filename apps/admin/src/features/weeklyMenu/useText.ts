@@ -1,18 +1,15 @@
-import { createFormatters, localized, type I18nText } from "@cma/i18n";
-import { useTranslation } from "@cma/i18n/react";
 import { useMemo } from "react";
-import tenant from "virtual:tenant";
+import { useText as useBaseText } from "../../shared/useText.ts";
 import type { IsoDate } from "./week.ts";
 
 /** Takvim günü (YYYY-MM-DD) için Date; yalnızca UTC ile biçimlenir, saat dilimi kaymaz. */
 const dayDate = (iso: IsoDate) => new Date(`${iso}T00:00:00Z`);
 
-/** Aktif dil: çevrilebilir içerik, gün adları ve tarih aralıkları. Saatler tenant saat diliminde. */
+/** Ortak metin kancası (`shared/useText.ts`) + haftalık menünün gün ve tarih aralığı biçimleri. */
 export function useText() {
-  const { t, i18n } = useTranslation();
-  const lang = i18n.resolvedLanguage ?? i18n.language;
+  const base = useBaseText();
   return useMemo(() => {
-    const fmt = createFormatters(lang, tenant.timezone);
+    const { lang, fmt } = base;
     const weekday = new Intl.DateTimeFormat(lang, { weekday: "long", timeZone: "UTC" });
     const short = new Intl.DateTimeFormat(lang, { day: "numeric", month: "short", timeZone: "UTC" });
     const long = new Intl.DateTimeFormat(lang, {
@@ -23,9 +20,7 @@ export function useText() {
     });
     const range = new Intl.DateTimeFormat(lang, { day: "numeric", month: "long", timeZone: "UTC" });
     return {
-      t,
-      lang,
-      text: (v: I18nText) => localized(v ?? {}, lang, tenant.i18n.defaultLocale),
+      ...base,
       /** "Pazartesi" */
       weekday: (d: IsoDate) => weekday.format(dayDate(d)),
       /** "7 Ara" */
@@ -37,7 +32,7 @@ export function useText() {
       time: (iso: string) => fmt.time(new Date(iso)),
       dateTime: (iso: string) => fmt.date(new Date(iso), { dateStyle: "medium", timeStyle: "short" }),
     };
-  }, [t, lang]);
+  }, [base]);
 }
 
 export type Text = ReturnType<typeof useText>;
