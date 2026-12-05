@@ -803,12 +803,21 @@
   max-height: 92dvh;
   margin: auto 0 0;
 }
+/* Medium and expanded widths: a centred sheet of readable width instead of a full-width strip
+   (HIG Sheets; Material bottom sheets cap their width at 640dp). */
+@media (min-width: 721px) {
+  .cma-panel--sheet {
+    width: min(640px, calc(100vw - 2 * var(--space-4)));
+    margin: auto auto 0;
+  }
+}
+/* Only the body scrolls: the title, the close button and the footer actions stay in view (#120). */
 .cma-panel__surface {
   display: flex;
   flex-direction: column;
   height: 100%;
   max-height: inherit;
-  overflow: auto;
+  overflow: hidden;
   border: var(--glass-border);
   border-radius: var(--radius-xl);
   background: var(--glass-bg-panel);
@@ -816,12 +825,18 @@
   backdrop-filter: var(--glass-blur);
   box-shadow: var(--glass-highlight), var(--glass-shadow);
 }
+/* A panel opened over another one (a confirmation over an edit panel) lands right on the lower panel's pinned
+   footer and its primary button. Double the panel glass so those colours cannot bleed into its text. */
+:is(.cma-panel[open] .cma-panel, .cma-panel[open] ~ .cma-panel) > .cma-panel__surface {
+  background: linear-gradient(var(--glass-bg-panel), var(--glass-bg-panel)), var(--glass-bg-panel);
+}
 .cma-panel--sheet .cma-panel__surface {
   border-bottom-right-radius: 0;
   border-bottom-left-radius: 0;
 }
 .cma-panel__header {
   display: flex;
+  flex: none;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
@@ -833,16 +848,21 @@
 }
 .cma-panel__body {
   display: flex;
-  flex: 1;
+  flex: 1 1 auto;
   flex-direction: column;
   gap: var(--space-4);
+  min-height: 0;
   padding: var(--space-2) var(--space-5) var(--space-5);
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .cma-panel__footer {
   display: flex;
+  flex: none;
   justify-content: flex-end;
   gap: var(--space-3);
-  padding: var(--space-4) var(--space-5) var(--space-5);
+  /* A sheet ends at the screen edge: keep its actions clear of the home indicator. */
+  padding: var(--space-4) var(--space-5) max(var(--space-5), env(safe-area-inset-bottom));
   border-top: 1px solid var(--separator);
 }
 

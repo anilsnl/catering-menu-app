@@ -392,12 +392,9 @@
 }
 
 /* ---------- İçe aktarma penceresi ---------- */
-/* Uzun önizlemede onay düğmeleri görünür kalsın */
+/* GlassPanel keeps the footer in view (#120); several actions wrap on narrow screens */
 .emp-import .cma-panel__footer {
-  position: sticky;
-  bottom: 0;
   flex-wrap: wrap;
-  background: var(--glass-bg-panel);
 }
 .emp-import__progress,
 .emp-import__status,

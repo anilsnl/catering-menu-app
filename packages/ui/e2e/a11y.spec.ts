@@ -194,6 +194,63 @@ test("sheet title takes focus when the screen swaps the content in place (#119)"
   await expect(title).toHaveAttribute("tabindex", "-1");
 });
 
+/** Appends content far taller than the viewport, then scrolls the panel body to its end. */
+async function fillAndScrollBody(dialog: import("@playwright/test").Locator) {
+  const body = dialog.locator(".cma-panel__body");
+  await body.evaluate((el) => {
+    const filler = document.createElement("div");
+    filler.style.minHeight = "3000px";
+    el.append(filler);
+    el.scrollTop = el.scrollHeight;
+  });
+  return body;
+}
+
+for (const [variant, opener, action] of [
+  ["side panel", "Paneli aç", "Kaydet"],
+  ["sheet", "Alt sayfayı aç", "Bunu seç"],
+] as const) {
+  test(`${variant}: with a long body only the body scrolls; title, close and action stay in view (#120)`, async ({
+    page,
+  }) => {
+    await page.getByRole("button", { name: opener }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    const body = await fillAndScrollBody(dialog);
+    expect(await body.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+    expect(await dialog.locator(".cma-panel__surface").evaluate((el) => el.scrollTop)).toBe(0);
+    await expect(dialog.getByRole("heading", { level: 2 })).toBeInViewport({ ratio: 1 });
+    await expect(dialog.getByRole("button", { name: "Kapat" })).toBeInViewport({ ratio: 1 });
+    await expect(dialog.getByRole("button", { name: action })).toBeInViewport({ ratio: 1 });
+  });
+}
+
+test("sheet: full width on phones; at most 640 px and centred on larger screens (#120)", async ({ page }) => {
+  await page.getByRole("button", { name: "Alt sayfayı aç" }).click();
+  const surface = page.getByRole("dialog").locator(".cma-panel__surface");
+  const box = (await surface.boundingBox())!;
+  const width = page.viewportSize()!.width;
+  if (width <= 720) {
+    expect(box.width).toBe(width);
+  } else {
+    expect(box.width).toBeLessThanOrEqual(640);
+    expect(Math.abs(box.x + box.width / 2 - width / 2)).toBeLessThanOrEqual(1);
+  }
+});
+
+test("sheet footer keeps its action clear of the home indicator (bottom safe area) (#120)", async ({
+  page,
+}) => {
+  // Emulates an iPhone home indicator inset; env(safe-area-inset-bottom) is 0 in a desktop browser.
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: { bottom: 34 } });
+  await page.getByRole("button", { name: "Alt sayfayı aç" }).click();
+  const footer = page.getByRole("dialog").locator(".cma-panel__footer");
+  expect(await footer.evaluate((el) => parseFloat(getComputedStyle(el).paddingBottom))).toBe(34);
+  await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: {} });
+  expect(await footer.evaluate((el) => parseFloat(getComputedStyle(el).paddingBottom))).toBe(20);
+});
+
 test("ekran görüntüleri (gözle kontrol için): varsayılan, başka tema, açık panel", async ({ page }, info) => {
   await page.screenshot({ path: info.outputPath("onizleme.png"), fullPage: true });
   await page.getByRole("radio", { name: "Lacivert" }).check();

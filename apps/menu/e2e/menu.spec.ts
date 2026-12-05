@@ -206,6 +206,28 @@ test("dish detail: opening another option moves focus to the new title (#119)", 
   await expect(sheet.getByRole("heading", { level: 2, name: dishName(3) })).toBeFocused();
 });
 
+test("dish detail: title, Back and the choose button stay in view while the sheet scrolls (#120)", async ({
+  page,
+}) => {
+  await page.goto("/aksoy/menu");
+  await page.getByRole("link", { name: `${dishName(0)} detayı` }).click();
+  const sheet = page.getByRole("dialog", { name: dishName(0) });
+  const visible = async () => {
+    await expect(sheet.getByRole("heading", { level: 2, name: dishName(0) })).toBeInViewport({ ratio: 1 });
+    await expect(sheet.getByRole("button", { name: "Geri" })).toBeInViewport({ ratio: 1 });
+    await expect(sheet.getByRole("button", { name: "Bunu seç" })).toBeInViewport({ ratio: 1 });
+  };
+  await visible();
+  await sheet.locator(".cma-panel__body").evaluate((el) => (el.scrollTop = el.scrollHeight));
+  await visible();
+  // The photo is never downloaded wider than the sheet shows it.
+  await expect(sheet.locator("img")).toHaveAttribute("sizes", "(min-width: 721px) 600px, calc(100vw - 40px)");
+  const width = page.viewportSize()!.width;
+  const box = (await sheet.locator(".cma-panel__surface").boundingBox())!;
+  expect(box.width).toBeLessThanOrEqual(width > 720 ? 640 : width);
+  expect(axeSummary(await axe(page))).toEqual([]);
+});
+
 test("hareket azaltma açıkken onay animasyonu kapalı", async ({ page, mock }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   mock.selections.set(
