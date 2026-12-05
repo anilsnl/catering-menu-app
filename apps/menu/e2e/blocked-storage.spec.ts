@@ -11,7 +11,7 @@ test.use({ locale: "tr-TR" });
 const FIRM_CODE = "7Q4X9M";
 const REMEMBER = "Bu cihazda beni hatırla";
 const REMEMBER_BLOCKED =
-  "Tarayıcın bu sitenin veri saklamasını engelliyor. Sayfayı kapatınca yeniden giriş yapman gerekecek.";
+  "Tarayıcın bu sitenin veri saklamasını engelliyor: sayfa kapanınca ya da yenilenince yeniden giriş yapman gerekecek. Bunu önlemek için tarayıcı ayarlarından bu siteye çerez ve site verisi izni ver.";
 
 /** Every read of either storage throws, as in Safari with "Block All Cookies". Returns the page's uncaught errors. */
 async function blockStorage(page: Page): Promise<string[]> {
@@ -45,11 +45,16 @@ test("with storage blocked the app mounts, signs in and saves a selection", asyn
 
   await expect(page.getByText(FIRM.name)).toBeVisible();
   await expect(page).toHaveURL(new RegExp(`/${FIRM.slug}$`));
-  // "Remember me" cannot persist: disabled, and its description says why
+  // "Remember me" cannot persist: disabled, and a note says why and how to fix it. The disabled switch leaves the
+  // tab order, so the note also describes the submit button: keyboard and screen reader users hear it there
   const remember = page.getByRole("switch", { name: REMEMBER });
   await expect(remember).toBeDisabled();
   await expect(remember).not.toBeChecked();
-  await expect(remember).toHaveAccessibleDescription(REMEMBER_BLOCKED);
+  await expect(page.getByText(REMEMBER_BLOCKED)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Devam et" })).toHaveAccessibleDescription(REMEMBER_BLOCKED);
+  // One level of dimming: the disabled label stays readable (at least 4.5:1 on the card)
+  const label = page.locator(".cma-switch__label", { hasText: REMEMBER });
+  expect(await label.evaluate((el) => getComputedStyle(el).opacity)).toBe("1");
   expect(axeSummary(await axe(page))).toEqual([]);
   expect(await hasHorizontalScroll(page)).toBe(false);
 
@@ -78,7 +83,11 @@ test("with storage blocked a reload asks for the firm code again and explains wh
 
   await page.reload();
   await expect(page.getByRole("heading", { level: 1, name: "Firmanı doğrula" })).toBeVisible();
-  await expect(page.getByText("Tarayıcın bu sitenin veri saklamasını engellediği için")).toBeVisible();
+  await expect(
+    page.getByText(
+      "Tarayıcın bu sitenin veri saklamasını engellediği için sayfa her kapanıp açıldığında ya da yenilendiğinde firmanı yeniden doğrulaman gerekiyor. QR afişini okut ya da altındaki 6 haneli kodu yaz. Bunu önlemek için tarayıcı ayarlarından bu siteye çerez ve site verisi izni ver.",
+    ),
+  ).toBeVisible();
   // The first-launch text would promise that one code entry is enough; it is not shown
   await expect(page.getByText("Menüyü bu cihazda ilk kez açıyorsun.")).toBeHidden();
   expect(axeSummary(await axe(page))).toEqual([]);

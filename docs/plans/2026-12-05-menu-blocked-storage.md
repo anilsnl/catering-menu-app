@@ -23,6 +23,17 @@ parameter) and during render (`PwaLayer`), so the app never mounted. The owner r
    session. After a reload the QR token is gone, so the firm code page shows a variant of its text that says why
    it asks again instead of "you only need to type it once".
 
+## Review follow-up (panel report 2026-12-05)
+
+- `reloadOnStaleChunk`: with non-persistent storage the "reload once" timestamp would not survive the reload, so
+  the page offers the reload (`offerReload`, the menu's update notice) instead of reloading by itself.
+- `installOffer` returns null when the device storage is not persistent.
+- The explanation is a note of its own under the disabled switch and the submit button's description (a disabled
+  switch leaves the tab order). The switch label uses one level of dimming, scoped to the menu (`.menu-remember`),
+  so the shared disabled style is unchanged elsewhere.
+- Copy: closing or reloading loses the sign-in; both texts say how to allow site data.
+- `p_remember` is `remember && canRemember`.
+
 ## Tests
 
 - Vitest: `guardStorage` with a getter that throws, a probe write that throws, a quota error on a later write;

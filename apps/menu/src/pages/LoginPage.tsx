@@ -1,6 +1,6 @@
 import { useTranslation } from "@cma/i18n/react";
 import { Button, DigitInput, GlassCard, Switch, TextField } from "@cma/ui";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { loadMenu } from "../menu/load.ts";
 import { canRemember, employeeLogin, firmLoginInfo, sessions, type FirmLoginInfo } from "../api.ts";
@@ -57,6 +57,7 @@ function FirmLogin({ slug }: { slug: string }) {
   /** Lock duration (seconds) when the lock started: read out to screen readers once. */
   const [lockedFor, setLockedFor] = useState<number | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  const storageNoteId = useId();
 
   const firmKey = `${slug}|${qr}|${attempt}`;
   useEffect(() => {
@@ -109,7 +110,13 @@ function FirmLogin({ slug }: { slug: string }) {
     setBusy(true);
     setError(null);
     try {
-      const r = await employeeLogin({ slug, qr, lastName: lastName.trim(), last4: digits, remember });
+      const r = await employeeLogin({
+        slug,
+        qr,
+        lastName: lastName.trim(),
+        last4: digits,
+        remember: remember && canRemember,
+      });
       if (r.ok) {
         sessions.save(
           slug,
@@ -215,14 +222,21 @@ function FirmLogin({ slug }: { slug: string }) {
             onChange={(e) => setLastName(e.target.value)}
           />
           <DigitInput label={t("menu.login.last4")} value={digits} onChange={setDigits} />
-          {/* With storage blocked nothing outlives the page, so "remember me" cannot be offered (#166) */}
+          {/* With storage blocked nothing outlives the page, so "remember me" cannot be offered (#166). A disabled
+              switch leaves the tab order, so the reason is a note of its own that also describes the submit button */}
           <Switch
+            className="menu-remember"
             label={t("menu.login.remember")}
-            description={t(canRemember ? "menu.login.rememberHint" : "menu.storage.rememberBlocked")}
-            checked={remember}
+            description={canRemember ? t("menu.login.rememberHint") : undefined}
+            checked={remember && canRemember}
             onChange={setRemember}
             disabled={!canRemember}
           />
+          {canRemember ? null : (
+            <p id={storageNoteId} className="menu-help">
+              {t("menu.storage.rememberBlocked")}
+            </p>
+          )}
           {locked && lockedFor ? (
             <div className="menu-error">
               <p className="visually-hidden" role="alert">
@@ -235,7 +249,14 @@ function FirmLogin({ slug }: { slug: string }) {
               {message}
             </p>
           ) : null}
-          <Button type="submit" variant="primary" size="lg" block disabled={!canSubmit}>
+          <Button
+            type="submit"
+            variant="primary"
+            size="lg"
+            block
+            disabled={!canSubmit}
+            aria-describedby={canRemember ? undefined : storageNoteId}
+          >
             {t("menu.login.submit")}
           </Button>
         </form>

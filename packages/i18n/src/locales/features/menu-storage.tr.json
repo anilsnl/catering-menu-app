@@ -1,8 +1,8 @@
 {
   "menu": {
     "storage": {
-      "rememberBlocked": "Tarayıcın bu sitenin veri saklamasını engelliyor. Sayfayı kapatınca yeniden giriş yapman gerekecek.",
-      "verifyBody": "Tarayıcın bu sitenin veri saklamasını engellediği için firmanı her açılışta yeniden doğrulaman gerekiyor. QR afişini okut ya da altındaki 6 haneli kodu yaz."
+      "rememberBlocked": "Tarayıcın bu sitenin veri saklamasını engelliyor: sayfa kapanınca ya da yenilenince yeniden giriş yapman gerekecek. Bunu önlemek için tarayıcı ayarlarından bu siteye çerez ve site verisi izni ver.",
+      "verifyBody": "Tarayıcın bu sitenin veri saklamasını engellediği için sayfa her kapanıp açıldığında ya da yenilendiğinde firmanı yeniden doğrulaman gerekiyor. QR afişini okut ya da altındaki 6 haneli kodu yaz. Bunu önlemek için tarayıcı ayarlarından bu siteye çerez ve site verisi izni ver."
     }
   }
 }

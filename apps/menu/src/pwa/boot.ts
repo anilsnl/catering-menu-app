@@ -5,7 +5,8 @@ import { captureInstallEvents, setStale } from "./state.ts";
 captureInstallEvents();
 
 if (import.meta.env.PROD) {
-  reloadOnStaleChunk();
+  // With storage blocked the "reload once" guard cannot persist: the update notice offers the reload instead
+  reloadOnStaleChunk({ offerReload: setStale });
   // Let the page load its own files first; precaching comes after
   const register = () =>
     registerServiceWorker({
