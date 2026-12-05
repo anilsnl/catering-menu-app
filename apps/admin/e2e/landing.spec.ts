@@ -1,5 +1,5 @@
 import { axe, axeSummary, hasHorizontalScroll } from "@cma/ui/e2e/axe";
-import type { Page, Request } from "@playwright/test";
+import type { Locator, Page, Request } from "@playwright/test";
 import { SUPABASE, expect, signInAs, test } from "./fixtures.ts";
 import { isJpeg, isWebp, withoutWebpEncoder } from "./images.ts";
 
@@ -191,6 +191,12 @@ async function mockLanding(
 
 const isMobile = (page: Page) => (page.viewportSize()?.width ?? 1280) <= 720;
 const section = (page: Page, name: string | RegExp) => page.getByRole("region", { name });
+
+/** Exactly these elements, in order, with these accessible names. */
+async function expectNames(items: Locator, names: string[]) {
+  await expect(items).toHaveCount(names.length);
+  for (const [i, name] of names.entries()) await expect(items.nth(i)).toHaveAccessibleName(name);
+}
 const writes = (calls: Call[], path: string) =>
   calls.filter((c) => c.path === `/rest/v1/${path}` && c.method !== "GET");
 const storagePath = (c: Call) => c.url.pathname.replace("/storage/v1/object/landing/", "");
@@ -230,17 +236,17 @@ test("loads sections and fields, shows publish status; accessible, no horizontal
   await expect(page.getByText("Tüm değişiklikler yayında · son yayın")).toBeVisible();
 
   const slider = section(page, "Slider");
-  await expect(slider.getByRole("list", { name: "Slider görselleri" }).getByRole("button")).toHaveText([
-    /1\. görsel: Her gün taze/,
-    /2\. görsel: Menünüzü çalışanlarınız seçsin/,
-    /3\. görsel$/,
+  await expectNames(slider.getByRole("list", { name: "Slider görselleri" }).getByRole("button"), [
+    "1. görsel: Her gün taze",
+    "2. görsel: Menünüzü çalışanlarınız seçsin",
+    "3. görsel",
   ]);
   await expect(slider.getByLabel("Başlık (Türkçe)", { exact: true })).toHaveValue("Her gün taze");
 
   const featured = section(page, "Öne çıkan yemekler");
-  await expect(featured.getByRole("list", { name: "Öne çıkan yemekler" }).getByRole("button")).toHaveText([
-    /Hünkâr beğendi\s*Kütüphaneden/,
-    /Şef tabağı\s*Özel görsel/,
+  await expectNames(featured.getByRole("list", { name: "Öne çıkan yemekler" }).getByRole("button"), [
+    "1. Hünkâr beğendi Kütüphaneden",
+    "2. Şef tabağı Özel görsel",
   ]);
 
   const contacts = section(page, "Kartvizit · yetkililer");
@@ -442,7 +448,7 @@ test("slider: converts the image to 16:9 WebP in the browser, uploads it, append
     ["eq.s2", 2],
   ]);
   await expect(thumbs.nth(1)).toHaveAttribute("aria-pressed", "true");
-  await expect(thumbs.nth(1)).toHaveText(/2\. görsel/);
+  await expect(thumbs.nth(1)).toContainText("2. görsel");
 });
 
 test("slider: uploads JPEG and saves a -jpg key when the browser cannot encode WebP (Safari)", async ({
@@ -478,7 +484,7 @@ test("slider: deletion needs confirmation; a non-image file is rejected", async 
   await expect(slider.getByRole("alert").filter({ hasText: "Bu dosya açılamadı" })).toBeVisible();
   expect(calls.filter((c) => c.path.startsWith("/storage/"))).toEqual([]);
 
-  await slider.getByRole("button", { name: /2\. görsel/ }).click();
+  await slider.getByRole("button", { name: "2. görsel" }).click();
   await slider.getByRole("button", { name: "Sil", exact: true }).click();
   await expect(slider.getByRole("button", { name: "Vazgeç" })).toBeFocused();
   await slider.getByRole("button", { name: "Evet, sil" }).click();
@@ -621,7 +627,7 @@ test("screen reader: heading, status, locale picker and sections; announcements 
   await page.goto("/landing");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(page.getByRole("main").locator(".admin-page-header")).toMatchAriaSnapshot(`
-    - paragraph: Tüm değişiklikler yayında · son yayın 4 Ara 2026 12:30
+    - paragraph: "Tüm değişiklikler yayında · son yayın 4 Ara 2026 12:30"
     - heading "Landing sayfası" [level=1]
     - group "İçerik dili":
       - radio "Türkçe" [checked]
@@ -629,11 +635,11 @@ test("screen reader: heading, status, locale picker and sections; announcements 
     - link "Siteyi aç (yeni sekmede açılır)"
     - button "Yayınla"
   `);
-  await expect(page.getByRole("main").getByRole("region")).toHaveText([
-    /^Slider/,
-    /^Öne çıkan yemekler/,
-    /^Kartvizit · yetkililer/,
-    /^İletişim ve genel/,
+  await expectNames(page.getByRole("main").getByRole("region"), [
+    "Slider",
+    "Öne çıkan yemekler",
+    "Kartvizit · yetkililer",
+    "İletişim ve genel",
   ]);
 });
 
