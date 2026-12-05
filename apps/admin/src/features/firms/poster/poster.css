@@ -115,6 +115,26 @@
   flex-direction: column;
   gap: 0.7em;
 }
+/* Firma logosu (#23): küçük, firma satırının üstünde; açık zeminde okunmayan logo koyu kapsülde */
+.qp-firm-logo {
+  display: flex;
+  align-self: center;
+  align-items: center;
+  justify-content: center;
+  height: 4.4em;
+}
+.qp-firm-logo img {
+  display: block;
+  width: auto;
+  max-width: 18em;
+  height: 3.6em;
+  object-fit: contain;
+}
+.qp-firm-logo--dark {
+  padding: 0.4em 1.2em;
+  border-radius: 999em;
+  background: var(--palette-gray-6);
+}
 .qp-eyebrow {
   color: var(--qp-ink-2);
   font-weight: 600;

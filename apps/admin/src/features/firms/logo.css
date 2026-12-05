@@ -1,0 +1,102 @@
+/* Firma logosu (#23): menüdeki rozetin ve afişteki görünümün önizlemesi. Renkler token'lardan. */
+
+.fl-previews {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+.fl-preview {
+  display: flex;
+  flex: 1 1 180px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-4) var(--space-3) var(--space-3);
+  border-radius: var(--radius-md);
+}
+.fl-preview figcaption {
+  font: var(--text-caption);
+}
+/* Menü: koyu zemin (çalışanın ekranı) */
+.fl-preview--screen {
+  background: var(--bg-glow), var(--bg);
+  border: var(--glass-border);
+}
+.fl-preview--screen figcaption {
+  color: var(--label-secondary);
+}
+/* Afiş: kâğıt */
+.fl-preview--paper {
+  background: var(--palette-white);
+}
+.fl-preview--paper figcaption {
+  color: var(--palette-gray-6);
+}
+
+/* Menüdeki "<Firma> için" rozetinin kopyası (apps/menu › components/brand.css) */
+.fl-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 100%;
+  min-height: 36px;
+  padding: var(--space-1) 14px var(--space-1) 6px;
+  border-radius: var(--radius-pill);
+}
+.fl-badge__name {
+  min-width: 0;
+  overflow: hidden;
+  font: var(--text-subhead);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fl-logo {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+}
+.fl-logo img {
+  display: block;
+  width: auto;
+  max-width: 96px;
+  height: 22px;
+  object-fit: contain;
+}
+.fl-preview--paper .fl-logo {
+  height: 52px;
+}
+.fl-preview--paper .fl-logo img {
+  max-width: 160px;
+  height: 40px;
+}
+/* Koyu zeminde okunmayan logo: açık kapsül; açık zeminde okunmayan: koyu kapsül */
+.fl-logo--light,
+.fl-logo--dark {
+  padding: 3px 8px;
+  border-radius: var(--radius-pill);
+}
+.fl-logo--light {
+  background: var(--palette-white);
+}
+.fl-logo--dark {
+  background: var(--palette-gray-6);
+}
+.fl-preview--paper .fl-logo--dark {
+  padding: 6px 14px;
+}
+
+.fl-note {
+  margin: 0;
+  font: var(--text-subhead);
+}
+.fl-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}

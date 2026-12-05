@@ -104,10 +104,28 @@ describe("toPublicTenant", () => {
   const pub = toPublicTenant(loadTenant("aroma-yemek", repoRoot));
 
   it("yalnızca public alanları verir", () => {
-    expect(Object.keys(pub).sort()).toEqual(["brand", "domains", "i18n", "name", "supabase", "timezone"]);
+    expect(Object.keys(pub).sort()).toEqual([
+      "brand",
+      "domains",
+      "features",
+      "i18n",
+      "name",
+      "supabase",
+      "timezone",
+    ]);
     expect(Object.keys(pub.supabase).sort()).toEqual(["anonKey", "url"]);
     expect(JSON.stringify(pub)).not.toContain("cloudflare");
     expect(JSON.stringify(pub)).not.toContain("accountId");
+  });
+
+  it("özellik anahtarlarını (gizli değil) istemciye verir: co-branding kapatılabilir (#23)", () => {
+    expect(pub.features).toEqual({ landing: true, firmPortal: true, coBranding: true, excelImport: true });
+    const t = loadTenant("aroma-yemek", repoRoot);
+    const off = toPublicTenant({ ...t, features: { ...t.features, coBranding: false } });
+    expect(off.features.coBranding).toBe(false);
+    // Kopya: istemci nesnesi yapılandırmayı değiştiremez
+    off.features.landing = false;
+    expect(t.features.landing).toBe(true);
   });
 
   it("marka dosyalarını /tenant/ altındaki URL'lere çevirir", () => {

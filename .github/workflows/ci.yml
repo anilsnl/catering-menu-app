@@ -36,11 +36,11 @@ jobs:
       # PRs started before the gate carry the `pre-language-gate` label; their content is translated by the sweep.
       - name: English-only check (pull requests)
         if: github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'pre-language-gate')
-        env:
-          BASE_REF: ${{ github.base_ref }}
+        # The PR checkout is GitHub's merge commit; its first parent is the base commit it was merged onto, so
+        # HEAD^1..HEAD is exactly the PR's change even if the base branch has moved since.
         run: |
-          git fetch --no-tags --depth=1 origin "$BASE_REF"
-          pnpm check:language --base "origin/$BASE_REF"
+          git fetch --no-tags --deepen=1 origin "$GITHUB_REF"
+          pnpm check:language --base HEAD^1
       - run: pnpm lint
       - run: pnpm format:check
       - run: pnpm typecheck

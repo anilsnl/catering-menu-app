@@ -1,7 +1,8 @@
 import { axe, axeSummary, hasHorizontalScroll } from "@cma/ui/e2e/axe";
 import type { Page } from "@playwright/test";
 import { expect, signInAs, test } from "./fixtures.ts";
-import { F, MENU_HOST, QR_AKSOY, mockFirms } from "./firmsMock.ts";
+import { F, MENU_HOST, QR_AKSOY, logoPng, mockFirms, pngSize } from "./firmsMock.ts";
+import { isWebp, withoutWebpEncoder } from "./images.ts";
 
 // Catering Firmalar & QR ekranı (#15) ve afiş (#15 + #77). Sunucu taklidi: firmsMock.ts.
 
@@ -264,4 +265,191 @@ test("ekran görüntüleri (gözle kontrol için)", async ({ page }, info) => {
     await expect(page.locator(".fm-qr svg")).toBeVisible();
     await page.screenshot({ path: info.outputPath("firmalar.png"), fullPage: true });
   }
+});
+
+// ---------------------------------------------------------------------------
+// Firma logosu (#23)
+// ---------------------------------------------------------------------------
+
+const NAVY: [number, number, number] = [16, 32, 96];
+const ORANGE: [number, number, number] = [255, 159, 10];
+
+/** Detaydaki logo bölümü; dosya "Logo seç" ile (gizli dosya alanı) seçilir. */
+async function chooseLogo(page: Page, name: string, file: Buffer, button = "Logo seç") {
+  const d = await open(page, name);
+  const logo = d.getByRole("region", { name: "Firma logosu" });
+  await logo.scrollIntoViewIfNeeded();
+  const chooser = page.waitForEvent("filechooser");
+  await logo.getByRole("button", { name: button }).click();
+  await (await chooser).setFiles({ name: "logo.png", mimeType: "image/png", buffer: file });
+  return logo;
+}
+
+test("logo: önizleme (menü ve afiş), firmanın klasörüne WebP 400 px, set_firm_logo; afişte görünür", async ({
+  page,
+}) => {
+  const mock = await mockFirms(page);
+  await page.goto("/firmalar");
+  const logo = await chooseLogo(page, "Aksoy Lojistik", logoPng(ORANGE));
+  await expect(logo.getByRole("figure").first()).toContainText("Aksoy Lojistik için");
+  await expect(logo.getByRole("img", { name: "Aksoy Lojistik logosu" })).toHaveAttribute(
+    "src",
+    /^data:image\/png/,
+  );
+  // Saydam turuncu çizim koyu ekranda okunur, beyaz kâğıtta 3:1'in altında: afişte koyu kapsül
+  await expect(logo.getByText("Açık zeminde okunması için afişte koyu bir kapsül")).toBeVisible();
+  await expect(logo.getByRole("radio", { name: "Olduğu gibi" })).toBeChecked();
+  expect(mock.uploads).toEqual([]);
+
+  await logo.getByRole("button", { name: "Logoyu kaydet" }).click();
+  await expect(logo.getByRole("status")).toHaveText("Logo kaydedildi. Menüde ve afişte görünür.");
+  await expect(logo.getByRole("button", { name: "Logoyu değiştir" })).toBeFocused();
+
+  // Tek boyut (400), gerçek WebP, ham gövde ve immutable önbellek; anahtar <firma>/<hash>_dark
+  expect(mock.uploads).toHaveLength(1);
+  const up = mock.uploads[0]!;
+  expect(up.path).toMatch(new RegExp(`^${F.aksoy}/[0-9a-f]{32}_dark/400\\.webp$`));
+  expect(up.contentType).toBe("image/webp");
+  expect(up.cacheControl).toBe("public, max-age=31536000, immutable");
+  expect(isWebp(up.body)).toBe(true);
+  expect(up.body.length).toBeLessThanOrEqual(30_000);
+  const key = up.path.replace(/\/400\.webp$/, "");
+  expect(mock.rpc.filter((c) => c.fn === "set_firm_logo").map((c) => c.body)).toEqual([
+    { p_firm_id: F.aksoy, p_key: key },
+  ]);
+  expect(mock.firms.find((f) => f.id === F.aksoy)!.logo_path).toBe(key);
+  await expect(logo.getByRole("img", { name: "Aksoy Lojistik logosu" })).toHaveAttribute(
+    "src",
+    new RegExp(`/storage/v1/object/public/firm-logos/${key}/400\\.webp$`),
+  );
+  expect(axeSummary(await axe(page))).toEqual([]);
+  expect(await hasHorizontalScroll(page)).toBe(false);
+
+  // Afiş: firma logosu firma satırının üstünde, koyu kapsülde; tek sayfa, QR ≥ 8 cm
+  if (isMobile(page)) await page.keyboard.press("Escape");
+  await open(page, "Aksoy Lojistik");
+  await detail(page, "Aksoy Lojistik").getByRole("button", { name: "A4 afiş" }).click();
+  const panel = page.getByRole("dialog", { name: "A4 afiş · Aksoy Lojistik" });
+  const posterLogo = panel.getByRole("img", { name: "Aksoy Lojistik logosu" });
+  await expect(posterLogo).toHaveAttribute("src", new RegExp(`${key}/400\\.webp$`));
+  await expect.poll(() => posterLogo.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(400);
+  await expect(panel.locator(".qp-firm-logo--dark")).toBeVisible();
+  await page.emulateMedia({ media: "print" });
+  const sheet = page.locator(".qp-print .qp-sheet");
+  await expect(sheet.locator(".qp-firm-logo img")).toBeVisible();
+  // Sayfa taşmaz: içerik kâğıda sığar (taşan kısım kesilirdi)
+  expect(await sheet.evaluate((el) => el.scrollHeight <= el.clientHeight)).toBe(true);
+  const qr = await page.locator(".qp-print .fq-qr").boundingBox();
+  expect(qr!.width).toBeGreaterThanOrEqual((8 * 96) / 2.54);
+  const pdf = await page.pdf({ preferCSSPageSize: true, printBackground: true });
+  expect(pdf.toString("latin1").match(/\/Type\s*\/Page\b/g)).toHaveLength(1);
+});
+
+test("logo: WebP üretemeyen tarayıcıda PNG yedeği; kare biçim; koyu çizim açık kapsül anahtarı", async ({
+  page,
+}) => {
+  await withoutWebpEncoder(page);
+  const mock = await mockFirms(page);
+  await page.goto("/firmalar");
+  const logo = await chooseLogo(page, "Nova Yazılım", logoPng(NAVY));
+  await expect(logo.getByText("Koyu zeminde okunması için menüde açık bir kapsül")).toBeVisible();
+  await logo.getByRole("radio", { name: "Kare" }).check();
+  await logo.getByRole("button", { name: "Logoyu kaydet" }).click();
+  await expect(logo.getByRole("status")).toHaveText("Logo kaydedildi. Menüde ve afişte görünür.");
+
+  const up = mock.uploads[0]!;
+  expect(up.path).toMatch(new RegExp(`^${F.nova}/[0-9a-f]{32}_light-png/400\\.png$`));
+  expect(up.contentType).toBe("image/png");
+  expect(up.body.subarray(1, 4).toString()).toBe("PNG");
+  expect(pngSize(up.body)).toEqual({ width: 400, height: 400 });
+  expect(mock.rpc.find((c) => c.fn === "set_firm_logo")?.body).toEqual({
+    p_firm_id: F.nova,
+    p_key: up.path.replace(/\/400\.png$/, ""),
+  });
+});
+
+test("logo: serbest oran korunur; kendi zemini olan (opak) logoya kapsül gerekmez", async ({ page }) => {
+  await withoutWebpEncoder(page);
+  const mock = await mockFirms(page);
+  await page.goto("/firmalar");
+  const logo = await chooseLogo(
+    page,
+    "Aksoy Lojistik",
+    logoPng(NAVY, { w: 600, h: 200, ground: [255, 255, 255] }),
+  );
+  await expect(logo.getByText(/kapsül/)).toHaveCount(0);
+  await logo.getByRole("button", { name: "Logoyu kaydet" }).click();
+  await expect(logo.getByRole("status")).toHaveText("Logo kaydedildi. Menüde ve afişte görünür.");
+  const up = mock.uploads[0]!;
+  expect(up.path).toMatch(new RegExp(`^${F.aksoy}/[0-9a-f]{32}-png/400\\.png$`));
+  expect(pngSize(up.body)).toEqual({ width: 400, height: 133 });
+});
+
+test("logo kaldırılır: set_firm_logo(null), rozet metinle; vazgeçince hiçbir şey yüklenmez", async ({
+  page,
+}) => {
+  const mock = await mockFirms(page);
+  const aksoy = mock.firms.find((f) => f.id === F.aksoy)!;
+  aksoy.logo_path = `${F.aksoy}/0123456789abcdef0123456789abcdef`;
+  await page.goto("/firmalar");
+  const d = await open(page, "Aksoy Lojistik");
+  const logo = d.getByRole("region", { name: "Firma logosu" });
+  await expect(logo.getByRole("img", { name: "Aksoy Lojistik logosu" })).toHaveAttribute(
+    "src",
+    new RegExp(`/firm-logos/${aksoy.logo_path}/400\\.webp$`),
+  );
+
+  // Değiştir → vazgeç: yükleme yok, kayıtlı logo yerinde, odak "Logoyu değiştir"de
+  const chooser = page.waitForEvent("filechooser");
+  await logo.getByRole("button", { name: "Logoyu değiştir" }).click();
+  await (await chooser).setFiles({ name: "yeni.png", mimeType: "image/png", buffer: logoPng(ORANGE) });
+  await logo.getByRole("button", { name: "Vazgeç" }).click();
+  await expect(logo.getByRole("button", { name: "Logoyu değiştir" })).toBeFocused();
+  expect(mock.uploads).toEqual([]);
+
+  await logo.getByRole("button", { name: "Logoyu kaldır" }).click();
+  await expect(logo.getByRole("status")).toHaveText("Logo kaldırıldı. Menüde firma adı yazıyla görünür.");
+  expect(mock.rpc.filter((c) => c.fn === "set_firm_logo").map((c) => c.body)).toEqual([
+    { p_firm_id: F.aksoy, p_key: null },
+  ]);
+  expect(aksoy.logo_path).toBeNull();
+  await expect(logo.getByRole("img")).toHaveCount(0);
+  await expect(logo.getByRole("figure")).toHaveText(/Aksoy Lojistik için/);
+  await expect(logo.getByText("Logo yok: menüde firma adı yazıyla görünür.")).toBeVisible();
+  await expect(logo.getByRole("button", { name: "Logo seç" })).toBeFocused();
+});
+
+test("logo: yükleme reddedilirse anlaşılır hata, logo seçilmez; görsel olmayan dosya reddedilir", async ({
+  page,
+}) => {
+  const mock = await mockFirms(page);
+  mock.failUpload = true;
+  await page.goto("/firmalar");
+  const logo = await chooseLogo(page, "Aksoy Lojistik", logoPng(ORANGE));
+  await logo.getByRole("button", { name: "Logoyu kaydet" }).click();
+  await expect(logo.getByRole("alert")).toHaveText("Görsel yüklenemedi. Tekrar dene.");
+  expect(mock.rpc.filter((c) => c.fn === "set_firm_logo")).toEqual([]);
+  // Seçim kaybolmaz: tekrar denenebilir
+  mock.failUpload = false;
+  await logo.getByRole("button", { name: "Logoyu kaydet" }).click();
+  await expect(logo.getByRole("status")).toHaveText("Logo kaydedildi. Menüde ve afişte görünür.");
+
+  const chooser = page.waitForEvent("filechooser");
+  await logo.getByRole("button", { name: "Logoyu değiştir" }).click();
+  await (
+    await chooser
+  ).setFiles({ name: "logo.svg", mimeType: "image/svg+xml", buffer: Buffer.from("<svg/>") });
+  await expect(logo.getByRole("alert")).toHaveText("Bu dosya açılamadı. JPG, PNG ya da WebP görsel seç.");
+});
+
+test("logo bölümü ekran görüntüsü (gözle kontrol için)", async ({ page }, info) => {
+  await mockFirms(page);
+  await page.goto("/firmalar");
+  const logo = await chooseLogo(page, "Aksoy Lojistik", logoPng(NAVY));
+  await expect(logo.getByRole("button", { name: "Logoyu kaydet" })).toBeVisible();
+  await logo.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: info.outputPath("firma-logo-secildi.png") });
+  await logo.getByRole("button", { name: "Logoyu kaydet" }).click();
+  await expect(logo.getByRole("status")).toHaveText("Logo kaydedildi. Menüde ve afişte görünür.");
+  await page.screenshot({ path: info.outputPath("firma-logo-kayitli.png") });
 });

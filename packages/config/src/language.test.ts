@@ -8,6 +8,7 @@ describe("isProductContentPath", () => {
       "packages/i18n/src/locales/features/admin-dishes.tr.json",
       "tenants/aroma-yemek/tenant.json",
       "knowledge/raw/2026-12-05-quality-gates-and-english.md",
+      "supabase/templates/invite.html",
     ]) {
       expect(isProductContentPath(path), path).toBe(true);
     }

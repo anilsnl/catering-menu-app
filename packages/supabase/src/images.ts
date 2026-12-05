@@ -22,6 +22,31 @@ const SUFFIX: Record<ImageFormat, string> = { webp: "", jpeg: "-jpg", png: "-png
 /** İçerik kimliğinden (ör. `<firma>/<hash>`) anahtar: biçim WebP değilse son eke yazılır. */
 export const imageKey = (id: string, format: ImageFormat): string => id + SUFFIX[format];
 
+/**
+ * Firma logosunun okunması için gereken zemin (#23). Yüklemede piksellerden hesaplanır ve biçim gibi
+ * anahtara yazılır (içeriğin özelliği; kolon, RLS, `set_firm_logo` değişmez), biçim ekinden önce:
+ *   `<firma>/<hash>[-png]`        → her zeminde okunur ya da kendi zemini var (ek yok)
+ *   `<firma>/<hash>_light[-png]`  → koyu zeminde okunmaz (koyu çizim, saydam): koyu ekranda açık kapsülde
+ *   `<firma>/<hash>_dark[-png]`   → açık zeminde okunmaz (açık çizim, saydam): kâğıtta koyu kapsülde
+ */
+export type LogoBackdrop = "light" | "dark" | null;
+const BACKDROP = /_(light|dark)(?=(-jpg|-png)?$)/;
+
+/** Anahtara zemin eki yazar (varsa değiştirir, `null` kaldırır). */
+export function withLogoBackdrop(key: string, backdrop: LogoBackdrop): string {
+  const bare = key.replace(BACKDROP, "");
+  if (!backdrop) return bare;
+  const format = imageFormat(bare);
+  const id = bare.slice(0, bare.length - SUFFIX[format].length);
+  return `${id}_${backdrop}${SUFFIX[format]}`;
+}
+
+/** Anahtardaki zemin eki (yalnızca son parçada). */
+export function logoBackdrop(key: string): LogoBackdrop {
+  const last = key.slice(key.lastIndexOf("/") + 1);
+  return (BACKDROP.exec(last)?.[1] as "light" | "dark" | undefined) ?? null;
+}
+
 /** Anahtarın biçimi: `-jpg` → JPEG, `-png` → PNG, aksi halde WebP. */
 export function imageFormat(key: string): ImageFormat {
   if (key.endsWith(SUFFIX.jpeg)) return "jpeg";

@@ -14,7 +14,13 @@ const TURKISH_LETTERS = /[\u00e7\u011f\u0131\u00f6\u015f\u00fc\u00c7\u011e\u0130
 /** A line containing this marker is skipped (e.g. fixtures in this tool's own tests). */
 export const ALLOW_MARKER = "language-check: allow";
 
-const PRODUCT_CONTENT_PATHS = [/(^|\/)tr\.json$/, /\.tr\.json$/, /^tenants\//, /^knowledge\/raw\//];
+const PRODUCT_CONTENT_PATHS = [
+  /(^|\/)tr\.json$/,
+  /\.tr\.json$/,
+  /^tenants\//,
+  /^knowledge\/raw\//,
+  /^supabase\/templates\//, // e-mails sent to Turkish-speaking users
+];
 
 const CODE_EXTENSIONS = /\.(ts|tsx|js|mjs|cjs|jsx|astro|sql|css|yml|yaml|sh|html)$/;
 const DOC_EXTENSIONS = /\.(md|mdx)$/;
