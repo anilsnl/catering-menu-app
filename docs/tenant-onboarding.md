@@ -162,7 +162,7 @@ Script (`infra/scripts/provision-cloudflare.ts`) şunları kurar; tekrar çalı�
 - Aynı host için başka bir DNS kaydı varsa (ör. eski sitenin A kaydı) durur, kaydı gösterir ve hiçbir şey yapmaz (çıkış kodu 3). Kaydı Cloudflare › DNS'ten silip tekrar çalıştırın.
 - Sonda alan adlarının durumunu yazar. SSL genellikle 15 dakika içinde gelir; zone "Pending" ise nameserver yayılımı beklenir.
 
-Landing "Yayınla" yolu: Direct Upload projelerinde Cloudflare deploy hook'u yok; "Yayınla" GitHub `repository_dispatch` ile `deploy-tenant` workflow'unu yalnızca landing için çalıştırır (karar: `open-questions.md` 15). Token ve secret'lar 5. adımda.
+Landing "Yayınla" yolu: Direct Upload projelerinde Cloudflare deploy hook'u yok; "Yayınla" GitHub `workflow_dispatch` ile `deploy-tenant` workflow'unu yalnızca landing için (`targets=landing`) çalıştırır (karar: `open-questions.md` 15). Token ve secret'lar 5. adımda.
 
 İlk deploy 5. adımda, `Tenant deploy` workflow'uyla.
 
@@ -182,15 +182,15 @@ Landing "Yayınla" yolu: Direct Upload projelerinde Cloudflare deploy hook'u yok
 | Secret | `CLOUDFLARE_API_TOKEN` | 1. adımdaki **deploy** token'ı (yalnızca Pages Edit; #32) |
 | Secret | `PUBLISH_GITHUB_TOKEN` | Landing "Yayınla" için GitHub token'ı (aşağıda); deploy sırasında Supabase function secret'ına yazılır |
 | Secret | `LANDING_DEPLOY_HOOK_URL` | İsteğe bağlı; yalnızca Git'e bağlı Pages projesi kullanılırsa |
-| Variable | `PUBLISH_GITHUB_EVENT` | İsteğe bağlı: `workflow_dispatch` (daha dar izinli yol); boşsa `repository_dispatch` |
+| Variable | `PUBLISH_GITHUB_EVENT` | İsteğe bağlı; boşsa `workflow_dispatch` (karar, #95). `repository_dispatch` yalnızca token *Contents: write* ile oluşturulduysa |
 | Variable | `BACKUP_AGE_RECIPIENT` | age açık anahtarı (`docs/runbooks/yedek-geri-yukleme.md`) |
 
 **Yayınla token'ı (`PUBLISH_GITHUB_TOKEN`)**: GitHub › *Settings › Developer settings › Fine-grained tokens › Generate new token*. *Repository access*: yalnızca bu repo. İzin, seçilen yola göre:
 
 | `PUBLISH_GITHUB_EVENT` (function secret) | Gereken izin | Not |
 |---|---|---|
-| `repository_dispatch` (varsayılan, karar) | *Contents: Read and write* | GitHub'da dispatch'e özel izin yok; bu izin repoya yazmayı da kapsar. `main` için branch koruması (PR zorunlu, bypass kapalı) ve environment'ta *Deployment branches: main* şart |
-| `workflow_dispatch` | *Actions: Read and write* | Daha dar: koda yazamaz; workflow'ları çalıştırabilir/iptal edebilir, artifact silebilir |
+| `workflow_dispatch` (varsayılan, karar #95) | *Actions: Read and write* | Koda yazamaz. Sızarsa workflow çalıştırılabilir/iptal edilebilir ve artifact (yedekler dahil) silinebilir; bu yüzden süreli oluşturulur ve yedekler ayrıca saklanır (`docs/runbooks/yedek-geri-yukleme.md`). Environment'ta *Deployment branches: main* |
+| `repository_dispatch` (isteğe bağlı) | *Contents: Read and write* | GitHub'da dispatch'e özel izin yok; bu izin repoya yazmayı da kapsar. Seçilirse `main` için branch koruması (PR zorunlu, bypass kapalı) şart |
 
 Token müşterinin Supabase projesinde secret olarak durur; proje sahibi okuyabilir. Son kullanma tarihi verin (en fazla 1 yıl) ve takvime yenileme notu düşün.
 
@@ -226,7 +226,7 @@ Sonra admin panelinden: yemekler ve fotoğraflar, paketler, firmalar (teslim ve 
 
 Sıra: plan ve `tenant.json` şeması → `db` (yalnızca bekleyen migration'lar, bucket kontrolü, Auth) → `functions` (secret'lar, deploy) → build (`TENANT=<slug>`, `check:bundle`) → Cloudflare Pages deploy (wrangler) → özet. Bir adım başarısızsa sonrakiler çalışmaz: başarısız migration'da site deploy'u yapılmaz. Seçilmeyen hedefe dokunulmaz.
 
-Landing "Yayınla": admin'deki düğme `repository_dispatch` (`publish-landing`) gönderir; workflow yalnızca landing'i build edip deploy eder.
+Landing "Yayınla": admin'deki düğme `publish-landing` fonksiyonu üzerinden `deploy-tenant` workflow'unu `targets=landing` ile tetikler (`workflow_dispatch`); workflow yalnızca landing'i build edip deploy eder.
 
 ## Sorun giderme
 

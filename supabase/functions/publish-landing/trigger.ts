@@ -1,11 +1,9 @@
 // #28/#30 Landing build'ini tetikleme yolu (open-questions 15). Saf modül: Deno ve Vitest'te çalışır.
 //
-// Karar (Anıl, 5 Aralık 2026): GitHub repository_dispatch (`event_type: publish-landing`,
-// `client_payload.tenant`); `.github/workflows/deploy-tenant.yml` bu olayda yalnızca landing'i build edip
-// deploy eder. Token fine-grained, yalnızca bu repo. GitHub'da repository_dispatch'e özel izin yok:
-// fine-grained token'da "Contents: Read and write" gerekir (repoya yazma da demek).
-// Daha dar seçenek: `PUBLISH_GITHUB_EVENT=workflow_dispatch` → aynı workflow, `targets=landing`;
-// token'da yalnızca "Actions: Read and write" gerekir.
+// Karar (Anıl, 5 Aralık 2026, #95): GitHub workflow_dispatch → `.github/workflows/deploy-tenant.yml`,
+// `targets=landing`, `ref=main`. Token fine-grained, yalnızca bu repo, süreli, yetkisi yalnızca
+// "Actions: Read and write" (koda yazamaz). repository_dispatch isteğe bağlıdır
+// (`PUBLISH_GITHUB_EVENT=repository_dispatch`), ama token'da "Contents: Read and write" ister (repoya yazma).
 // Opsiyonel: Cloudflare Pages deploy hook'u (yalnızca Git'e bağlı Pages projelerinde var).
 // Hepsi function secret'ıdır; istemciye hiç gitmez.
 //
@@ -13,7 +11,7 @@
 //   PUBLISH_GITHUB_TOKEN      fine-grained PAT, yalnızca bu repo
 //   PUBLISH_GITHUB_REPO       owner/repo
 //   TENANT_SLUG               tenants/<slug>
-//   PUBLISH_GITHUB_EVENT      isteğe bağlı: repository_dispatch (varsayılan) | workflow_dispatch
+//   PUBLISH_GITHUB_EVENT      isteğe bağlı: workflow_dispatch (varsayılan) | repository_dispatch
 //   PUBLISH_GITHUB_WORKFLOW   isteğe bağlı, workflow_dispatch için; varsayılan deploy-tenant.yml
 //   PUBLISH_GITHUB_REF        isteğe bağlı, workflow_dispatch için; varsayılan main
 //   LANDING_DEPLOY_HOOK_URL   isteğe bağlı; tanımlıysa GitHub yerine bu kullanılır
@@ -49,7 +47,7 @@ export function resolveTrigger(env: (key: string) => string): ResolveResult {
   const token = env("PUBLISH_GITHUB_TOKEN").trim();
   const repo = env("PUBLISH_GITHUB_REPO").trim();
   const tenant = env("TENANT_SLUG").trim();
-  const event = env("PUBLISH_GITHUB_EVENT").trim() || "repository_dispatch";
+  const event = env("PUBLISH_GITHUB_EVENT").trim() || "workflow_dispatch";
   const workflow = env("PUBLISH_GITHUB_WORKFLOW").trim() || "deploy-tenant.yml";
   const ref = env("PUBLISH_GITHUB_REF").trim() || "main";
   if (!token && !repo && !tenant) return { ok: false, problem: "missing" };

@@ -29,7 +29,7 @@ export type SupabaseEnv = {
   dbPassword?: string;
   /** PUBLISH_GITHUB_TOKEN: landing "Yayınla" (function secret'ına yazılır). */
   publishToken?: string;
-  /** PUBLISH_GITHUB_EVENT: repository_dispatch (varsayılan) | workflow_dispatch. */
+  /** PUBLISH_GITHUB_EVENT: workflow_dispatch (varsayılan, #95) | repository_dispatch. */
   publishEvent?: string;
   /** LANDING_DEPLOY_HOOK_URL: opsiyonel, Git'e bağlı Pages projesi. */
   deployHookUrl?: string;

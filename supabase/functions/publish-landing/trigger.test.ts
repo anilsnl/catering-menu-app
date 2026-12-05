@@ -15,12 +15,12 @@ const github = {
 };
 
 describe("resolveTrigger", () => {
-  it("GitHub ayarları tamsa varsayılan olarak repository_dispatch seçer (karar, open-questions 15)", () => {
+  it("GitHub ayarları tamsa varsayılan olarak workflow_dispatch seçer (karar #95, open-questions 15)", () => {
     expect(resolveTrigger(env(github))).toEqual({
       ok: true,
       trigger: {
         kind: "github",
-        event: "repository_dispatch",
+        event: "workflow_dispatch",
         token: TOKEN,
         repo: "sahip/catering-menu-app",
         workflow: "deploy-tenant.yml",
@@ -30,9 +30,9 @@ describe("resolveTrigger", () => {
     });
   });
 
-  it("PUBLISH_GITHUB_EVENT=workflow_dispatch ile daha dar izinli yolu seçer", () => {
-    const r = resolveTrigger(env({ ...github, PUBLISH_GITHUB_EVENT: "workflow_dispatch" }));
-    expect(r.ok && r.trigger.kind === "github" && r.trigger.event).toBe("workflow_dispatch");
+  it("PUBLISH_GITHUB_EVENT=repository_dispatch ile isteğe bağlı yolu seçer (token Contents: write ister)", () => {
+    const r = resolveTrigger(env({ ...github, PUBLISH_GITHUB_EVENT: "repository_dispatch" }));
+    expect(r.ok && r.trigger.kind === "github" && r.trigger.event).toBe("repository_dispatch");
   });
 
   it("deploy hook tanımlıysa onu kullanır (Git'e bağlı proje için opsiyonel yol)", () => {
@@ -58,9 +58,9 @@ describe("resolveTrigger", () => {
 });
 
 describe("triggerBuild", () => {
-  it("GitHub repository_dispatch: publish-landing olayı, yalnızca tenant bilgisi", async () => {
+  it("GitHub repository_dispatch (isteğe bağlı): publish-landing olayı, yalnızca tenant bilgisi", async () => {
     const fetchFn = vi.fn(async () => new Response(null, { status: 204 }));
-    const r = resolveTrigger(env(github));
+    const r = resolveTrigger(env({ ...github, PUBLISH_GITHUB_EVENT: "repository_dispatch" }));
     if (!r.ok) throw new Error("beklenmedi");
     expect(await triggerBuild(r.trigger, fetchFn)).toEqual({ ok: true, status: 204 });
 
