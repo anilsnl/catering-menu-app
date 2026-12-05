@@ -1,7 +1,7 @@
 // Özet: mutfağın o gün kaç porsiyon hangi yemeği üreteceği ve firma bazında katılım (#18).
 // Sayılar `daily_portions` / `firm_participation` dönüşüyle birebir; kesinleşme firmanın kendi kapanışında.
 import { Button, DishImage, GlassCard, ProgressBar, StatusPill } from "@cma/ui";
-import { imageUrl } from "@cma/supabase/images";
+import { safeImageProps } from "@cma/supabase/images";
 import { useEffect, useMemo, useState } from "react";
 import tenant from "virtual:tenant";
 import { PageHeader } from "../../layout/PageHeader.tsx";
@@ -205,7 +205,7 @@ function SummaryBody({ summary, tx, empty }: { summary: Summary; tx: Shared["tx"
                         alt=""
                         size="sm"
                         className="sel-dish__img"
-                        src={i.imagePath ? imageUrl(tenant.supabase.url, "dishes", i.imagePath, 400) : null}
+                        {...safeImageProps(tenant.supabase.url, "dishes", i.imagePath)}
                       />
                       <span className="sel-dish__name">{i.name}</span>
                       <ProgressBar

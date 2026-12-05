@@ -1,5 +1,5 @@
 import { formatFirmCode } from "@cma/supabase/firm-code";
-import { imageUrl, logoBackdrop } from "@cma/supabase/images";
+import { logoBackdrop, safeImageProps } from "@cma/supabase/images";
 import tenant from "virtual:tenant";
 import { menuHost } from "../logic.ts";
 import { QrCode } from "../qr/QrCode.tsx";
@@ -25,7 +25,9 @@ const STEPS = ["scan", "login", "pick"] as const;
  */
 export function Poster({ firm, url, lang, t }: { firm: PosterFirm; url: string; lang: string; t: PosterT }) {
   const k = (key: string, o?: Record<string, unknown>) => t(`admin.firms.poster.${key}`, o);
-  const logo = tenant.features.coBranding && firm.logo_path ? firmLogoUrl(firm.logo_path) : null;
+  const logo = tenant.features.coBranding
+    ? safeImageProps(tenant.supabase.url, "firm-logos", firm.logo_path).src
+    : undefined;
   return (
     <div className="qp-sheet" lang={lang}>
       <div className="qp-glow" aria-hidden="true" />
@@ -88,12 +90,4 @@ export function Poster({ firm, url, lang, t }: { firm: PosterFirm; url: string; 
       </p>
     </div>
   );
-}
-
-function firmLogoUrl(key: string): string | null {
-  try {
-    return imageUrl(tenant.supabase.url, "firm-logos", key, 400);
-  } catch {
-    return null;
-  }
 }

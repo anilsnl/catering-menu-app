@@ -1,33 +1,31 @@
-import type { Session } from "@cma/supabase";
+import type { AuthChangeEvent, Session } from "@cma/supabase";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import type { Role } from "../navigation.ts";
 import { supabase } from "../supabase.ts";
+import { settleFailure, visibleAuthState, type AuthState, type Loaded, type ProfileState } from "./state.ts";
 
-export type AuthState =
-  | { status: "loading" }
-  | { status: "signedOut" }
-  /** Giriş var ama panele yetkisi (profil satırı) yok. */
-  | { status: "noProfile"; email: string }
-  | {
-      status: "ready";
-      user: { id: string; email: string; fullName: string | null };
-      role: Role;
-      /** Firma yetkilisinin firmaları (catering admin için boş). */
-      firms: { id: string; name: string }[];
-    };
+export type { AuthState } from "./state.ts";
 
-type AuthContextValue = AuthState & { signOut: () => Promise<void> };
+type AuthContextValue = AuthState & {
+  signOut: () => Promise<void>;
+  /** Reads the profile again, e.g. after `status: "error"`. */
+  retry: () => void;
+};
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-/** Profil ve firma bilgisi RLS ile yalnızca kullanıcının kendi satırlarından okunur. */
-async function loadProfile(session: Session): Promise<AuthState> {
-  const { user } = session;
-  const email = user.email ?? "";
+/**
+ * Events after which the profile is read again even for the same user id: a new sign-in (also from another tab)
+ * and a changed user. Token refreshes do not reload it.
+ */
+const RELOAD_EVENTS: ReadonlySet<AuthChangeEvent> = new Set(["SIGNED_IN", "USER_UPDATED"]);
+
+/** Profile and firms; RLS returns only the user's own rows. Throws on a failed request. */
+async function loadProfile(userId: string, email: string): Promise<ProfileState> {
   const { data: profile, error } = await supabase
     .from("profiles")
     .select("role, full_name")
-    .eq("user_id", user.id)
+    .eq("user_id", userId)
     .maybeSingle();
   if (error) throw error;
   if (!profile) return { status: "noProfile", email };
@@ -38,54 +36,57 @@ async function loadProfile(session: Session): Promise<AuthState> {
     if (firmError) throw firmError;
     firms = data ?? [];
   }
-  return { status: "ready", user: { id: user.id, email, fullName: profile.full_name }, role, firms };
+  return { status: "ready", user: { id: userId, email, fullName: profile.full_name }, role, firms };
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  // undefined: henüz bilinmiyor, null: oturum yok
+  // undefined: not known yet, null: signed out
   const [session, setSession] = useState<Session | null | undefined>(undefined);
-  const [loaded, setLoaded] = useState<{ userId: string; state: AuthState } | null>(null);
+  // Each increment asks for a fresh profile load (sign-in, user update, retry)
+  const [request, setRequest] = useState(0);
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
 
   useEffect(() => {
-    // onAuthStateChange içinde Supabase çağrısı beklenmez (istemci kilidi); profil ayrı efektte yüklenir
-    const { data } = supabase.auth.onAuthStateChange((_event, s) => setSession(s));
+    // No Supabase call is awaited inside onAuthStateChange (client lock); the profile loads in its own effect
+    const { data } = supabase.auth.onAuthStateChange((event, s) => {
+      setSession(s);
+      if (!s) setLoaded(null);
+      else if (RELOAD_EVENTS.has(event)) setRequest((n) => n + 1);
+    });
     return () => data.subscription.unsubscribe();
   }, []);
 
   const userId = session?.user.id;
+  const email = session?.user.email ?? "";
   useEffect(() => {
-    if (!session || !userId) return;
+    if (!userId) return;
     let cancelled = false;
-    loadProfile(session)
-      .catch((): AuthState => ({ status: "signedOut" }))
-      .then((state) => !cancelled && setLoaded({ userId, state }));
+    loadProfile(userId, email).then(
+      (state) => {
+        if (!cancelled) setLoaded({ userId, request, state });
+      },
+      () => {
+        if (!cancelled) setLoaded((prev) => settleFailure(prev, userId, request));
+      },
+    );
     return () => {
       cancelled = true;
     };
-    // Token yenilemesi (aynı kullanıcı) profili yeniden yüklemez
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userId]);
+  }, [userId, email, request]);
 
-  const state: AuthState =
-    session === undefined
-      ? { status: "loading" }
-      : session === null
-        ? { status: "signedOut" }
-        : loaded?.userId === session.user.id
-          ? loaded.state
-          : { status: "loading" };
-
+  const state = visibleAuthState(session === undefined ? undefined : (userId ?? null), loaded, request);
   const value: AuthContextValue = {
     ...state,
     signOut: async () => {
       await supabase.auth.signOut();
     },
+    retry: () => setRequest((n) => n + 1),
   };
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth(): AuthContextValue {
   const ctx = useContext(AuthContext);
-  if (!ctx) throw new Error("useAuth, AuthProvider içinde kullanılmalı");
+  if (!ctx) throw new Error("useAuth must be used inside AuthProvider");
   return ctx;
 }

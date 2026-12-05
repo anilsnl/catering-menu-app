@@ -2,7 +2,9 @@ import { useTranslation } from "@cma/i18n/react";
 import { Suspense } from "react";
 import { RouteAnnouncer } from "@cma/ui";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { AuthErrorScreen } from "./auth/AuthErrorScreen.tsx";
 import { useAuth } from "./auth/AuthProvider.tsx";
+import { PageErrorBoundary } from "./errors/fallbacks.tsx";
 import { featurePages } from "./features/registry.ts";
 import { Shell } from "./layout/Shell.tsx";
 import { AUTH_PATHS, ROUTES, homeFor } from "./navigation.ts";
@@ -24,6 +26,7 @@ function Home() {
   const auth = useAuth();
   const { t } = useTranslation();
   if (auth.status === "loading") return <p className="admin-loading">{t("common.loading")}</p>;
+  if (auth.status === "error") return <AuthErrorScreen />;
   return auth.status === "ready" ? (
     <Navigate to={homeFor(auth.role)} replace />
   ) : (
@@ -58,7 +61,9 @@ function AppRoutes() {
               element={
                 Page ? (
                   <Suspense fallback={<Loading />}>
-                    <Page />
+                    <PageErrorBoundary navKey={r.key}>
+                      <Page />
+                    </PageErrorBoundary>
                   </Suspense>
                 ) : (
                   <SectionPage navKey={r.key} />

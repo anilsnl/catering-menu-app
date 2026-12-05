@@ -80,6 +80,8 @@ Catering firmasının birden fazla yöneticisi, her firmanın birden fazla yetki
 
 - Rota tablosu `apps/admin/src/navigation.ts`: yol, sözlük anahtarı, renk, roller. Kenar menü, rol ana sayfası ve rota koruması buradan türetilir.
 - Rol `profiles.role`'den okunur; firma yetkilisinin firmaları `firms`'ten (RLS yalnızca kendi satırlarını verir). Profili olmayan hesap panele giremez.
+- Auth state (#158, `apps/admin/src/auth/state.ts`): a failed profile or firms request (network, 5xx) is `status: "error"`, never `signedOut`; the session is still valid. The shell, the sign-in page and "/" show a retry screen (`AuthErrorScreen`: retry and sign out) in place, keeping the address. The error is not cached: retry, `SIGNED_IN` (also a sign-in in another tab) and `USER_UPDATED` request a fresh load and show "loading" until it settles; a failed background reload keeps a good state of the same user. Signing out forgets the loaded profile. The set-password page needs only the session, so it keeps the form when only the profile failed.
+- Error boundaries (#158, `apps/admin/src/errors/`): each feature page sits in a route-level boundary inside its `Suspense` (`App.tsx`). A render error replaces only the page with the section title and the "error + retry" card; the shell stays usable, and navigating to another address clears the error. An app-level boundary (`main.tsx`) catches the rest (shell, sign-in screens) and offers a page reload. Stale lazy chunks after a deploy are still reloaded by `reloadOnStaleChunk()` in production.
 - Rol dışı bölüm: sayfa bileşeni hiç bağlanmadan 403 çizilir, veri isteği gitmez. Bu yalnızca deneyimdir; yetki RLS'dedir.
 - Davet ve şifre sıfırlama bağlantıları `/auth/set-password`'e döner. Şifre en az 10 karakter: arayüz ve Supabase Auth `minimum_password_length` (yerelde `supabase/config.jsonc`, uzakta Dashboard › Authentication).
 - "Şifremi unuttum" hesabın var olup olmadığını söylemez.
@@ -104,6 +106,7 @@ Birden fazla ekranın kullandığı kod ekran klasörlerinde değil, tek yerde:
 | Metin kancası (`t`, `lang`, `text`, `fmt`, dil adları) | `@cma/i18n/react › useLocaleText`; admin'de tenant'a bağlı `shared/useText.ts`, menüde `menu/useText.ts` | Tüm ekranlar; ekrana özel biçimler (gün adları vb.) bunun üstüne kurulur |
 | Telefon genişliği | `@cma/ui › useNarrow` / `useMediaQuery` (720 px, kabukla aynı) | Yemekler, Paketler, Yöneticiler |
 | Web Storage that never throws (in-memory fallback when blocked, #166) | `@cma/config/storage › safeStorage` | Menu (session, QR token, install offer, stale-chunk reload), admin and menu locale preference |
+| Render-safe image attributes (`src`, and `srcSet` + `sizes` when `sizes` is given); `{}` for a missing or invalid key, never throws (#158) | `@cma/supabase/images › safeImageProps`, `isImageKey` | Every admin and menu image rendered from a stored key; landing content validation. `imageUrl` throws and is not called while rendering |
 
 ## Menü girişi (#20)
 
