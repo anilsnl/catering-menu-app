@@ -38,12 +38,13 @@ const FOCUSABLE =
  * overflows and has nothing focusable inside, it becomes a Tab stop itself, like the keyboard-focusable scrollers some
  * browsers provide natively (WCAG 2.1.1). Otherwise it stays out of the Tab order.
  */
-function useKeyboardScrollableBody(body: RefObject<HTMLDivElement | null>) {
+function useKeyboardScrollableBody(): RefObject<HTMLDivElement | null> {
+  const body = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = body.current;
     if (!el) return;
     const update = () => {
-      if (el.scrollHeight > el.clientHeight && !el.querySelector(FOCUSABLE)) el.tabIndex = 0;
+      if (el.scrollHeight > el.clientHeight && !el.querySelector(FOCUSABLE)) el.setAttribute("tabindex", "0");
       else el.removeAttribute("tabindex");
     };
     update();
@@ -58,7 +59,8 @@ function useKeyboardScrollableBody(body: RefObject<HTMLDivElement | null>) {
       changed.disconnect();
       el.removeEventListener("load", update, true);
     };
-  }, [body]);
+  }, []);
+  return body;
 }
 
 /**
@@ -79,9 +81,8 @@ export function GlassPanel({
 }: GlassPanelProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const opener = useRef<HTMLElement | null>(null);
-  const body = useRef<HTMLDivElement>(null);
+  const body = useKeyboardScrollableBody();
   const titleId = useId();
-  useKeyboardScrollableBody(body);
 
   useEffect(() => {
     const dialog = ref.current;
