@@ -1,14 +1,15 @@
-// #28 Landing'i yayınla: landing build'ini tetikler, başarılıysa yayın kopyasını ve zamanını yazar (#29).
-// Yalnızca catering admin.
-// Tetikleme yolu (#30, open-questions 15): GitHub workflow_dispatch → deploy-tenant (yalnızca landing);
-// Cloudflare deploy hook'u tanımlıysa o. Token ve hook URL'si yalnızca function secret'ı; istemciye gitmez.
+// #28 Publish the landing: triggers the landing build and, on success, writes the published snapshot
+// and time (#29). Catering admin only.
+// Trigger path (#30, open-questions 15): GitHub workflow_dispatch → deploy-tenant (landing only), or the
+// Cloudflare deploy hook when one is configured. Token and hook URL are function secrets only; they
+// never reach the client.
 //
-// Ortam değişkenleri: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY (Supabase verir),
-//   PUBLISH_GITHUB_TOKEN, PUBLISH_GITHUB_REPO, TENANT_SLUG  GitHub yolu (ayrıntı: trigger.ts)
-//   LANDING_DEPLOY_HOOK_URL  isteğe bağlı; Git'e bağlı Pages projesinin deploy hook'u
-//   ADMIN_URL                CORS için (invite-user ile aynı)
-//   DEV_ORIGINS              isteğe bağlı, virgülle ayrılmış yerel origin'ler
-// Secret'lar provizyonda yazılır: infra/scripts/provision-supabase.ts.
+// Environment: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY (provided by Supabase),
+//   PUBLISH_GITHUB_TOKEN, PUBLISH_GITHUB_REPO, TENANT_SLUG  GitHub path (details: trigger.ts)
+//   LANDING_DEPLOY_HOOK_URL  optional; deploy hook of a Git-connected Pages project
+//   ADMIN_URL                for CORS (same as invite-user)
+//   DEV_ORIGINS              optional, comma-separated local origins
+// Secrets are written during provisioning: infra/scripts/provision-supabase.ts.
 
 import { createClient } from '@supabase/supabase-js';
 import { resolveTrigger, triggerBuild } from './trigger.ts';
@@ -22,7 +23,7 @@ const ADMIN_URL = env('ADMIN_URL').replace(/\/+$/, '');
 const ALLOWED_ORIGINS = new Set(
   [ADMIN_URL, ...env('DEV_ORIGINS').split(',')].map((o) => o.trim()).filter(Boolean),
 );
-// Art arda basmayı engelle: landing build'i ve deploy'u ~1 dk sürer.
+// Prevent rapid repeats: the landing build and deploy take about a minute.
 const MIN_INTERVAL_MS = 60_000;
 
 function corsHeaders(origin: string | null): HeadersInit {
@@ -48,7 +49,7 @@ Deno.serve(async (req) => {
   if (req.method !== 'POST') return json(origin, 405, { error: 'method_not_allowed' });
 
   if (!SUPABASE_URL || !SERVICE_ROLE_KEY || !TRIGGER.ok) {
-    console.error('publish-landing: eksik ya da geçersiz ortam değişkeni', TRIGGER.ok ? '' : TRIGGER.problem);
+    console.error('publish-landing: missing or invalid environment variable', TRIGGER.ok ? '' : TRIGGER.problem);
     return json(origin, 500, { error: 'not_configured' });
   }
 
@@ -71,20 +72,22 @@ Deno.serve(async (req) => {
     return json(origin, 429, { error: 'too_soon', retry_after: retryAfter }, { 'Retry-After': String(retryAfter) });
   }
 
-  // Hata kodu adı geriye uyum için korunur (istemci sözlüğü bu anahtarı bekler).
+  // The error code name is kept for backward compatibility (the client dictionary expects this key).
   const build = await triggerBuild(TRIGGER.trigger);
   if (!build.ok) {
-    console.error('publish-landing: build tetiklenemedi', TRIGGER.trigger.kind, build.status);
+    console.error('publish-landing: could not trigger the build', TRIGGER.trigger.kind, build.status);
     return json(origin, 502, { error: 'deploy_hook_failed' });
   }
 
-  // Yayın kopyası (#29): build `landing_content()` ile yalnızca bu kopyayı okur. Build'in o adıma
-  // gelmesi tetiklemeden sonra en az birkaç on saniye sürdüğü için kopya ondan önce yazılmış olur.
+  // Published snapshot (#29): the build reads only this snapshot through `landing_content()`. The
+  // build needs at least tens of seconds after the trigger (runner start, install) before it reads
+  // content, so this single RPC lands well before that. Writing it only after a successful trigger
+  // keeps a failed trigger from both changing the snapshot and starting the 60 s cooldown.
   const { data: publishedAt, error: markError } = await admin.rpc('mark_landing_published');
   if (markError) {
-    // Build başladı ama kopya yazılamadı: build önceki yayını yeniden basar (zararsız). Kullanıcı
-    // tekrar dener; yayın zamanı yazılmadığı için 60 sn beklemesi gerekmez.
-    console.error('publish-landing: yayın kopyası yazılamadı', markError.message);
+    // The build started but the snapshot was not written: the build re-renders the previous
+    // publication (harmless). The user retries; no publish time was written, so no 60 s wait.
+    console.error('publish-landing: could not write the published snapshot', markError.message);
     return json(origin, 500, { error: 'publish_failed' });
   }
   return json(origin, 202, { ok: true, published_at: publishedAt ?? new Date().toISOString() });

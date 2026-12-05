@@ -1,20 +1,20 @@
--- #29 Landing build'i yalnızca yayınlanmış içeriği görür.
+-- #29 The landing build sees only published content.
 --
--- Önce: `landing_content()` tabloların o anki halini veriyordu. Yayınla'dan sonra kaydedilen (taslak)
--- değişiklikler, landing'i yeniden derleyen her deploy'da (kod değişikliği, tenant deploy) habersizce
--- yayına çıkıyordu. Şimdi: "Yayınla" (`mark_landing_published`, yalnızca Edge Function) içeriğin bir
--- kopyasını `landing_settings.published_content`'e yazar; `landing_content()` yalnızca bu kopyayı döner.
--- Hiç yayınlanmamışsa boş içerik döner.
+-- Before: `landing_content()` returned the live state of the tables. Changes saved after a publish
+-- (drafts) silently went live with every deploy that rebuilt the landing (code change, tenant deploy).
+-- Now: "Publish" (`mark_landing_published`, Edge Function only) writes a snapshot of the content to
+-- `landing_settings.published_content`, and `landing_content()` returns only that snapshot, or empty
+-- content if nothing was ever published.
 --
--- Hizmet verilen firmalar (logolar) kopyaya girmez: firmalar landing içeriği değildir; yayınlanmış
--- `show_client_logos` açıksa her build o anki aktif, logolu firmaları okur (çıkan firma bir sonraki
--- build'de düşer).
+-- Client firms (logos) are not part of the snapshot: firms are not landing content. When the published
+-- `show_client_logos` is on, every build reads the currently active firms that have a logo (a firm that
+-- leaves drops off with the next build).
 
 alter table public.landing_settings add column published_content jsonb;
 
--- Taslak (tabloların şu anki hali). API'ye açık değil; yalnızca yayın anında kopyalanır.
--- Öne çıkan yemeğin görseli farklı bucket'larda olabilir: özel görsel `landing`, kütüphane yemeği
--- `dishes` (`image_bucket`). Pasif yemek yayına girmez.
+-- Draft (the current state of the tables). Not exposed to the API; copied only at publish time.
+-- A featured item's image can live in different buckets: a custom image in `landing`, a library dish
+-- in `dishes` (`image_bucket`). Inactive dishes are not published.
 create function app.landing_draft_content()
 returns jsonb
 language sql
@@ -68,14 +68,14 @@ $$;
 revoke execute on function app.landing_draft_content() from public, anon, authenticated;
 grant execute on function app.landing_draft_content() to service_role;
 
--- Daha önce yayınlanmış kurulumda site, bu migration'dan sonraki ilk build'de boşalmasın: o anki içerik
--- yayınlanmış sayılır (en yakın tahmin; ilk "Yayınla" kesinleştirir).
+-- On an installation that has published before, the first build after this migration must not empty
+-- the site: the current content counts as published (best approximation; the next "Publish" settles it).
 update public.landing_settings
    set published_content = app.landing_draft_content()
  where id and last_published_at is not null;
 
--- Build'in okuduğu tek kaynak (anon). Biçim önceki sürümle aynı; `settings.show_client_logos`,
--- `featured[].image_bucket` ve `published_at` eklendi.
+-- The only source the build reads (anon). Same shape as before, plus `settings.show_client_logos`,
+-- `featured[].image_bucket` and `published_at`.
 create or replace function public.landing_content()
 returns jsonb
 language sql
@@ -96,7 +96,7 @@ as $$
     'slides', coalesce(p.c -> 'slides', '[]'::jsonb),
     'featured', coalesce(p.c -> 'featured', '[]'::jsonb),
     'contacts', coalesce(p.c -> 'contacts', '[]'::jsonb),
-    -- Firma adları/logoları yalnızca yayınlanmış izinle
+    -- Firm names/logos only with the published consent
     'clients', case
       when coalesce((p.c -> 'settings' ->> 'show_client_logos')::boolean, false) then coalesce((
         select jsonb_agg(jsonb_build_object('name', fi.name, 'logo_path', fi.logo_path) order by fi.name)
@@ -108,7 +108,7 @@ as $$
   from p;
 $$;
 
--- Yayın: içeriğin kopyası ve zamanı tek güncellemede. Yalnızca Edge Function (service role).
+-- Publish: snapshot and time in a single update. Edge Function (service role) only.
 create or replace function public.mark_landing_published()
 returns timestamptz
 language sql
@@ -123,7 +123,8 @@ as $$
   returning last_published_at;
 $$;
 
--- Yayındaki kopyanın görselleri, satırı silinse de kullanılıyor sayılır (site onları gösteriyor).
+-- Images of the published snapshot count as in use even after their rows are deleted (the site still
+-- shows them).
 create or replace function public.unused_images()
 returns table (bucket_id text, image_key text, objects bigint, bytes bigint, last_created timestamptz)
 language sql
