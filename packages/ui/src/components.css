@@ -71,14 +71,14 @@
   color: var(--on-accent);
   box-shadow: var(--accent-glow);
 }
-.cma-btn--primary:is(:hover, [data-hover]):not(:disabled) {
+.cma-btn--primary:is(:hover, [data-hover]):not(:disabled, [aria-disabled="true"]) {
   background: var(--accent-hover);
 }
 .cma-btn--secondary {
   background: var(--tone-neutral-soft);
   color: var(--label);
 }
-.cma-btn--secondary:is(:hover, [data-hover]):not(:disabled) {
+.cma-btn--secondary:is(:hover, [data-hover]):not(:disabled, [aria-disabled="true"]) {
   background: var(--fill-hover);
 }
 .cma-btn--destructive {
@@ -86,7 +86,7 @@
   background: var(--tone-danger-soft);
   color: var(--tone-danger);
 }
-.cma-btn--destructive:is(:hover, [data-hover]):not(:disabled) {
+.cma-btn--destructive:is(:hover, [data-hover]):not(:disabled, [aria-disabled="true"]) {
   background: var(--fill-hover);
 }
 .cma-btn--plain {
@@ -94,10 +94,11 @@
   background: transparent;
   color: var(--accent-text);
 }
-.cma-btn--plain:is(:hover, [data-hover]):not(:disabled) {
+.cma-btn--plain:is(:hover, [data-hover]):not(:disabled, [aria-disabled="true"]) {
   background: var(--accent-soft);
 }
-.cma-btn:disabled {
+/* `aria-disabled` (focusable, see Button) looks the same as `disabled` */
+.cma-btn:is(:disabled, [aria-disabled="true"]) {
   border-color: transparent;
   background: var(--fill-subtle);
   color: var(--label-disabled);
@@ -134,10 +135,10 @@
   background: var(--tone-danger-soft);
   color: var(--tone-danger);
 }
-.cma-icon-btn:is(:hover, [data-hover]):not(:disabled) {
+.cma-icon-btn:is(:hover, [data-hover]):not(:disabled, [aria-disabled="true"]) {
   background: var(--fill-hover);
 }
-.cma-icon-btn:disabled {
+.cma-icon-btn:is(:disabled, [aria-disabled="true"]) {
   background: var(--fill-subtle);
   color: var(--label-disabled);
   cursor: not-allowed;
@@ -865,7 +866,7 @@
   outline-offset: var(--focus-offset);
   transform: none;
 }
-/* Programatik odaklanan başlık (sayfa değişimi): halka gösterilmez, tıklanamaz öğe */
-h1[tabindex="-1"]:focus {
+/* Heading focused from script (route change, panel content swapped in place): not interactive, so no ring */
+:is(h1, .cma-panel__title)[tabindex="-1"]:focus {
   outline: none;
 }

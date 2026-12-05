@@ -120,6 +120,17 @@ test("kilitte kalan süre geri sayılır, düğme kilitli kalır", async ({ page
   await expect(page.getByRole("button", { name: "Devam et" })).toBeEnabled({ timeout: 6000 });
 });
 
+test("retry after a failed firm lookup moves focus to the new heading (#119)", async ({ page }) => {
+  let failures = 1;
+  await page.route("**/rest/v1/rpc/firm_login_info", (route) =>
+    failures-- > 0 ? route.abort() : route.fallback(),
+  );
+  await openFromQr(page);
+  await page.getByRole("button", { name: "Tekrar dene" }).click();
+  // The retry button is replaced by the form: focus must not fall to <body>.
+  await expect(page.getByRole("heading", { level: 1, name: "Bugün ne yemek istersin?" })).toBeFocused();
+});
+
 test("QR'sız açılış okutma yönlendirmesi gösterir", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "QR kodunu okut" })).toBeVisible();

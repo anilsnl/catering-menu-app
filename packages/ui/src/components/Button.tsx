@@ -10,7 +10,12 @@ export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   iconStart?: ReactNode;
 };
 
-/** Kapsül buton. Varsayılan `type="button"`: form içinde yanlışlıkla gönderim yapmaz. */
+/**
+ * Capsule button. Defaults to `type="button"`, so it never submits a form by accident.
+ *
+ * `aria-disabled` is the focus-keeping alternative to `disabled` for a button whose state flips while the user is
+ * on it (e.g. while saving): it looks disabled, ignores hover, and a click neither calls `onClick` nor submits.
+ */
 export function Button({
   variant = "secondary",
   size = "md",
@@ -18,12 +23,15 @@ export function Button({
   iconStart,
   className,
   type = "button",
+  onClick,
   children,
   ...rest
 }: ButtonProps) {
+  const inactive = rest["aria-disabled"] === true || rest["aria-disabled"] === "true";
   return (
     <button
       type={type}
+      onClick={inactive ? (e) => e.preventDefault() : onClick}
       className={cx(
         "cma-btn",
         `cma-btn--${variant}`,

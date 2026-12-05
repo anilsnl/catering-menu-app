@@ -47,6 +47,10 @@ Uygulamalar `@cma/ui/tokens.css` ve `@cma/ui/components.css`'i içe aktarır, bi
 | Görsel / veri | `DishImage` (fotoğraf yoksa tabak), `QuotaRing`, `ProgressBar`, `BarChart` |
 
 Kurallar:
+- `GlassPanel` focus (#119): opening starts on the first control (the close button, unless the screen focuses another
+  one after opening). The title is focusable from script only (`tabIndex=-1`, no ring), for a screen that swaps the
+  content in place. `Button` supports `aria-disabled` as the focus-keeping alternative to `disabled` for a control
+  whose state flips under the user (e.g. while saving): same look as disabled, no hover, clicks ignored.
 - Paket içinde sabit metin yok; her etiket ve erişilebilir ad prop olarak sözlükten gelir.
 - Mümkün olan her yerde yerel öğe: radio grubu, `role="switch"` checkbox, `<dialog>`, `type="search"`. Klavye ve ekran okuyucu davranışı tarayıcıdan gelir.
 - Tasarım tuvalinde 34–40 px olan kontroller kodda 44 px'tir.

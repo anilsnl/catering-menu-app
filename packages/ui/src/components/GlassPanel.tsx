@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, type ReactNode, type Ref } from "react";
 import { cx } from "../util.ts";
 import { IconButton } from "./Button.tsx";
 import { CloseIcon } from "./icons.tsx";
@@ -7,6 +7,11 @@ export type GlassPanelProps = {
   open: boolean;
   onClose: () => void;
   title: ReactNode;
+  /**
+   * The title heading. It can take focus from script only (`tabIndex=-1`): when the screen swaps the panel's
+   * content in place, it moves focus here so the new title is announced (WCAG 2.4.3).
+   */
+  titleRef?: Ref<HTMLHeadingElement>;
   /** Kapat düğmesinin erişilebilir adı (sözlükten). */
   closeLabel: string;
   /** `side`: sağdan açılan panel (masaüstü), `sheet`: alttan açılan sayfa (mobil). */
@@ -16,15 +21,29 @@ export type GlassPanelProps = {
   className?: string;
 };
 
+/** Elements that can be the panel's initial focus: real controls, not containers. */
+const CONTROL = 'a[href], button, input, select, textarea, [tabindex="0"]';
+const CLOSE = "cma-panel__close";
+
 /**
- * Yan panel / alt sayfa. Yerel `<dialog>` + `showModal()`: odak hapsi, Esc ile kapanma ve arka
- * planın `inert` olması tarayıcıdan gelir. Kapanınca odak paneli açan öğeye döner; kapanırken odak
- * bilerek başka yere taşındıysa (sayfa geçişi) ona dokunulmaz.
+ * Returns focus to the element that opened the panel, unless it was deliberately moved elsewhere while closing
+ * (e.g. a route change focusing the new heading): only when focus was lost or is still inside the panel.
+ */
+function restoreFocus(dialog: HTMLDialogElement, opener: HTMLElement | null) {
+  const active = document.activeElement;
+  if (!active || active === document.body || dialog.contains(active)) opener?.focus();
+}
+
+/**
+ * Side panel / bottom sheet. Native `<dialog>` + `showModal()`: the browser provides the focus trap, Esc to close
+ * and an inert background. However it closes (Esc, close button, `open={false}`, or the screen removing it while
+ * open), it goes through `close()` and focus returns to the element that opened it.
  */
 export function GlassPanel({
   open,
   onClose,
   title,
+  titleRef,
   closeLabel,
   variant = "side",
   children,
@@ -40,11 +59,33 @@ export function GlassPanel({
     if (!dialog) return;
     if (open && !dialog.open) {
       opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      // The browser focuses the first focusable element. That would be the title (focusable from script, no visible
+      // ring) or, in Chrome, a scrollable container. Start on a control instead: the close button, unless the
+      // browser already picked one. Screens that want another control focus it after opening.
+      const heading = dialog.querySelector<HTMLElement>(".cma-panel__title");
+      heading?.removeAttribute("tabindex");
       dialog.showModal();
+      heading?.setAttribute("tabindex", "-1");
+      if (!document.activeElement?.matches(CONTROL)) dialog.querySelector<HTMLElement>(`.${CLOSE}`)?.focus();
     } else if (!open && dialog.open) {
       dialog.close();
     }
   }, [open]);
+
+  // Screens often drop an open panel from the tree (e.g. after navigating away from `?yemek=`). Close it here,
+  // while the dialog is still in the document (layout cleanup runs before React removes the node), so it leaves
+  // the top layer the regular way and focus goes back to the opener instead of falling to <body> (#119).
+  // React ignores the late `close` event of an unmounted tree, so `onClose` is not called: the screen already
+  // knows the panel is gone.
+  useLayoutEffect(() => {
+    const dialog = ref.current;
+    return () => {
+      if (!dialog?.open) return;
+      dialog.close();
+      restoreFocus(dialog, opener.current);
+      opener.current = null;
+    };
+  }, []);
 
   return (
     <dialog
@@ -55,25 +96,20 @@ export function GlassPanel({
         // close olayı bir sonraki görevde gelir. Panel bu arada yeniden açıldıysa (hızlı yeniden
         // seçim) bu gecikmiş olay yeni oturumu kapatmamalı (#97).
         if (ref.current?.open) return;
-        // Bu arada odak bilerek başka yere taşındıysa
-        // (ör. sayfa geçişinde yeni başlığa) geri çekme; yalnızca odak kaybolduysa ya da hâlâ
-        // panelin içindeyse açan öğeye dön.
-        const active = document.activeElement;
-        if (!active || active === document.body || ref.current?.contains(active)) {
-          opener.current?.focus();
-        }
+        if (ref.current) restoreFocus(ref.current, opener.current);
         opener.current = null;
         onClose();
       }}
     >
       <div className="cma-panel__surface">
         <header className="cma-panel__header">
-          <h2 id={titleId} className="cma-panel__title">
+          <h2 id={titleId} ref={titleRef} tabIndex={-1} className="cma-panel__title">
             {title}
           </h2>
           <IconButton
             label={closeLabel}
             icon={<CloseIcon />}
+            className={CLOSE}
             variant="plain"
             onClick={() => ref.current?.close()}
           />

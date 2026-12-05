@@ -1,5 +1,5 @@
 import { axe, axeSummary, hasHorizontalScroll } from "@cma/ui/e2e/axe";
-import { dishId, dishName, expect, signedIn, test, today, yesterday } from "./fixtures.ts";
+import { buildWeek, dishId, dishName, expect, signedIn, test, today, yesterday } from "./fixtures.ts";
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("cma.locale", "tr"));
@@ -128,6 +128,154 @@ test("detay geri tuşuyla kapanır", async ({ page }) => {
   await expect(page.getByRole("dialog")).toBeHidden();
 });
 
+test("dish detail: choosing closes the sheet and returns focus to the detail link (#119)", async ({
+  page,
+}) => {
+  await page.goto("/aksoy/menu");
+  const link = page.getByRole("link", { name: `${dishName(2)} detayı` });
+  await link.click();
+  const sheet = page.getByRole("dialog", { name: dishName(2) });
+  await sheet.getByRole("button", { name: "Bunu seç" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page).not.toHaveURL(/yemek=/);
+  await expect(link).toBeFocused();
+  await expect(card(page, 2)).toHaveAttribute("aria-pressed", "true");
+});
+
+test("dish detail: browser Back returns focus to the detail link (#119)", async ({ page }) => {
+  await page.goto("/aksoy/menu");
+  const link = page.getByRole("link", { name: `${dishName(0)} detayı` });
+  await link.click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(link).toBeFocused();
+});
+
+for (const [name, reject, message] of [
+  ["cutoff passed", "cutoff_passed", "Bu günün seçimi kapandı. Son kaydedilen seçimin geçerli."],
+  ["network failure", "network", "Bağlantı kurulamadı; seçimin kaydedilmedi. Tekrar dene."],
+] as const) {
+  test(`dish detail: a failed choice (${name}) is shown and announced inside the sheet (#119)`, async ({
+    page,
+    mock,
+  }) => {
+    await page.goto("/aksoy/menu");
+    if (reject === "network") await page.route("**/rest/v1/rpc/employee_select", (r) => r.abort());
+    else mock.selectError = reject;
+    await page.getByRole("link", { name: `${dishName(2)} detayı` }).click();
+    const sheet = page.getByRole("dialog", { name: dishName(2) });
+    const choose = sheet.getByRole("button", { name: "Bunu seç" });
+    await choose.click();
+    // The message lives in an alert region inside the open sheet, next to the button that failed.
+    await expect(sheet.getByRole("alert")).toHaveText(message);
+    await expect(sheet.getByRole("alert")).toBeVisible();
+    await expect(choose).toHaveAccessibleDescription(message);
+    await expect(sheet).toBeVisible();
+    await expect(choose).toBeFocused();
+    await expect(choose).toBeEnabled();
+    // Nothing is written behind the modal, where it would be inert and covered.
+    await expect(page.locator(".menu-live[role=alert]")).toBeEmpty();
+    expect(axeSummary(await axe(page))).toEqual([]);
+  });
+}
+
+for (const [hint, message, focused, gone] of [
+  ["not_on_menu", "Bu yemek artık menüde değil. Menü yenilendi.", "Ana yemek", "dish"],
+  ["closed_day", "Bu gün servis yok.", "Bugün", "day"],
+] as const) {
+  test(`dish detail: a ${hint} rejection that removes the ${gone === "day" ? "day's menu" : "dish"} moves the error to the page (#119)`, async ({
+    page,
+    mock,
+  }) => {
+    await page.goto("/aksoy/menu");
+    await page.getByRole("link", { name: `${dishName(2)} detayı` }).click();
+    const sheet = page.getByRole("dialog", { name: dishName(2) });
+    await expect(sheet).toBeVisible();
+    mock.selectError = hint;
+    // The week is re-read after the rejection, and the dish (or the whole day's menu) is no longer on it.
+    await page.route("**/rest/v1/rpc/employee_week", (route) => {
+      const week = buildWeek(mock.selections);
+      for (const d of week.days)
+        d.items = d.items.filter((i) =>
+          gone === "day" ? d.day !== today() : i.dish.id !== dishId(d.day, 2),
+        );
+      return route.fulfill({ json: week });
+    });
+    await sheet.getByRole("button", { name: "Bunu seç" }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    // The sheet cannot stay, so its message is announced on the page and focus lands somewhere meaningful.
+    await expect(page.locator(".menu-live[role=alert]")).toHaveText(message);
+    await expect(page.getByRole("heading", { name: focused, exact: true })).toBeFocused();
+    await expect(page).not.toHaveURL(/yemek=/);
+    expect(axeSummary(await axe(page))).toEqual([]);
+  });
+}
+
+test("dish detail: while saving, the button keeps its label and looks disabled even under the pointer (#119)", async ({
+  page,
+}) => {
+  await page.goto("/aksoy/menu");
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/rest/v1/rpc/employee_select", async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await page.getByRole("link", { name: `${dishName(2)} detayı` }).click();
+  const sheet = page.getByRole("dialog", { name: dishName(2) });
+  const choose = sheet.getByRole("button", { name: "Bunu seç" });
+  await choose.click();
+  // The pointer is still over the button; the shared hover style must not win over the inactive one.
+  await expect(choose).toHaveAttribute("aria-disabled", "true");
+  const look = (el: Element) => {
+    const style = getComputedStyle(el);
+    return { background: style.backgroundColor, color: style.color };
+  };
+  const confirm = page.locator(".menu-bar").getByRole("button", { name: "Onayla", includeHidden: true });
+  const disabledLook = await confirm.evaluate(look);
+  // Polled: the background transitions from the hover fill.
+  await expect.poll(() => choose.evaluate(look)).toEqual(disabledLook);
+  release();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("dish detail: after the cutoff the choose button says why it is inactive (#119)", async ({ page }) => {
+  await page.goto(`/aksoy/menu?gun=${yesterday()}&yemek=${dishId(yesterday(), 2)}`);
+  const sheet = page.getByRole("dialog", { name: dishName(2) });
+  const choose = sheet.getByRole("button", { name: "Bunu seç" });
+  await expect(choose).toHaveAttribute("aria-disabled", "true");
+  await expect(choose).toHaveAccessibleDescription("Bu günün seçimi kapandı");
+  await expect(sheet.getByText("Bu günün seçimi kapandı")).toBeVisible();
+  expect(axeSummary(await axe(page))).toEqual([]);
+});
+
+test("dish detail: an inactive choose button stays focusable and does nothing (#119)", async ({
+  page,
+  mock,
+}) => {
+  mock.selections.set(today(), new Map([[2, dishId(today(), 2)]]));
+  await page.goto("/aksoy/menu");
+  await page.getByRole("link", { name: `${dishName(2)} detayı` }).click();
+  const chosen = page.getByRole("dialog").getByRole("button", { name: "Seçimin bu" });
+  await expect(chosen).toHaveAttribute("aria-disabled", "true");
+  await chosen.focus();
+  await page.keyboard.press("Enter");
+  await expect(chosen).toBeFocused();
+  expect(mock.calls.filter((c) => c.fn === "employee_select")).toEqual([]);
+});
+
+test("dish detail: opening another option moves focus to the new title (#119)", async ({ page }) => {
+  await page.goto("/aksoy/menu");
+  await page.getByRole("link", { name: `${dishName(2)} detayı` }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: dishName(3) })
+    .click();
+  const sheet = page.getByRole("dialog", { name: dishName(3) });
+  await expect(sheet.getByRole("heading", { level: 2, name: dishName(3) })).toBeFocused();
+});
+
 test("hareket azaltma açıkken onay animasyonu kapalı", async ({ page, mock }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   mock.selections.set(
@@ -180,4 +328,13 @@ test("ekran görüntüleri (gözle kontrol için)", async ({ page }, info) => {
   await page.getByRole("link", { name: `${dishName(2)} detayı` }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.screenshot({ path: info.outputPath("detay.png") });
+  // Error state inside the sheet: another dish of the same category fails to save
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: dishName(3) })
+    .click();
+  await page.route("**/rest/v1/rpc/employee_select", (r) => r.abort());
+  await page.getByRole("dialog").getByRole("button", { name: "Bunu seç" }).click();
+  await expect(page.getByRole("dialog").getByRole("alert")).not.toBeEmpty();
+  await page.screenshot({ path: info.outputPath("detay-hata.png") });
 });

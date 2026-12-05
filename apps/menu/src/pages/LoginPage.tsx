@@ -84,12 +84,14 @@ function FirmLogin({ slug }: { slug: string }) {
   }, [lockedUntil]);
 
   const info = firm?.key === firmKey ? firm.result : null;
-  const ready = info !== null && info !== "error" && info.ok;
+  const resolved = info !== null;
+  // A new lookup (firm code entered here, or "retry" after a failure) replaces the view: once it is shown, move
+  // focus to its heading instead of leaving it on <body> (WCAG 2.4.3).
   useEffect(() => {
-    if (!ready || !focusTitle.current) return;
+    if (!resolved || !focusTitle.current) return;
     focusTitle.current = false;
     titleRef.current?.focus();
-  }, [ready]);
+  }, [resolved]);
 
   if (sessions.load(slug)) return <Navigate to={`/${slug}/menu`} replace />;
 
@@ -175,9 +177,18 @@ function FirmLogin({ slug }: { slug: string }) {
     return (
       <MenuLayout title={title}>
         <GlassCard className="menu-card" padding="lg">
-          <h1 className="menu-title">{title}</h1>
+          <h1 ref={titleRef} className="menu-title" tabIndex={-1}>
+            {title}
+          </h1>
           {info === "error" ? (
-            <Button onClick={() => setAttempt((a) => a + 1)}>{t("common.retry")}</Button>
+            <Button
+              onClick={() => {
+                focusTitle.current = true;
+                setAttempt((a) => a + 1);
+              }}
+            >
+              {t("common.retry")}
+            </Button>
           ) : (
             <p className="secondary">
               {info.error === "inactive" ? t("menu.firm.inactiveBody") : t("menu.firm.invalidBody")}

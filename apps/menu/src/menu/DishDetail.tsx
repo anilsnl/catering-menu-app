@@ -1,9 +1,11 @@
 import { Button, DishImage, GlassPanel, StatusPill } from "@cma/ui";
-import { useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { Category, WeekDay } from "../week.ts";
 import { isOpenForSelection, selectionFor } from "../week.ts";
 import { dishImage } from "./DishCard.tsx";
 import { useText } from "./useText.ts";
+import { selectErrorKey } from "./selectError.ts";
+import type { SelectError } from "./WeekProvider.tsx";
 
 /**
  * Yemek detayı (alt sayfa): büyük fotoğraf, açıklama, etiket ve alerjenler, aynı kategorideki diğer
@@ -16,6 +18,8 @@ export function DishDetail({
   now,
   onShow,
   onChoose,
+  error,
+  checking,
   onClose,
 }: {
   day: WeekDay;
@@ -23,11 +27,30 @@ export function DishDetail({
   dishId: string;
   now: Date;
   onShow: (dishId: string) => void;
+  /** Resolves to whether the choice was saved. */
   onChoose: (dishId: string) => Promise<boolean>;
+  /** Result of the last choice made in this sheet: why it was not saved, shown and announced next to the button. */
+  error: SelectError | null;
+  /** The last choice's answer was lost and the week is being re-read to find out whether it was saved. */
+  checking: boolean;
   onClose: () => void;
 }) {
   const { t, text } = useText();
   const [busy, setBusy] = useState(false);
+  const errorId = useId();
+  const statusId = useId();
+  const noteId = useId();
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const shownDish = useRef(dishId);
+
+  // Another option replaces the content in place and removes the button that was pressed: move focus to the new
+  // title so it is announced instead of falling to <body> (WCAG 2.4.3).
+  useEffect(() => {
+    if (shownDish.current === dishId) return;
+    shownDish.current = dishId;
+    titleRef.current?.focus();
+  }, [dishId]);
+
   const options = day.items.filter((i) => i.category_id === category.id).map((i) => i.dish);
   const index = options.findIndex((d) => d.id === dishId);
   const dish = options[index];
@@ -35,12 +58,16 @@ export function DishDetail({
   const name = text(dish.name_i18n);
   const chosen = selectionFor(day, category.id) === dish.id;
   const open = isOpenForSelection(day, now);
+  // While saving or checking, the optimistic choice already marks the dish as chosen; say so only once it is saved.
+  const pending = busy || checking;
+  const inactive = !open || chosen || pending;
 
   async function choose() {
     setBusy(true);
-    const ok = await onChoose(dish!.id);
+    const saved = await onChoose(dish!.id);
+    // Saved: the screen closes the sheet and GlassPanel returns focus to the control that opened it.
+    if (saved) return onClose();
     setBusy(false);
-    if (ok) onClose();
   }
 
   return (
@@ -49,17 +76,37 @@ export function DishDetail({
       onClose={onClose}
       variant="sheet"
       title={name}
+      titleRef={titleRef}
       closeLabel={t("menu.detail.back")}
       footer={
-        <Button
-          variant="primary"
-          size="lg"
-          block
-          disabled={!open || chosen || busy}
-          onClick={() => void choose()}
-        >
-          {chosen ? t("menu.detail.chosen") : t("menu.detail.choose")}
-        </Button>
+        <div className="menu-detail__action">
+          {/* Always mounted so that the message is announced when it appears. */}
+          <p id={errorId} className="menu-detail__error" role="alert">
+            {error ? t(selectErrorKey(error)) : null}
+          </p>
+          <p id={statusId} className="menu-detail__note" role="status">
+            {checking ? t("menu.weekRefresh.checking") : null}
+          </p>
+          {/* Why the button is inactive when nothing failed: the day's selection has closed. */}
+          {!open && !error && !checking ? (
+            <p id={noteId} className="menu-detail__note">
+              {t("menu.week.closed")}
+            </p>
+          ) : null}
+          {/* `aria-disabled`, never `disabled`: the button flips state under the user's finger (optimistic
+              choice while saving, the cutoff passing while the sheet is open), and a disabled button would drop
+              focus to <body>. */}
+          <Button
+            variant="primary"
+            size="lg"
+            block
+            aria-disabled={inactive || undefined}
+            aria-describedby={error ? errorId : checking ? statusId : !open ? noteId : undefined}
+            onClick={() => void choose()}
+          >
+            {chosen && !pending ? t("menu.detail.chosen") : t("menu.detail.choose")}
+          </Button>
+        </div>
       }
     >
       <DishImage alt={t("menu.detail.photo", { dish: name })} size="fill" {...dishImage(dish, "100vw")} />
