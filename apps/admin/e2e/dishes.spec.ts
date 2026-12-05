@@ -106,12 +106,37 @@ const PUBLIC_IMAGE = png(120, 120);
 type Upload = { path: string; contentType: string; cacheControl: string; body: Buffer; auth: boolean };
 type Write = { method: string; url: URL; body: Record<string, unknown> };
 
+/** A `dish_future_usage` row (#80). */
+type Usage = {
+  day: string;
+  package_id: string;
+  package_name_i18n: Record<string, string>;
+  published: boolean;
+  locked: boolean;
+  selections: number;
+};
+type Rpc = { fn: string; body: Record<string, unknown> };
+
 /** Kütüphane taklidi: listeler, yazmaları ve yüklemeleri kaydeder. */
-async function mockLibrary(page: Page, opts: { failWrite?: boolean; failLoadOnce?: boolean } = {}) {
+async function mockLibrary(
+  page: Page,
+  opts: {
+    failWrite?: boolean;
+    failLoadOnce?: boolean;
+    /** Upcoming usage per dish id (#80); dishes not listed have none. */
+    usage?: Record<string, Usage[]>;
+    /** When set, the next `deactivate_dish` call fails once with this response. */
+    failDeactivateOnce?: { status: number; body: Record<string, unknown> };
+  } = {},
+) {
   const dishes = structuredClone(DISHES);
   const writes: Write[] = [];
   const uploads: Upload[] = [];
   const methods: string[] = [];
+  const rpc: Rpc[] = [];
+  /** Request order, e.g. "PATCH dishes", "rpc deactivate_dish". */
+  const order: string[] = [];
+  let failDeactivate = opts.failDeactivateOnce;
   let failLoad = opts.failLoadOnce ?? false;
   const json = (route: Route, status: number, body: unknown) =>
     route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
@@ -131,6 +156,7 @@ async function mockLibrary(page: Page, opts: { failWrite?: boolean; failLoadOnce
     }
     const body = req.postDataJSON() as Record<string, unknown>;
     writes.push({ method: req.method(), url, body });
+    order.push(`${req.method()} dishes`);
     if (opts.failWrite) return json(route, 500, { message: "boom" });
     if (req.method() === "POST") {
       const row = { id: "d-yeni", ...body } as Dish;
@@ -161,7 +187,37 @@ async function mockLibrary(page: Page, opts: { failWrite?: boolean; failLoadOnce
   await page.route(`${SUPABASE}/storage/v1/object/public/dishes/**`, (route) =>
     route.fulfill({ status: 200, contentType: "image/png", body: PUBLIC_IMAGE }),
   );
-  return { writes, uploads, methods };
+  // #80: usage preview and single-transaction deactivation. The server rules are covered by pgTAP; this mock
+  // only derives the result counts from the usage rows.
+  await page.route(`${SUPABASE}/rest/v1/rpc/*`, async (route) => {
+    const req = route.request();
+    const fn = new URL(req.url()).pathname.split("/").pop() ?? "";
+    const body = (req.postDataJSON() ?? {}) as Record<string, unknown>;
+    rpc.push({ fn, body });
+    order.push(`rpc ${fn}`);
+    const id = String(body.p_dish_id);
+    const usage = opts.usage?.[id] ?? [];
+    if (fn === "dish_future_usage") return json(route, 200, usage);
+    if (fn === "deactivate_dish") {
+      if (failDeactivate) {
+        const { status, body: error } = failDeactivate;
+        failDeactivate = undefined;
+        return json(route, status, error);
+      }
+      const row = dishes.find((d) => d.id === id);
+      if (!row) return json(route, 400, { code: "P0001", hint: "not_found", message: "Dish not found" });
+      row.is_active = false;
+      const open = usage.filter((u) => !u.locked);
+      const remove = body.p_remove_from_menus === true;
+      return json(route, 200, {
+        removed_items: remove ? open.length : 0,
+        removed_selections: remove ? open.reduce((n, u) => n + u.selections, 0) : 0,
+        kept_locked: usage.length - open.length,
+      });
+    }
+    return route.fallback();
+  });
+  return { writes, uploads, methods, rpc, order };
 }
 
 test.beforeEach(async ({ page }) => {
@@ -419,6 +475,11 @@ test("düzenleme ve pasife alma: silinmez, PATCH ile pasif olur ve ayrı bölüm
   await expect(inactiveSection(page).getByRole("listitem")).toHaveText([/Kuru fasulye/, /Mercimek/]);
   // Pasif yemeğin son menü bilgisi (geçmiş menü) korunur
   await expect(card(page, "Mercimek çorbası")).toContainText("Son menü: dün");
+  // #80: upcoming usage is read first; with none, the dish is deactivated directly without the dialog
+  expect(m.order).toEqual(["rpc dish_future_usage", "PATCH dishes"]);
+  expect(m.rpc[0]!.body).toEqual({ p_dish_id: "d1" });
+  // Focus returns to the card that opened the panel, now in the inactive section
+  await expect(card(page, "Mercimek çorbası").getByRole("button")).toBeFocused();
 });
 
 test("ileri tarihli menüdeki yemek pasife alınırken uyarı verilir; fotoğraf kaldırılabilir", async ({
@@ -438,7 +499,7 @@ test("ileri tarihli menüdeki yemek pasife alınırken uyarı verilir; fotoğraf
 
   await card(page, "Sütlaç").getByRole("button").click();
   await expect(
-    page.getByRole("dialog", { name: "Yemeği düzenle" }).getByText(/tarihli menüde\. Pasife almak/),
+    page.getByRole("dialog", { name: "Yemeği düzenle" }).getByText("tarihli menüde. Pasife alırken"),
   ).toBeVisible();
 });
 
@@ -480,4 +541,204 @@ test("ekran görüntüleri (gözle kontrol için)", async ({ page }, info) => {
   await page.screenshot({ path: info.outputPath("yeni-yemek-alt.png") });
   expect(axeSummary(await axe(page))).toEqual([]);
   expect(await hasHorizontalScroll(page)).toBe(false);
+});
+
+// ---------------------------------------------------------------------------
+// #80 Deactivation: choice dialog for dishes on upcoming menus
+// ---------------------------------------------------------------------------
+
+const P_STD = "00000000-0000-0000-0000-00000000a001";
+const P_PRE = "00000000-0000-0000-0000-00000000a002";
+/** Rice pudding (d2): locked today (5 choices); tomorrow published on Standart (2 choices) and draft on Premium. */
+const USAGE: Record<string, Usage[]> = {
+  d2: [
+    {
+      day: day(0),
+      package_id: P_STD,
+      package_name_i18n: { tr: "Standart" },
+      published: true,
+      locked: true,
+      selections: 5,
+    },
+    {
+      day: day(1),
+      package_id: P_STD,
+      package_name_i18n: { tr: "Standart" },
+      published: true,
+      locked: false,
+      selections: 2,
+    },
+    {
+      day: day(1),
+      package_id: P_PRE,
+      package_name_i18n: { tr: "Premium" },
+      published: false,
+      locked: false,
+      selections: 0,
+    },
+  ],
+};
+const longDay = (iso: string) =>
+  new Intl.DateTimeFormat("tr", { day: "numeric", month: "long", weekday: "long", timeZone: "UTC" }).format(
+    new Date(`${iso}T00:00:00Z`),
+  );
+const choiceDialog = (page: Page) => page.getByRole("dialog", { name: "Sütlaç ileri tarihli menülerde" });
+
+/** Opens the rice pudding (d2) for editing, turns it inactive and saves; returns the edit panel once the dialog is up. */
+async function deactivateSutlac(page: Page) {
+  await card(page, "Sütlaç").getByRole("button").click();
+  const panel = page.getByRole("dialog", { name: "Yemeği düzenle" });
+  await panel.getByRole("switch", { name: "Aktif" }).uncheck();
+  await panel.getByRole("button", { name: "Kaydet" }).click();
+  await expect(choiceDialog(page)).toBeVisible();
+  return panel;
+}
+
+test("dialog lists affected days with their state and choices; remove saves fields, then deactivates and announces", async ({
+  page,
+}) => {
+  const m = await mockLibrary(page, { usage: USAGE });
+  await page.goto("/yemekler");
+  const panel = await deactivateSutlac(page);
+  const dialog = choiceDialog(page);
+  await expect(dialog).toContainText(
+    "Bu yemek bugün ve sonrasında 3 menü gününde var. Bu günlerde 7 çalışan seçimi var.",
+  );
+  const days = dialog.getByRole("list", { name: "Etkilenen menü günleri" }).getByRole("listitem");
+  await expect(days).toHaveCount(3);
+  await expect(days.nth(0)).toContainText(longDay(day(0)));
+  await expect(days.nth(0)).toContainText("Standart");
+  await expect(days.nth(0)).toContainText("Yayında");
+  await expect(days.nth(0)).toContainText("Kilitli");
+  await expect(days.nth(0)).toContainText("5 çalışan seçti");
+  await expect(days.nth(1)).toContainText(longDay(day(1)));
+  await expect(days.nth(1)).not.toContainText("Kilitli");
+  await expect(days.nth(1)).toContainText("2 çalışan seçti");
+  await expect(days.nth(2)).toContainText("Premium");
+  await expect(days.nth(2)).toContainText("Taslak");
+  await expect(days.nth(2)).toContainText("Seçen yok");
+  await expect(dialog).toContainText("Kilitli günlerin menü kapanışı geçti; bu günler değişmez.");
+  const keep = dialog.getByRole("button", { name: "Menülerde bırak" });
+  const remove = dialog.getByRole("button", { name: "Gelecek menülerden çıkar" });
+  // The safe option has focus; each option's consequence is its accessible description
+  await expect(keep).toBeFocused();
+  await expect(keep).toHaveAccessibleDescription(
+    "Yemek pasif olur ama bu menülerde kalır; çalışanların seçimleri korunur.",
+  );
+  await expect(remove).toHaveAccessibleDescription(
+    "Kilitli olmayan 2 menü gününden çıkarılır; 2 seçim silinir, o çalışanlar yeniden seçer.",
+  );
+  // Nothing has been written yet
+  expect(m.order).toEqual(["rpc dish_future_usage"]);
+  expect(axeSummary(await axe(page))).toEqual([]);
+  expect(await hasHorizontalScroll(page)).toBe(false);
+
+  await remove.click();
+  await expect(dialog).toBeHidden();
+  await expect(panel).toBeHidden();
+  // Fields are saved first (without is_active), then a single deactivation RPC
+  expect(m.order).toEqual(["rpc dish_future_usage", "PATCH dishes", "rpc deactivate_dish"]);
+  expect(m.writes[0]!.url.searchParams.get("id")).toBe("eq.d2");
+  expect(m.writes[0]!.body).not.toHaveProperty("is_active");
+  expect(m.writes[0]!.body).toMatchObject({ category_id: 4, allergens: ["milk"] });
+  expect(m.rpc.at(-1)!.body).toEqual({ p_dish_id: "d2", p_remove_from_menus: true });
+  await expect(page.getByRole("status").filter({ hasText: "pasife alındı" })).toHaveText(
+    "Sütlaç pasife alındı. 2 menü satırı ve 2 çalışan seçimi kaldırıldı; kilitli 1 gün değişmedi.",
+  );
+  await expect(inactiveSection(page)).toContainText("Sütlaç");
+  await expect(card(page, "Sütlaç").getByRole("button")).toBeFocused();
+});
+
+test("keep on menus: only deactivates and still saves the other edits", async ({ page }) => {
+  const m = await mockLibrary(page, { usage: USAGE });
+  await page.goto("/yemekler");
+  await card(page, "Sütlaç").getByRole("button").click();
+  const panel = page.getByRole("dialog", { name: "Yemeği düzenle" });
+  await panel.getByRole("switch", { name: "Vegan" }).check();
+  await panel.getByRole("switch", { name: "Aktif" }).uncheck();
+  await panel.getByRole("button", { name: "Kaydet" }).click();
+  await choiceDialog(page).getByRole("button", { name: "Menülerde bırak" }).click();
+  await expect(panel).toBeHidden();
+  expect(m.order).toEqual(["rpc dish_future_usage", "PATCH dishes", "rpc deactivate_dish"]);
+  expect(m.writes[0]!.body).toMatchObject({ tags: ["vegetarian", "vegan"] });
+  expect(m.writes[0]!.body).not.toHaveProperty("is_active");
+  expect(m.rpc.at(-1)!.body).toEqual({ p_dish_id: "d2", p_remove_from_menus: false });
+  await expect(page.getByRole("status").filter({ hasText: "pasife alındı" })).toHaveText(
+    "Sütlaç pasife alındı; ileri tarihli menülerde kalıyor.",
+  );
+  await expect(inactiveSection(page)).toContainText("Sütlaç");
+});
+
+test("dismissing the dialog saves nothing and returns focus to Save", async ({ page }) => {
+  const m = await mockLibrary(page, { usage: USAGE });
+  await page.goto("/yemekler");
+  const panel = await deactivateSutlac(page);
+  await page.keyboard.press("Escape");
+  await expect(choiceDialog(page)).toBeHidden();
+  await expect(panel).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Kaydet" })).toBeFocused();
+  expect(m.writes).toEqual([]);
+  expect(m.rpc.map((c) => c.fn)).toEqual(["dish_future_usage"]);
+  await expect(panel.getByRole("switch", { name: "Aktif" })).not.toBeChecked();
+
+  // The Close button behaves the same; saving again reopens the dialog
+  await panel.getByRole("button", { name: "Kaydet" }).click();
+  await choiceDialog(page).getByRole("button", { name: "Kapat" }).click();
+  await expect(panel.getByRole("button", { name: "Kaydet" })).toBeFocused();
+  expect(m.writes).toEqual([]);
+  expect(m.rpc.map((c) => c.fn)).toEqual(["dish_future_usage", "dish_future_usage"]);
+});
+
+test("a failed deactivation shows a clear message in the dialog and can be retried", async ({ page }) => {
+  const m = await mockLibrary(page, {
+    usage: USAGE,
+    failDeactivateOnce: { status: 500, body: { code: "XX000", message: "boom" } },
+  });
+  await page.goto("/yemekler");
+  await deactivateSutlac(page);
+  const dialog = choiceDialog(page);
+  await dialog.getByRole("button", { name: "Gelecek menülerden çıkar" }).click();
+  await expect(dialog.getByRole("alert")).toHaveText("Yemek pasife alınamadı. Tekrar dene.");
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Gelecek menülerden çıkar" }).click();
+  await expect(dialog).toBeHidden();
+  expect(m.rpc.filter((c) => c.fn === "deactivate_dish")).toHaveLength(2);
+  await expect(page.getByRole("status").filter({ hasText: "pasife alındı" })).toContainText("2 menü satırı");
+});
+
+test("a server not_found hint is shown as its dictionary message", async ({ page }) => {
+  await mockLibrary(page, {
+    usage: USAGE,
+    failDeactivateOnce: {
+      status: 400,
+      body: { code: "P0001", hint: "not_found", message: "Dish not found" },
+    },
+  });
+  await page.goto("/yemekler");
+  await deactivateSutlac(page);
+  const dialog = choiceDialog(page);
+  await dialog.getByRole("button", { name: "Menülerde bırak" }).click();
+  await expect(dialog.getByRole("alert")).toHaveText("Bu yemek artık yok. Sayfayı yenile.");
+});
+
+test("if the usage lookup fails, nothing is saved and the form shows an error", async ({ page }) => {
+  const m = await mockLibrary(page, { usage: USAGE });
+  await page.route(`${SUPABASE}/rest/v1/rpc/dish_future_usage`, (route) =>
+    route.fulfill({ status: 500, json: { message: "boom" } }),
+  );
+  await page.goto("/yemekler");
+  await card(page, "Sütlaç").getByRole("button").click();
+  const panel = page.getByRole("dialog", { name: "Yemeği düzenle" });
+  await panel.getByRole("switch", { name: "Aktif" }).uncheck();
+  await panel.getByRole("button", { name: "Kaydet" }).click();
+  await expect(panel.getByRole("alert")).toHaveText("Menü kullanımı okunamadı. Tekrar dene.");
+  expect(m.writes).toEqual([]);
+  await expect(choiceDialog(page)).toHaveCount(0);
+});
+
+test("deactivation dialog screenshot (for visual review)", async ({ page }, info) => {
+  await mockLibrary(page, { usage: USAGE });
+  await page.goto("/yemekler");
+  await deactivateSutlac(page);
+  await page.screenshot({ path: info.outputPath("deactivation-dialog.png") });
 });
