@@ -81,6 +81,17 @@ Catering firmasının birden fazla yöneticisi, her firmanın birden fazla yetki
 - Yöneticiler (`/yoneticiler`, #70, yalnızca catering yöneticisi): ekleme önce `grant_admin`; `invite_required` ise `invite-user`; davet 409 `user_exists` dönerse `grant_admin` bir kez daha. `?firma=<id>` firma yetkililerini süzer (firma detayı #15 buraya bu filtreyle bağlanacak). Hata ipuçları `admin.admins.errors.<hint>` metnine eşlenir. Veri kuralları: › Yönetici yönetimi (#72).
 - Çalışanlar (`/calisanlar`, #16, catering yöneticisi) ve Çalışanlarım (`/calisanlarim`, #25, firma yetkilisi): aynı ekran (`features/employees/EmployeesScreen.tsx`), bir seferde tek firma. Catering yöneticisinde firma seçici başlıkta (`?firma=<id>`; firma detayı #15 buraya bu bağlantıyla gelebilir), yetkilide kabuktaki seçici (`useSelectedFirm`). Liste, kontenjan halkası, çakışma bandı (`employee_login_conflicts`, "Düzelt" düzenlemeyi açar), son seçim (`employee_last_selection`), ekle/düzenle (ad, soyad, **son 4 hane**; tam telefon alanı yok), pasife al (onaylı) / aktif et; KVKK anonimleştirme yalnızca catering yöneticisinde. Kontenjan doluysa "Ekle" `aria-disabled` ve nedeni yazılı; sunucu `quota_exceeded` ile reddeder, arayüz anlaşılır mesaj gösterip kontenjanı yeniden okur. Excel: › Excel (#17).
 
+### Ortak yardımcılar (#73)
+
+Birden fazla ekranın kullandığı kod ekran klasörlerinde değil, tek yerde:
+
+| Ne | Nerede | Kullanan |
+|---|---|---|
+| Görsel yükleme (kırpma, boyutlar, biçim, anahtar, Storage) | `apps/admin/src/shared/images` | Yemekler, Paketler; landing (#28), firma logosu (#15, #23) |
+| Paket kuralı → menü uyarısı | `apps/admin/src/shared/menuRules.ts` | Haftalık menü |
+| Metin kancası (`t`, `lang`, `text`, `fmt`, dil adları) | `@cma/i18n/react › useLocaleText`; admin'de tenant'a bağlı `shared/useText.ts`, menüde `menu/useText.ts` | Tüm ekranlar; ekrana özel biçimler (gün adları vb.) bunun üstüne kurulur |
+| Telefon genişliği | `@cma/ui › useNarrow` / `useMediaQuery` (720 px, kabukla aynı) | Yemekler, Paketler, Yöneticiler |
+
 ## Menü girişi (#20)
 
 - Adres `menu.<alan-adı>/<firma-slug>?q=<qr_token>`. QR token adresten silinir ve cihazda firma için saklanır.
@@ -89,6 +100,18 @@ Catering firmasının birden fazla yöneticisi, her firmanın birden fazla yetki
 - Oturum token'ı: "beni hatırla" açıksa `localStorage`, değilse `sessionStorage`. Çıkış sunucuda oturumu siler.
 - Hata mesajı tek: yanlış soyad, yanlış hane, pasif çalışan ve çakışma ayırt edilmez (ADR 0003). Kilitte `retry_after`'dan geri sayım.
 - İlk yük JS bütçesi: menü 120 KB, admin 200 KB gzip (`pnpm check:budget`, CI).
+
+### Firma kodu (#77)
+
+QR okutamayan cihazlar için afişin altında elle yazılan kısa kod (`7Q4-X9M`).
+
+- `firms.short_code`: 6 hane, Crockford base32 (0-9 ve I, L, O, U dışındaki harfler; 0/O ve 1/I/L karışmaz), büyük harf ve tiresiz saklanır, benzersiz. Eklemede sunucu üretir.
+- Kod QR token'ına bağlıdır: token hangi yoldan değişirse değişsin (`rotate_firm_qr` ya da doğrudan update) trigger kodu da yeniler; eski QR ve eski kod hemen geçersizdir. Kod tek başına değiştirilemez (`short_code_readonly`).
+- `rotate_firm_qr(firma)`: yalnızca catering yöneticisi (42501); yeni token (128 bit) ve yeni kodu döner. Açık çalışan oturumları sürer.
+- `firm_code_login(kod)` oturumsuz: girdi normalize edilir (büyük/küçük harf, tire, boşluk, uzun tire, O → 0, I/L/ı/İ → 1). Dönüş `{ok, slug, qr_token}`; hata biçimi `firm_login_info` ile aynı (`invalid` / `inactive` + firma adı). Kod 30 bit olduğundan IP başına hatalı deneme sınırı vardır (giriş sınırının 4 katı, aynı pencere; `locked` + `retry_after`). Denemeler `app.firm_code_attempts`'te IP özetiyle, en fazla bir gün.
+- Menü: açılış ekranında "Firma kodunu gir" ve `/k/<kod>`; ikisi de `/<slug>?q=<qr_token>` giriş ekranına gider. İstemci normalize'ı `@cma/supabase/firm-code` (sunucuyla aynı kural, Vitest uyumu denetler).
+- Okuma yetkisi değişmedi: `firms` RLS'i firma yetkilisine yalnızca kendi firmalarının satırını (QR token ve kod dahil) verir; afiş buradan çizilir.
+- Testler: `supabase/tests/database/firm_short_code.test.sql`.
 
 ## Seçim ekranı (#21, #22)
 
@@ -101,9 +124,9 @@ Catering firmasının birden fazla yöneticisi, her firmanın birden fazla yetki
 
 - Admin `/paketler`: kapaklı paket kartları; seçilen paketin ayarları masaüstünde sağdaki panelde, telefonda alt sayfada. Tek istek: `packages` + gömülü `package_rules` ve `firms(id, name)`.
 - Kurallar kategori başına `option_count` (0–10; 0 = kategori pakette sunulmaz, kural satırı silinir). `pick_count` her zaman 1. Kaydetme: paket `update`/`insert`, kurallar `upsert (package_id, category_id)` + 0 olanların silinmesi.
-- **Kural → uyarı:** `apps/admin/src/features/packages/rules.ts › checkDay(rules, items)` saf fonksiyonu bir günün `menu_items` satırlarını paket kurallarıyla karşılaştırır; kategori bazında `expected`, `actual`, `delta`, `status` (`ok` | `missing` | `extra`) döner. Haftalık menü ekranı (#14) uyarılarını bununla hesaplar.
+- **Kural → uyarı:** `apps/admin/src/shared/menuRules.ts › menuWarnings(rules, items, days)` tek saf fonksiyon (#73; önce paketlerde `checkDay`, haftalık menüde ayrı kopya vardı). Gün ve kategori bazında `missing` | `extra` uyarısı, gerçek ve beklenen sayıyla; aynı gün ve kategoride aynı yemek bir kez sayılır, kuralı olmayan kategorideki yemek fazladır (beklenen 0), paketin hiç kuralı yoksa uyarı yok. Haftalık menü ekranı (#14) kullanır.
 - **Silme:** `firms.package_id on delete restrict` → firması olan paket sunucuda silinemez (23503, sözlükte `admin.packages.errors.inUse`). Firması kalmayan paket silinince haftalık menüleri ve kuralları gider; seçimler menüye değil firma/gün/yemeğe bağlı olduğundan mutabakat ve porsiyon raporları değişmez (`supabase/tests/database/packages.test.sql`).
-- **Kapak:** tarayıcıda 4:3 kırpılır, `canvas` ile 400/800/1200 WebP (boyut sınırına göre kalite), anahtar kaynak dosyanın SHA-256 özetinin ilk 32 hanesi; `packages/<anahtar>/<boyut>.webp`. WebP üretemeyen tarayıcıda (Safari) anlaşılır hata verilir.
+- **Kapak:** ortak görsel modülüyle (› Görseller) 4:3 ortadan kırpılır, `packages/<anahtar>/<boyut>.<uzantı>` olarak hemen yüklenir; anahtar paket kaydedilince `cover_path` olur. WebP üretemeyen tarayıcıda (Safari) JPEG.
 
 ## Haftalık menü (#14)
 
@@ -145,7 +168,7 @@ Kaynak: `supabase/migrations/` (ilk şema: `20261204142112_init_schema.sql`). Ti
 |---|---|
 | Ayarlar | `tenant_settings` (tek satır: saat dilimi, varsayılan kapanış saati, varsayılan servis günleri, giriş deneme sınırı, KVKK bağlantısı), `service_days` (gün bazında açık/kapalı istisnası) |
 | Menü içeriği | `categories` (soup, main, side, dessert), `dishes`, `packages`, `package_rules` (kategori başına seçenek sayısı) |
-| Firmalar ve kişiler | `firms` (paket, kontenjan, teslim saati, isteğe bağlı kapanış saati — teslimden önce olmalı, QR token), `profiles` (catering_admin / firm_admin), `firm_admins`, `employees` (soyad + `phone_last4`; tam telefon yok), `login_attempts` |
+| Firmalar ve kişiler | `firms` (paket, kontenjan, teslim saati, isteğe bağlı kapanış saati — teslimden önce olmalı, QR token, firma kodu), `profiles` (catering_admin / firm_admin), `firm_admins`, `employees` (soyad + `phone_last4`; tam telefon yok), `login_attempts` |
 | Menü ve seçim | `weekly_menus` (paket × hafta, taslak/yayında), `menu_items`, `selections` (çalışan × gün × kategori tekil) |
 | Landing | `landing_settings`, `landing_slides`, `landing_featured` (yemek ya da özel görsel), `landing_contacts` |
 
@@ -161,7 +184,7 @@ Kaynak: `supabase/migrations/` (ilk şema: `20261204142112_init_schema.sql`). Ti
 - **Ayarlar** (#19): `service_calendar(ay)` ayın her günü için açık/kapalı durumunu, kaynağını (varsayılan iş günü ya da gün bazında istisna) ve notu döner; `is_service_day` ile aynı kuralı kullanır. `tenant_settings`, `service_days` ve firmaların ayar kolonlarındaki her değişiklik `settings_audit`'e yazılır: kim, ne zaman, hangi kolon eski/yeni. Kayıt yalnızca catering admin'e okunur, elle yazılamaz. QR token değeri kayda girmez.
 - **Landing yayını** (#28): Landing tablolarındaki her değişiklik, silme dahil, trigger ile `landing_settings.content_changed_at`'i günceller. Öne çıkan yemeğin adı ya da görseli değişince de güncellenir. `landing_status()` son yayın zamanını ve yayınlanmamış değişiklik olup olmadığını döner. Yayınla düğmesi Edge Function `publish-landing`'i çağırır: catering admin kontrolü, en az 60 sn ara, build tetikleme (`trigger.ts`: GitHub `repository_dispatch` `publish-landing`; `PUBLISH_GITHUB_EVENT=workflow_dispatch` ile daha dar izinli yol; Git'e bağlı projede deploy hook; token ve URL yalnızca function secret'ı), ardından `mark_landing_published()` (yalnızca service role).
 - **Çıktılar** (#18, #41; yalnızca catering admin): `print_firms(day)` teslim sırası, kapanış durumu ve kutu sayısı; `print_portions(day, firmalar)` mutfak dökümü için yemek × firma; `print_selections(day, firmalar)` paketleme listesi ve kutu etiketi için kişi başına bir satır. Sıra: teslim saati → soyad (Türk alfabesi, `tr-x-icu`). `firmalar` dalga dalga basım içindir; null ise tümü.
-- Hata ipuçları (`hint`): `quota_exceeded`, `quota_below_active`, `day_outside_week`, `category_mismatch`, `dish_inactive`, `inactive`, `closed_day`, `cutoff_passed`, `not_on_menu`, `menu_locked`, `menu_published`, `week_not_empty`, `source_empty`. Arayüz bunları çeviri anahtarına eşler.
+- Hata ipuçları (`hint`): `quota_exceeded`, `quota_below_active`, `day_outside_week`, `category_mismatch`, `dish_inactive`, `inactive`, `closed_day`, `cutoff_passed`, `not_on_menu`, `menu_locked`, `menu_published`, `week_not_empty`, `source_empty`, `short_code_readonly`. Arayüz bunları çeviri anahtarına eşler.
 
 Tüm tablolarda RLS açık; politikalar yukarıda, Roller › Uygulama bölümünde. `login_attempts` hiçbir API rolüne açık değildir.
 
@@ -190,9 +213,11 @@ Varsayılan `tr`, ikinci dil `en`; tenant bazında `tenant.json › i18n.locales
 Supabase Storage, herkese açık bucket'lar (#8): `dishes`, `packages`, `landing`, `brand`, `firm-logos`. Okuma public URL ve Smart CDN üzerinden yapılır.
 
 - **Yazma:** Yalnızca catering admin yazar. Firma yetkilisi yalnızca `firm-logos/<kendi firma id>/...` altına yükler ve logoyu `set_firm_logo(firma, anahtar)` ile seçer.
-- **Sınırlar:** Boyut ve tür sınırı bucket'ta. Yalnızca WebP; `brand`'de PNG/SVG, `firm-logos`'ta PNG da kabul edilir. Firma logosunda SVG yok, çünkü SVG betik taşıyabilir.
-- **Anahtar:** Görsel anahtarı bir klasördür: `dishes/<içerik hash'i>/{400,800,1200}.webp`. `*_path` kolonları yalnızca anahtarı tutar (`<hash>`). İçerik değişirse hash, dolayısıyla anahtar da değişir; bu yüzden `Cache-Control: public, max-age=31536000, immutable` güvenlidir.
-- **Yükleme:** Tarayıcıda kırpılır ve WebP'ye çevrilir. Üç boyut yüklenir: 400 px küçük (≤ 30 KB), 800 px telefon detayı (≤ 100 KB), 1200 px landing/admin (≤ 250 KB). `srcset` ile ekrana uygun olan istenir.
+- **Sınırlar:** Boyut ve tür sınırı bucket'ta. Fotoğraf bucket'ları (`dishes`, `packages`, `landing`) WebP ve JPEG; `brand` WebP, PNG, SVG; `firm-logos` WebP ve PNG. Firma logosunda SVG yok, çünkü SVG betik taşıyabilir.
+- **Anahtar:** Görsel anahtarı bir klasördür: `dishes/<içerik hash'i>/{400,800,1200}.webp`. `*_path` kolonları yalnızca anahtarı tutar (`<hash>`). Biçim WebP değilse anahtarın sonundadır (#73): `<hash>-jpg` → `…/400.jpg`, `<hash>-png` → `…/400.png`. Adresi `@cma/supabase/images › imageUrl / imageSrcSet` anahtardan üretir; kolon, RLS, `set_firm_logo` ve `unused_images` değişmedi, eski anahtarlar WebP sayılır. İçerik değişirse hash, dolayısıyla anahtar da değişir; bu yüzden `immutable` önbellek güvenlidir.
+- **Yükleme (#73):** Ortak modül `apps/admin/src/shared/images`; yalnızca admin yükler, menü ve landing yalnızca adres üretir (yükleme kodu menü paketine girmez). Akış: `readImage(dosya, { minSide })` (görsel türü, SVG yok, ≤ 15 MB, EXIF yönü) → `prepareImage(kaynak, { bucket, aspect, crop?, folder?, sizes? })` → `uploadImage(hazır)` anahtarı döner. Oran parametre: yemek 1 (kullanıcı kırpar), paket kapağı 4:3, landing 16:9; firma logosu `{ bucket: "firm-logos", folder: firmaId, aspect: 1, sizes: [400] }`. Üç boyut: 400 px küçük (≤ 30 KB), 800 px telefon detayı (≤ 100 KB), 1200 px landing/admin (≤ 250 KB); kalite hedefe inene kadar düşürülür (0,85 → 0,3), inmezse en küçüğü bucket sınırını aşmıyorsa yüklenir. Anahtar en büyük boyutun SHA-256 özetinin ilk 32 hanesi (kırpma ve biçim dahil). Ekranlar `srcset` ile uygun boyutu ister. Hata metinleri ortak sözlükte (`admin.images.errors.*`, `describeImageError`). Ölçüm (Chrome, 4000×3000, 6 MB JPEG): WebP 239 / 94 / 28 KB, JPEG yedeği 234 / 94 / 26 KB (1200 / 800 / 400).
+- **WebP üretemeyen tarayıcı (Safari; open-questions 19):** WebKit canvas'tan WebP kodlamaz, `toBlob("image/webp")` PNG döner. Modül bunu bir kez dener; WebP yoksa bucket'ın yedek biçimini kullanır: fotoğraf bucket'larında JPEG (saydam pikseller beyaz), `brand` ve `firm-logos`'ta PNG (saydamlık; bu bucket'larda zaten izinliydi). Bayt hedefleri aynı; JPEG aynı bütçede biraz daha düşük kalitededir. Migration `image_jpeg_fallback` yalnızca `allowed_mime_types`'a JPEG ekler. Seçilmeyen yollar: tembel yüklenen WASM WebP kodlayıcı (yeni bağımlılık ve admin CSP'sine `'wasm-unsafe-eval'` gerekir) ve sunucuda dönüştürme (Edge Function CPU sınırı, görsel iki kez taşınır).
+- **Önbellek başlığı:** Yükleme ham bayt gövdeyle ve `cache-control: public, max-age=31536000, immutable` başlığıyla yapılır (`uploadImage`). Storage ikili yüklemede bu başlığı olduğu gibi saklar ve dosya istendiğinde aynen döner (supabase/storage: `uploader.ts` ikili gövdede `request.headers['cache-control']`, `renderer.ts` nesnenin `cacheControl` değeri; sunucu `stale-while-revalidate` gibi yönergeleri yanına ekleyebilir). supabase-js'in `cacheControl` seçeneği ve Blob/FormData yolu yalnızca `max-age=<sn>` yazar; bu yüzden başlık `headers` ile verilir. Canlı doğrulama (deploy sonrası): `curl -sI <public adres> | grep -i cache-control`. Supabase başlığı değiştirirse çözüm Cloudflare tarafındadır: `*.supabase.co` tenant'ın Cloudflare bölgesinde olmadığından kural doğrudan uygulanamaz; görseller `img.<alan-adı>` üzerinden bir Worker (ya da Transform Rule'lu proxy) ile sunulup `Cache-Control` orada yazılır.
 - **Temizlik:** `unused_images()` hiçbir kayıttan başvurulmayan anahtarları listeler. Dosyalar Storage API ile silinir; `storage.objects`'ten doğrudan silmeyi Supabase engeller.
 
 ### Trafik tahmini (ücretsiz plan: 5 GB önbelleksiz + 5 GB önbellekli / ay)
@@ -206,7 +231,7 @@ Varsayım: 600 aktif çalışan, 22 iş günü, günde 9 seçenek (3 ana + 3 kat
 | Bunun önbelleksiz kısmı | CDN'e ilk istek: ~100 görsel × ~130 KB × birkaç edge | < 0,1 GB |
 | Veritabanı (RPC JSON) | `employee_week` ~8 KB × 2/gün × 600 × 22 | ~0,2 GB |
 
-Sonuç: yaklaşık 2,4 GB önbellekli + 0,3 GB önbelleksiz trafik; ikisi de kotanın içinde. Risk telefonların önbelleği silmesi; o durumda en kötü satıra yaklaşılır. Önlemler, sırayla: küçük görseli 320 px'e indirmek, menüde yalnızca seçili kategorinin görselini yüklemek, gerekirse görselleri Cloudflare R2'ye taşımak (çıkış ücretsiz).
+Sonuç: yaklaşık 2,4 GB önbellekli + 0,3 GB önbelleksiz trafik; ikisi de kotanın içinde. Safari'deki JPEG yedeği aynı bayt hedeflerini kullandığı için tahmin değişmez; `immutable` başlığı sayesinde sayfa yenilemede yeniden doğrulama isteği (304) de gitmez. Risk telefonların önbelleği silmesi; o durumda en kötü satıra yaklaşılır. Önlemler, sırayla: küçük görseli 320 px'e indirmek, menüde yalnızca seçili kategorinin görselini yüklemek, gerekirse görselleri Cloudflare R2'ye taşımak (çıkış ücretsiz).
 
 ## Ücretsiz plan riskleri ve önlemler
 

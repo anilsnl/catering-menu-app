@@ -21,7 +21,7 @@
       "coverChoose": "Görsel seç",
       "coverChange": "Görseli değiştir",
       "coverRemove": "Görseli kaldır",
-      "coverHint": "JPG, PNG ya da WebP. 4:3 kırpılır, 400, 800 ve 1200 px WebP olarak yüklenir.",
+      "coverHint": "JPG, PNG ya da WebP. 4:3 kırpılır; 400, 800 ve 1200 px olarak küçültülüp yüklenir.",
       "coverWorking": "Görsel hazırlanıyor ve yükleniyor…",
       "coverReady": "Görsel yüklendi. Kalıcı olması için kaydet.",
       "coverAlt": "{{name}} paketinin kapak görseli",
@@ -51,13 +51,7 @@
         "inUse": "Bu paketi kullanan firmalar var, bu yüzden silinemez. Önce firmaları Firmalar ekranından başka pakete taşı.",
         "forbidden": "Bu işlem için yetkin yok.",
         "generic": "İşlem tamamlanamadı. Bağlantını kontrol edip tekrar dene.",
-        "load": "Paketler yüklenemedi.",
-        "image": {
-          "notImage": "Bu dosya bir görsel değil. JPG, PNG ya da WebP seç.",
-          "tooLarge": "Görsel en fazla 15 MB olabilir.",
-          "encode": "Bu tarayıcı görseli WebP'ye çeviremiyor. Chrome, Edge ya da Firefox ile dene.",
-          "upload": "Görsel yüklenemedi. Tekrar dene."
-        }
+        "load": "Paketler yüklenemedi."
       }
     }
   }

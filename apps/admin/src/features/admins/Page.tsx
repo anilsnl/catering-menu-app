@@ -1,4 +1,13 @@
-import { Avatar, Button, GlassCard, GlassPanel, SegmentedControl, Select, StatusPill } from "@cma/ui";
+import {
+  Avatar,
+  Button,
+  GlassCard,
+  GlassPanel,
+  SegmentedControl,
+  Select,
+  StatusPill,
+  useNarrow,
+} from "@cma/ui";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useAuth } from "../../auth/AuthProvider.tsx";
@@ -11,7 +20,6 @@ import { loadAdmins, removeAdmin, revokeFirmAdmin } from "./api.ts";
 import { ConfirmPanel } from "./ConfirmPanel.tsx";
 import { byRole, errorKey, filterByFirm, type AdminUser, type Firm } from "./logic.ts";
 import { PersonDetail } from "./PersonDetail.tsx";
-import { useNarrow } from "./useNarrow.ts";
 import { useText } from "./useText.ts";
 
 type Data =

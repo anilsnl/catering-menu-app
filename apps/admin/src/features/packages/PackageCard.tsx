@@ -3,7 +3,7 @@ import { StatusPill } from "@cma/ui";
 import tenant from "virtual:tenant";
 import type { PackageItem } from "./api.ts";
 import { offeredCategoryCount, totalOptions } from "./rules.ts";
-import { useText } from "./useText.ts";
+import { useText } from "../../shared/useText.ts";
 
 /** Kapak görseli yoksa dekoratif tabaklar (tasarım tuvali); çeşit paketin sırasına göre. */
 const PLATE_SETS = [

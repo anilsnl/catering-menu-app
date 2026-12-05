@@ -172,6 +172,7 @@ export type Database = {
           package_id: string
           qr_token: string
           quota: number
+          short_code: string
           slug: string
           updated_at: string
         }
@@ -187,6 +188,7 @@ export type Database = {
           package_id: string
           qr_token?: string
           quota?: number
+          short_code?: string
           slug: string
           updated_at?: string
         }
@@ -201,6 +203,7 @@ export type Database = {
           package_id?: string
           qr_token?: string
           quota?: number
+          short_code?: string
           slug?: string
           updated_at?: string
         }
@@ -842,6 +845,7 @@ export type Database = {
         Args: { p_token: string; p_week_start: string }
         Returns: Json
       }
+      firm_code_login: { Args: { p_code: string }; Returns: Json }
       firm_login_info: { Args: { p_qr_token: string; p_slug: string }; Returns: Json }
       firm_participation: {
         Args: { p_day: string }
@@ -942,6 +946,7 @@ export type Database = {
       }
       remove_admin: { Args: { p_user_id: string }; Returns: undefined }
       revoke_firm_admin: { Args: { p_firm_id: string; p_user_id: string }; Returns: undefined }
+      rotate_firm_qr: { Args: { p_firm_id: string }; Returns: Json }
       selection_deadline: {
         Args: { p_day: string; p_firm_id: string }
         Returns: string

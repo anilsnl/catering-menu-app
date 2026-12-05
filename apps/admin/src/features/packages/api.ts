@@ -2,7 +2,6 @@
 import type { Json } from "@cma/supabase";
 import { supabase } from "../../supabase.ts";
 import { rulesPayload, type PackageForm, packageValues } from "./form.ts";
-import { CoverImageError, prepareCover } from "./image.ts";
 
 export type Category = { id: number; key: string; name_i18n: Json; sort: number };
 
@@ -72,22 +71,4 @@ export async function saveRules(packageId: string, form: PackageForm): Promise<v
 export async function deletePackage(id: string): Promise<void> {
   const { error } = await supabase.from("packages").delete().eq("id", id);
   if (error) throw error;
-}
-
-/**
- * Kapak görselini üç boyutta WebP olarak `packages` bucket'ına yükler. Anahtarı ve önizleme için
- * 800 px görseli döner (kayıttan önce gösterilir; public adres kayıttan sonra kullanılır).
- */
-export async function uploadCover(file: File): Promise<{ key: string; preview: Blob }> {
-  const { key, files } = await prepareCover(file);
-  for (const { size, blob } of files) {
-    const { error } = await supabase.storage.from("packages").upload(`${key}/${size}.webp`, blob, {
-      contentType: "image/webp",
-      cacheControl: "31536000",
-      upsert: true,
-    });
-    if (error) throw new CoverImageError("upload");
-  }
-  const preview = files.find((f) => f.size === 800)?.blob ?? (files[0] as { blob: Blob }).blob;
-  return { key, preview };
 }

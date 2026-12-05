@@ -63,12 +63,7 @@
         "vertical": "Vertical position",
         "preview": "Photo preview",
         "dragHint": "Drag the photo or use the sliders to position it.",
-        "tooSmall": "The photo is too small ({{size}} px). Its short side must be at least 800 px.",
-        "unreadable": "Couldn't open this file. Choose a JPEG, PNG or WebP photo.",
-        "webpUnsupported": "Your browser can't convert the photo to WebP. Try a current Chrome, Edge or Firefox.",
-        "tooLarge": "The photo is still too large after compression. Try a simpler photo.",
-        "uploading": "Uploading photo…",
-        "uploadError": "Couldn't upload the photo. Try again."
+        "uploading": "Uploading photo…"
       }
     }
   }
