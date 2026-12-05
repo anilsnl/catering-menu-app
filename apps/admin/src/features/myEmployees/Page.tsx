@@ -10,5 +10,13 @@ import { EmployeesScreen } from "../employees/EmployeesScreen.tsx";
 export default function MyEmployeesPage() {
   const { t } = useTranslation();
   const { firm } = useSelectedFirm();
-  return <EmployeesScreen mode="firm" title={t("admin.nav.myEmployees")} eyebrow={firm?.name} firm={firm} />;
+  return (
+    <EmployeesScreen
+      mode="firm"
+      header="screen"
+      title={t("admin.nav.myEmployees")}
+      eyebrow={firm?.name}
+      firm={firm}
+    />
+  );
 }
