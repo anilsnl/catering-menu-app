@@ -16,7 +16,6 @@
         "step2": "Choose “Add to Home Screen”, then tap “Add”.",
         "step2Hint": "If you don't see it, scroll down the list.",
         "addToHome": "Add to Home Screen",
-        "share": "Share",
         "done": "Done"
       },
       "webview": {
@@ -36,6 +35,10 @@
       "update": {
         "ready": "A new version of the app is ready.",
         "reload": "Reload"
+      },
+      "verify": {
+        "title": "Verify your company",
+        "body": "This is the first time you're opening the menu on this device. Type the 6-character code printed under your company's QR poster once."
       }
     }
   }

@@ -4,7 +4,6 @@ import { useTranslation } from "@cma/i18n/react";
 import { Button } from "@cma/ui";
 import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useLocation } from "react-router-dom";
-import { sessions } from "../api.ts";
 import { syncManifest } from "./manifest.ts";
 import { firmSlugFromPath, installPlatform, isStandalone } from "./platform.ts";
 import { installOffer } from "./policy.ts";
@@ -32,7 +31,7 @@ export function PwaLayer() {
   /** "Şimdi değil" süresi sayfa açılışına göre denetlenir (14 gün; oturum içindeki fark önemsiz). */
   const [openedAt] = useState(() => Date.now());
 
-  useEffect(() => syncManifest(pathname, sessions.qr), [pathname]);
+  useEffect(() => syncManifest(pathname), [pathname]);
 
   const slug = firmSlugFromPath(pathname);
   const offer =

@@ -1,14 +1,16 @@
 /* global self, caches, fetch, Request, URL, VERSION, PRECACHE */
-// Service worker şablonu (PWA, #24). Bağımlılık yok; build'de `tenantPlugin` başına sürümü ve dosya
-// listesini yazar (`const VERSION = "…"; const PRECACHE = [...];`) ve `dist/sw.js` olarak çıkarır.
-// Kurallar (docs/architecture.md › PWA):
-// - Yalnızca aynı kökenli GET istekleri ele alınır. Supabase (API, RPC, Auth, Storage) ve başka kökenler
-//   hiç ele alınmaz: tarayıcı doğrudan ağa gider, oturum token'ı ve kişisel veri önbelleğe girmez.
-// - Sayfa gezintisi ağdan (yeni sürüm hemen gelir); ağ yoksa önbellekteki kabuk ("/").
-// - Derleme dosyaları önbellekten; listede olmayan `/assets/*` istenince yazılır. HTML (Pages'in eksik
-//   dosyaya döndürdüğü index.html) ya da başarısız yanıt varlık adresine yazılmaz.
-// - Yeni sürüm kurulunca hemen etkinleşir, eski sürümlerin önbelleği silinir. Açık sayfa eskiyse istemci
-//   (`@cma/config/sw-client`) kullanıcıya yenilemeyi önerir.
+// Service worker template (PWA, #24). No dependencies. At build time `tenantPlugin` prepends the version and the
+// file list (`const VERSION = "…"; const PRECACHE = [...];`) and emits the result as `dist/sw.js`.
+// Rules (docs/architecture.md › PWA):
+// - Only same-origin GET requests are handled. Supabase (API, RPC, Auth, Storage) and other origins are never
+//   handled: the browser goes straight to the network, so session tokens and personal data never reach the cache.
+// - Navigations go to the network (a new version arrives at once); offline, the cached shell ("/") is served.
+//   Navigation responses are never written to the cache.
+// - Build files are served from the cache; an unlisted `/assets/*` file is cached on first use. HTML (Pages
+//   answers a missing file with index.html) and failed responses are never cached. Requests with a query string
+//   are not handled, so no URL with a query (such as a QR link's `?q=`) ever becomes a cache key.
+// - A new version activates at once and deletes older caches. If the open page is older than the new version,
+//   the client (`@cma/config/sw-client`) offers a reload.
 
 const CACHE = `cma-${VERSION}`;
 const SHELL = "/";
@@ -40,7 +42,7 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
   if (request.mode === "navigate") {
     event.respondWith(navigate(request));
-  } else if (PRECACHE.includes(url.pathname) || url.pathname.startsWith("/assets/")) {
+  } else if (!url.search && (PRECACHE.includes(url.pathname) || url.pathname.startsWith("/assets/"))) {
     event.respondWith(fromCache(request));
   }
 });
@@ -57,8 +59,8 @@ async function navigate(request) {
 
 async function fromCache(request) {
   const cache = await caches.open(CACHE);
-  // Modül betikleri Origin başlığıyla istenir; sunucu "Vary: Origin" yazarsa kurulumda önbelleğe yazılan
-  // kopya eşleşmez ve çevrimdışı açılış bozulur. Derleme dosyaları kökene göre değişmez.
+  // Module scripts are requested with an Origin header; if the server sends "Vary: Origin", the copy cached at
+  // install time would not match and offline launch would break. Build files do not vary by origin.
   const hit = await cache.match(request, { ignoreVary: true });
   if (hit) return hit;
   const response = await fetch(request);

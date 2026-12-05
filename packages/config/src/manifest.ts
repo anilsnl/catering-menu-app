@@ -1,7 +1,8 @@
-// Web uygulama manifesti (PWA, #24). Saf modül: build'de (Vite eklentisi `manifest.webmanifest` yazar) ve
-// tarayıcıda (menü, firma sayfasının manifesti) çalışır. Gerekçe: docs/architecture.md › PWA.
+// Web app manifest (PWA, #24). Pure module: runs at build time (the Vite plugin writes
+// `manifest.webmanifest`) and in the browser (the menu's per-firm manifest).
+// Rationale: docs/architecture.md › PWA.
 
-/** Uygulamaların zemini (`tokens.css › --bg`): `theme_color`, `background_color`, durum çubuğu. */
+/** Background of both apps (`tokens.css › --bg`): `theme_color`, `background_color`, iOS status bar. */
 export const APP_BACKGROUND = "#000000";
 
 export type ManifestIcon = { src: string; sizes: string; type: "image/png"; purpose: "any" | "maskable" };
@@ -21,7 +22,7 @@ export type WebManifest = {
   icons: ManifestIcon[];
 };
 
-/** Manifest ikonlarının adresleri (dosyası olmayan yazılmaz). */
+/** Icon URLs for the manifest; an icon without a file is left out. */
 export type ManifestIcons = { any192?: string; any512?: string; maskable512?: string };
 
 export function appManifest({
@@ -60,31 +61,25 @@ export function appManifest({
 }
 
 /**
- * Ana ekrandan açılışı işaretleyen sorgu parametresi. Giriş ekranı bu işaretle gelen (kurulumdaki) token
- * yerine cihazda saklanan daha yeni token'ı kullanır (QR yenilendiyse eski `start_url` onu ezmesin).
- */
-export const LAUNCH_PARAM = "uygulama";
-
-/** Kurulu uygulamanın açılış adresi: firmanın giriş ekranı, QR token'ıyla. */
-export function firmStartPath(slug: string, qr: string): string {
-  return `/${encodeURIComponent(slug)}?${new URLSearchParams({ q: qr, [LAUNCH_PARAM]: "1" })}`;
-}
-
-/**
- * Firma sayfasının manifesti: uygulama hangi firmanın QR'ından kurulduysa ana ekrandan o firmanın girişi açılır.
- * iOS'ta ana ekran uygulamasının depolaması Safari'den ayrı olduğu için token `start_url`'de taşınır.
- * Manifest `blob:` adresinden okunur; göreli adres çözülemeyeceği için bütün adresler mutlaktır.
+ * Manifest for a firm's pages: the installed app opens that firm's sign-in page (`/<slug>`).
+ *
+ * The QR token is deliberately not part of the manifest. The manifest leaves the page: Android sends it to
+ * the WebAPK minting service and the OS keeps `start_url` for the lifetime of the install. The token stays in
+ * device storage only (docs/architecture.md › Menu sign-in); where that storage is empty (iOS home screen
+ * apps do not share Safari's storage) the sign-in page asks for the firm code once.
+ *
+ * The manifest is served from a `blob:` URL, which cannot resolve relative URLs, so every URL is absolute.
  */
 export function firmManifest(
   base: WebManifest,
-  { origin, slug, qr }: { origin: string; slug: string; qr: string },
+  { origin, slug }: { origin: string; slug: string },
 ): WebManifest {
   const abs = (path: string) => new URL(path, origin).href;
   const home = abs(`/${encodeURIComponent(slug)}`);
   return {
     ...base,
     id: home,
-    start_url: abs(firmStartPath(slug, qr)),
+    start_url: home,
     scope: home,
     icons: base.icons.map((i) => ({ ...i, src: abs(i.src) })),
   };

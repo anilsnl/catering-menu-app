@@ -1,11 +1,10 @@
-// "Yükle" kartı (#24): Chromium'da sistem kurulum penceresi, iOS'ta iki adımlı rehber, uygulama içi
-// tarayıcıda Safari'ye / Chrome'a yönlendirme. Tembel yüklenir.
+// Install card (#24): the system install prompt on Chromium, a two-step guide on iOS, and a hand-off to Safari
+// or Chrome from in-app browsers. Lazy-loaded.
 import { useTranslation } from "@cma/i18n/react";
 import { Button } from "@cma/ui";
 import { useId, useState } from "react";
 import { manifest } from "virtual:pwa";
 import { sessions } from "../../api.ts";
-import { loginPath } from "../../firmCode.ts";
 import { intentUrl } from "../platform.ts";
 import { markInstalled, snooze, type InstallOffer } from "../policy.ts";
 import { clearPrompt, usePwaState } from "../state.ts";
@@ -19,7 +18,7 @@ export function InstallCard({
 }: {
   offer: InstallOffer;
   slug: string;
-  /** Kart bu oturumda bir daha gösterilmez. */
+  /** The card is not shown again in this page load. */
   onClose: () => void;
 }) {
   const { t } = useTranslation();
@@ -28,10 +27,9 @@ export function InstallCard({
   const [guide, setGuide] = useState(false);
   const [copy, setCopy] = useState<"copied" | "copyFailed" | null>(null);
   const firm = sessions.load(slug)?.firm.name;
-  const qr = sessions.qr(slug);
-  // Tarayıcıda açılınca firmanın girişi gelsin: token adreste (o tarayıcının deposu ayrı)
-  const href = new URL(qr ? loginPath(slug, qr) : `/${encodeURIComponent(slug)}`, window.location.origin)
-    .href;
+  // The browser opens the firm's page. The QR token stays on this device and is never put into a link or
+  // the clipboard: the other browser asks for the firm code once.
+  const href = new URL(`/${encodeURIComponent(slug)}`, window.location.origin).href;
   const icon = manifest.icons.find((i) => i.purpose === "any")?.src;
 
   const later = () => {

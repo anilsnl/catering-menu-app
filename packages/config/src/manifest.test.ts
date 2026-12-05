@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { APP_BACKGROUND, LAUNCH_PARAM, appManifest, firmManifest, firmStartPath } from "./manifest.ts";
+import { APP_BACKGROUND, appManifest, firmManifest } from "./manifest.ts";
 
 const icons = {
   any192: "/tenant/assets/app-icon-192.png",
@@ -9,8 +9,8 @@ const icons = {
 };
 const base = appManifest({ name: "Aroma Yemek", shortName: "Aroma Yemek", lang: "tr", icons });
 
-describe("uygulama manifesti", () => {
-  it("Chrome'un kurulabilirlik alanlarını içerir: ad, start_url, display, 192 ve 512 ikon", () => {
+describe("appManifest", () => {
+  it("contains the fields Chrome needs for installability: name, start_url, display, 192 and 512 icons", () => {
     expect(base).toMatchObject({
       id: "/",
       name: "Aroma Yemek",
@@ -30,44 +30,43 @@ describe("uygulama manifesti", () => {
     ]);
   });
 
-  it("dosyası olmayan ikonu yazmaz", () => {
+  it("omits icons whose file does not exist", () => {
     const m = appManifest({ name: "A", shortName: "A", lang: "en", icons: { any192: icons.any192 } });
     expect(m.icons.map((i) => i.sizes)).toEqual(["192x192"]);
   });
 
-  it("zemin rengi tasarım token'ıyla (--bg) aynı", () => {
+  it("uses the background design token (--bg) for theme and background colors", () => {
     const tokens = readFileSync(new URL("../../ui/src/tokens.css", import.meta.url), "utf8");
     expect(tokens).toMatch(/--bg:\s*var\(--palette-black\)/);
     expect(tokens).toMatch(new RegExp(`--palette-black:\\s*${APP_BACKGROUND.slice(0, 4)}`, "i"));
   });
 });
 
-describe("firma manifesti", () => {
-  const m = firmManifest(base, { origin: "https://menu.ornek.com", slug: "aksoy", qr: "t0k/en+1" });
+describe("firmManifest", () => {
+  const m = firmManifest(base, { origin: "https://menu.example.com", slug: "aksoy" });
 
-  it("start_url firmanın giriş adresi; token ve ana ekran işareti sorguda", () => {
-    const start = new URL(m.start_url);
-    expect(start.origin).toBe("https://menu.ornek.com");
-    expect(start.pathname).toBe("/aksoy");
-    expect(start.searchParams.get("q")).toBe("t0k/en+1");
-    expect(start.searchParams.get(LAUNCH_PARAM)).toBe("1");
+  it("starts the installed app on the firm's sign-in page, with no query string", () => {
+    expect(m.start_url).toBe("https://menu.example.com/aksoy");
+    expect(new URL(m.start_url).search).toBe("");
   });
 
-  it("id ve scope firmaya özel; blob: adresinden okunacağı için bütün adresler mutlak", () => {
-    expect(m.id).toBe("https://menu.ornek.com/aksoy");
-    expect(m.scope).toBe("https://menu.ornek.com/aksoy");
-    expect(m.icons.every((i) => i.src.startsWith("https://menu.ornek.com/tenant/"))).toBe(true);
-    // start_url scope içinde olmalı (yoksa tarayıcı scope'u yok sayar)
+  it("uses a firm-specific id and scope; every URL is absolute because the manifest is read from blob:", () => {
+    expect(m.id).toBe("https://menu.example.com/aksoy");
+    expect(m.scope).toBe("https://menu.example.com/aksoy");
+    expect(m.icons.every((i) => i.src.startsWith("https://menu.example.com/tenant/"))).toBe(true);
+    // start_url must be inside scope, otherwise browsers ignore the scope
     expect(m.start_url.startsWith(m.scope)).toBe(true);
   });
 
-  it("ad, renk ve görünüm temel manifestten gelir; temel manifest değişmez", () => {
+  it("takes name, colors and display from the base manifest without mutating it", () => {
     expect(m).toMatchObject({ name: base.name, display: "standalone", theme_color: APP_BACKGROUND });
     expect(base.start_url).toBe("/");
     expect(base.icons[0]!.src).toBe(icons.any192);
   });
 
-  it("slug ve token adres için kodlanır", () => {
-    expect(firmStartPath("a b", "x&y")).toBe(`/a%20b?q=x%26y&${LAUNCH_PARAM}=1`);
+  it("percent-encodes the slug", () => {
+    expect(firmManifest(base, { origin: "https://menu.example.com", slug: "a b?q=x" }).start_url).toBe(
+      "https://menu.example.com/a%20b%3Fq%3Dx",
+    );
   });
 });

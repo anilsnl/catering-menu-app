@@ -1,6 +1,7 @@
-// PWA (#24): firmaya bağlı manifest, service worker (çevrimdışı kabuk, API önbelleğe girmez, güncelleme) ve
-// "Yükle" deneyimi (beforeinstallprompt, iOS rehberi, uygulama içi tarayıcı, standalone, "Şimdi değil").
-// Gerçek cihaz (Android Chrome, iPhone Safari) davranışı burada doğrulanamaz; PR'daki adımlarla denenir.
+// PWA (#24): per-firm manifest, service worker (offline shell, API never cached, updates), the install
+// experience (beforeinstallprompt, iOS guide, in-app browsers, standalone, "Not now") and the installed app's
+// launch. Real-device behaviour (Android Chrome, iPhone Safari) cannot be verified here; see the PR's manual
+// test steps.
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -12,16 +13,18 @@ import { FIRM, QR, SUPABASE, dishName, expect, signedIn, test, today } from "./f
 
 const ORIGIN = `http://127.0.0.1:${process.env.E2E_PORT ?? 5181}`;
 const DIST = fileURLToPath(new URL("../dist/", import.meta.url));
-/** Kodda tenant adı yazılmaz (tenant-literals.test.ts): tenant.json'dan. */
+/** The tenant name is never hard-coded (tenant-literals.test.ts): read it from tenant.json. */
 const TENANT_NAME = (
   JSON.parse(
     readFileSync(fileURLToPath(new URL("../../../tenants/aroma-yemek/tenant.json", import.meta.url)), "utf8"),
   ) as { name: string }
 ).name;
 const CSP = cspFromHeadersFile(join(DIST, "_headers"));
-const START = `/${FIRM.slug}?q=${QR}&uygulama=1`;
+/** The installed app's start URL: the firm's sign-in page, without the QR token. */
+const START = `/${FIRM.slug}`;
+const FIRM_CODE = "7Q4X9M";
 
-/** Gerçek cihazlardan alınmış biçimde kullanıcı ajanları. */
+/** User agents in the format real devices send. */
 const UA = {
   iphoneSafari:
     "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1",
@@ -33,6 +36,7 @@ const UA = {
 
 const dish = (page: Page, n: number) => page.getByRole("button", { name: new RegExp(`^${dishName(n)}`) });
 const installCard = (page: Page) => page.getByRole("region", { name: "Uygulama gibi kullan" });
+const codeField = (page: Page) => page.getByRole("textbox", { name: "Firma kodu" });
 
 async function login(page: Page, { remember = false } = {}) {
   await page.getByLabel("Soyad").fill("Yılmaz");
@@ -42,7 +46,26 @@ async function login(page: Page, { remember = false } = {}) {
   await expect(page.getByRole("heading", { level: 1, name: "Bugün" })).toBeVisible();
 }
 
-/** Chromium'un `beforeinstallprompt` olayının taklidi; `prompt()` çağrıları `__prompted`'da sayılır. */
+/** `firm_code_login` mock: `FIRM_CODE` resolves to the firm with `token`; other firms by their own code. */
+async function mockFirmCode(
+  page: Page,
+  token = QR,
+  others: Record<string, { slug: string; qr: string }> = {},
+) {
+  const codes: string[] = [];
+  await page.route(`${SUPABASE}/rest/v1/rpc/firm_code_login`, async (route) => {
+    expect(route.request().method()).toBe("POST");
+    const { p_code } = route.request().postDataJSON() as { p_code: string };
+    codes.push(p_code);
+    const other = others[p_code];
+    if (other) return route.fulfill({ json: { ok: true, slug: other.slug, qr_token: other.qr } });
+    if (p_code !== FIRM_CODE) return route.fulfill({ json: { ok: false, error: "invalid" } });
+    return route.fulfill({ json: { ok: true, slug: FIRM.slug, qr_token: token } });
+  });
+  return codes;
+}
+
+/** Fake of Chromium's `beforeinstallprompt`; `prompt()` calls are counted in `__prompted`. */
 async function fakeInstallPrompt(page: Page, outcome: "accepted" | "dismissed" = "accepted") {
   await page.addInitScript((o) => {
     window.addEventListener("load", () => {
@@ -58,7 +81,7 @@ async function fakeInstallPrompt(page: Page, outcome: "accepted" | "dismissed" =
   }, outcome);
 }
 
-/** Kurulu uygulama: `display-mode: standalone`. */
+/** Installed app: `display-mode: standalone`. */
 async function standalone(page: Page) {
   await page.addInitScript(() => {
     const real = window.matchMedia.bind(window);
@@ -72,7 +95,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test.describe("manifest", () => {
-  test("firma sayfasında manifest çalışma zamanında: start_url firmanın girişi, id ve scope firmaya özel", async ({
+  test("firm pages get a runtime manifest: start_url is the firm's sign-in, id and scope are per firm, no QR token", async ({
     page,
     context,
   }) => {
@@ -86,7 +109,7 @@ test.describe("manifest", () => {
         errors: unknown[];
         data: string;
       };
-      return { url: r.url, errors: r.errors, manifest: JSON.parse(r.data) };
+      return { url: r.url, errors: r.errors, data: r.data, manifest: JSON.parse(r.data) };
     };
     const firm = await read();
     expect(firm.errors).toEqual([]);
@@ -99,11 +122,13 @@ test.describe("manifest", () => {
       display: "standalone",
       theme_color: "#000000",
     });
+    // The manifest leaves the page (WebAPK minting, OS launcher): the QR token must never be in it
+    expect(firm.data).not.toContain(QR);
     expect(((await cdp.send("Page.getAppId" as never)) as { appId: string }).appId).toBe(
       `${ORIGIN}/${FIRM.slug}`,
     );
 
-    // İkonlar: 192, 512, maskable; dosyalar PNG ve beyan edilen boyutta
+    // Icons: 192, 512 and maskable; PNG files of the declared size
     const icons = firm.manifest.icons as { src: string; sizes: string; purpose: string }[];
     expect(icons.map((i) => `${i.sizes} ${i.purpose}`)).toEqual([
       "192x192 any",
@@ -116,7 +141,7 @@ test.describe("manifest", () => {
       const png = await res.body();
       expect(`${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`).toBe(icon.sizes);
     }
-    // iOS: ana ekran ikonu, tema rengi, durum çubuğu
+    // iOS: home screen icon, theme color, status bar
     const touch = await page.locator('link[rel="apple-touch-icon"]').getAttribute("href");
     const touchPng = await (await page.request.get(touch!)).body();
     expect(touchPng.readUInt32BE(16)).toBe(180);
@@ -126,19 +151,18 @@ test.describe("manifest", () => {
       "black",
     );
 
-    // Başka firmanın adresi: manifest o firmaya geçer; firma dışı sayfada build'deki manifest
+    // Another firm's address switches the manifest to that firm; non-firm pages use the build manifest
     await page.goto("/baska-firma?q=baska-token");
-    await expect
-      .poll(async () => (await read()).manifest.start_url)
-      .toBe(`${ORIGIN}/baska-firma?q=baska-token&uygulama=1`);
+    await expect.poll(async () => (await read()).manifest.start_url).toBe(`${ORIGIN}/baska-firma`);
+    expect((await read()).data).not.toContain("baska-token");
     await page.goto("/");
     await expect(page.locator('link[rel="manifest"]')).toHaveAttribute("href", "/manifest.webmanifest");
     expect((await read()).manifest).toMatchObject({ id: "/", start_url: "/", scope: "/" });
     expect(((await cdp.send("Page.getAppId" as never)) as { appId: string }).appId).toBe(`${ORIGIN}/`);
   });
 
-  test("kurulabilirlik ölçütleri (Lighthouse yerine): Chrome hata vermez, beforeinstallprompt gelir", async () => {
-    // Playwright bağlamları gizli moddadır ("in-incognito"); ölçüt için kalıcı profil
+  test("installability (instead of Lighthouse): Chrome reports no errors and fires beforeinstallprompt", async () => {
+    // Playwright contexts are incognito; installability needs a persistent profile
     const ctx = await chromium.launchPersistentContext(mkdtempSync(join(tmpdir(), "cma-pwa-")), {
       channel: "chrome",
       headless: true,
@@ -184,7 +208,7 @@ test.describe("manifest", () => {
 test.describe("service worker", () => {
   test.use({ serviceWorkers: "allow" });
 
-  /** SW'nin kendi istekleri page.route'a uğramaz: kabuk (HTML) yanıtlarına CSP bağlam düzeyinde eklenir. */
+  /** Requests made by the service worker bypass page.route: add the CSP to shell (HTML) responses per context. */
   async function cspForWorker(context: BrowserContext) {
     await context.route(`${ORIGIN}/**`, async (route) => {
       const { pathname } = new URL(route.request().url());
@@ -194,7 +218,7 @@ test.describe("service worker", () => {
     });
   }
   const controlled = (page: Page) => page.waitForFunction(() => navigator.serviceWorker.controller !== null);
-  /** Önbellekteki her şey: adres ve (metinse) içerik. */
+  /** Everything in Cache Storage: URL and, for text, the body. */
   const cached = (page: Page) =>
     page.evaluate(async () => {
       const out: { cache: string; url: string; body: string }[] = [];
@@ -210,7 +234,7 @@ test.describe("service worker", () => {
       return out;
     });
 
-  test("kabuk çevrimdışı açılır: 'Bağlantı yok' ekranı, seçim yapılamaz; bağlantı gelince kalkar", async ({
+  test("the shell opens offline: 'Bağlantı yok' screen blocks selection and closes when back online", async ({
     page,
     context,
     mock,
@@ -221,7 +245,7 @@ test.describe("service worker", () => {
     await expect(dish(page, 0)).toBeVisible();
     await controlled(page);
 
-    // Açık sayfada bağlantı gider: ekran açılır, altındaki menü etkisizdir
+    // The connection drops on an open page: the screen opens and the menu beneath is inert
     await context.setOffline(true);
     const offline = page.getByRole("dialog", { name: "Bağlantı yok" });
     await expect(offline).toBeVisible();
@@ -232,10 +256,10 @@ test.describe("service worker", () => {
     await expect(offline).toBeVisible();
     expect(axeSummary(await axe(page))).toEqual([]);
     expect(await hasHorizontalScroll(page)).toBe(false);
-    await page.screenshot({ path: info.outputPath("cevrimdisi.png") });
+    await page.screenshot({ path: info.outputPath("offline.png") });
     expect(mock.calls.filter((c) => c.fn === "employee_select")).toEqual([]);
 
-    // Sayfa çevrimdışı yeniden açılır: kabuk service worker önbelleğinden gelir
+    // Reloading offline: the shell comes from the service worker cache
     const shell = page.waitForResponse((r) => r.request().resourceType() === "document");
     await page.reload();
     expect((await shell).fromServiceWorker()).toBe(true);
@@ -245,7 +269,7 @@ test.describe("service worker", () => {
     await expect(offline).toBeHidden();
   });
 
-  test("API ve RPC istekleri service worker'dan geçmez; oturum token'ı ve kişisel veri önbelleğe girmez", async ({
+  test("API and RPC requests bypass the service worker; tokens and personal data never reach the cache", async ({
     page,
     context,
     mock,
@@ -257,7 +281,7 @@ test.describe("service worker", () => {
     });
     await page.goto(`/${FIRM.slug}?q=${QR}`);
     await controlled(page);
-    await page.reload(); // artık service worker denetiminde
+    await page.goto(`/${FIRM.slug}?q=${QR}`); // now under service worker control
     await login(page, { remember: true });
     await dish(page, 0).click();
     await expect.poll(() => mock.selections.get(today())?.size).toBe(1);
@@ -277,12 +301,16 @@ test.describe("service worker", () => {
     expect(entries.filter((e) => /rpc|rest\/v1|auth\/v1|storage\/v1/.test(e.url)).map((e) => e.url)).toEqual(
       [],
     );
-    // Oturum token'ı, QR token'ı ve menü yanıtındaki veri (yemek adı) hiçbir önbellek girdisinde yok
+    // No cache key carries a query string (the QR link's ?q=) and no entry holds the session token, the QR
+    // token or menu data (a dish name)
+    expect(entries.filter((e) => new URL(e.url).search !== "").map((e) => e.url)).toEqual([]);
     for (const secret of ["oturum-token", QR, dishName(2)])
-      expect(entries.filter((e) => e.body.includes(secret)).map((e) => e.url)).toEqual([]);
+      expect(
+        entries.filter((e) => e.url.includes(secret) || e.body.includes(secret)).map((e) => e.url),
+      ).toEqual([]);
   });
 
-  test("güncelleme: yeni sürüm etkinleşir, eski önbellek silinir, açık sayfa 'Yenile' ile yeni sürüme geçer", async ({
+  test("update: the new version activates, old caches are deleted, the open page moves on with 'Yenile'", async ({
     page,
     context,
   }, info) => {
@@ -293,23 +321,25 @@ test.describe("service worker", () => {
     await controlled(page);
     expect(await page.evaluate(() => caches.keys())).toHaveLength(1);
 
-    // Yeni sürüm yayınlandı: giriş betiğinin adı değişti, service worker yeni listeyle geliyor. Tarayıcının
-    // service worker betiği isteği taklit edilemediği için yeni sürüm dist'e ayrı adla yazılır ve aynı kapsama
-    // kaydedilir (aynı güncelleme algoritması: kur → etkinleş → devral).
+    // A new version is published: the entry script got a new name and the service worker a new file list.
+    // The browser's own service worker script request cannot be intercepted, so the new version is written to
+    // dist under a separate name and registered for the same scope (same update algorithm: install → activate
+    // → claim).
     const tag = `${info.project.name}-${Date.now()}`;
+    const version = `next${tag.replace(/\W/g, "")}`;
     const entry = /src="(\/assets\/index-[^"]+\.js)"/.exec(
       readFileSync(join(DIST, "index.html"), "utf8"),
     )![1]!;
-    const nextEntry = `/assets/index-yeni-${tag}.js`;
-    const nextSw = `/sw-yeni-${tag}.js`;
+    const nextEntry = `/assets/index-next-${tag}.js`;
+    const nextSw = `/sw-next-${tag}.js`;
     const sw = readFileSync(join(DIST, "sw.js"), "utf8")
-      .replace(/const VERSION = "\w+"/, `const VERSION = "yeni${tag.replace(/\W/g, "")}"`)
+      .replace(/const VERSION = "\w+"/, `const VERSION = "${version}"`)
       .replace(entry, nextEntry);
     writeFileSync(join(DIST, nextEntry.slice(1)), readFileSync(join(DIST, entry.slice(1))));
     writeFileSync(join(DIST, nextSw.slice(1)), sw);
     try {
       await page.evaluate(() => {
-        (window as unknown as { __eskiSayfa: boolean }).__eskiSayfa = true;
+        (window as unknown as { __oldPage: boolean }).__oldPage = true;
       });
       await page.evaluate(
         (url) => navigator.serviceWorker.register(url, { scope: "/" }).then(() => undefined),
@@ -318,13 +348,13 @@ test.describe("service worker", () => {
 
       const toast = page.getByRole("status").filter({ hasText: "Uygulamanın yeni sürümü hazır." });
       await expect(toast).toBeVisible();
-      expect(await page.evaluate(() => caches.keys())).toEqual([`cma-yeni${tag.replace(/\W/g, "")}`]);
+      expect(await page.evaluate(() => caches.keys())).toEqual([`cma-${version}`]);
       expect(axeSummary(await axe(page))).toEqual([]);
 
       await toast.getByRole("button", { name: "Yenile" }).click();
       await expect(dish(page, 0)).toBeVisible();
       expect(
-        await page.evaluate(() => (window as unknown as { __eskiSayfa?: boolean }).__eskiSayfa),
+        await page.evaluate(() => (window as unknown as { __oldPage?: boolean }).__oldPage),
       ).toBeUndefined();
       await expect(toast).toBeHidden();
     } finally {
@@ -334,14 +364,14 @@ test.describe("service worker", () => {
   });
 });
 
-test.describe("Yükle", () => {
-  test("Chromium: girişten sonra kart; 'Yükle' tek dokunuşla sistem penceresini açar", async ({
+test.describe("install", () => {
+  test("Chromium: card after sign-in; 'Yükle' opens the system prompt with one tap", async ({
     page,
   }, info) => {
     await fakeInstallPrompt(page, "accepted");
     await page.goto(`/${FIRM.slug}?q=${QR}`);
     await expect(page.getByText(FIRM.name)).toBeVisible();
-    await expect(installCard(page)).toHaveCount(0); // giriş ekranında önerilmez
+    await expect(installCard(page)).toHaveCount(0); // not offered on the sign-in screen
     await login(page);
 
     const card = installCard(page);
@@ -355,7 +385,7 @@ test.describe("Yükle", () => {
     }
     expect(axeSummary(await axe(page))).toEqual([]);
     expect(await hasHorizontalScroll(page)).toBe(false);
-    await page.screenshot({ path: info.outputPath("yukle-karti.png") });
+    await page.screenshot({ path: info.outputPath("install-card.png") });
 
     await install.click();
     await expect
@@ -365,7 +395,7 @@ test.describe("Yükle", () => {
     expect(await page.evaluate(() => localStorage.getItem("cma.install.done"))).toBe("1");
   });
 
-  test("Chromium: sistem penceresinde vazgeçilirse bir süre önerilmez", async ({ page }) => {
+  test("Chromium: dismissing the system prompt snoozes the offer", async ({ page }) => {
     await fakeInstallPrompt(page, "dismissed");
     await page.goto(`/${FIRM.slug}?q=${QR}`);
     await login(page);
@@ -375,7 +405,7 @@ test.describe("Yükle", () => {
     expect(until).toBeGreaterThan(Date.now() + 13 * 86_400_000);
   });
 
-  test("oturum açıkken ilk seçimden sonra önerilir", async ({ page }) => {
+  test("with an existing session, offered after the first selection", async ({ page }) => {
     await fakeInstallPrompt(page);
     await signedIn(page);
     await page.goto("/aksoy/menu");
@@ -385,7 +415,7 @@ test.describe("Yükle", () => {
     await expect(installCard(page)).toBeVisible();
   });
 
-  test("'Şimdi değil': kart kapanır ve 14 gün gösterilmez", async ({ page }) => {
+  test("'Şimdi değil' closes the card and hides it for 14 days", async ({ page }) => {
     await fakeInstallPrompt(page);
     await page.goto(`/${FIRM.slug}?q=${QR}`);
     await login(page, { remember: true });
@@ -394,14 +424,14 @@ test.describe("Yükle", () => {
     const until = Number(await page.evaluate(() => localStorage.getItem("cma.install.snoozeUntil")));
     expect(until).toBeGreaterThan(Date.now() + 13 * 86_400_000);
     expect(until).toBeLessThan(Date.now() + 15 * 86_400_000);
-    // Yeni oturumda ilk seçim: yine önerilmez
+    // First selection in a new page load: still not offered
     await page.reload();
     await dish(page, 0).click();
     await expect(dish(page, 0)).toHaveAttribute("aria-pressed", "true");
     await expect(installCard(page)).toHaveCount(0);
   });
 
-  test("kurulu uygulamada (standalone) hiç gösterilmez", async ({ page }) => {
+  test("never shown in the installed app (standalone)", async ({ page }) => {
     await standalone(page);
     await fakeInstallPrompt(page);
     await page.goto(`/${FIRM.slug}?q=${QR}`);
@@ -415,7 +445,7 @@ test.describe("Yükle", () => {
   test.describe("iOS Safari", () => {
     test.use({ userAgent: UA.iphoneSafari });
 
-    test("'Yükle' Paylaş → Ana Ekrana Ekle rehberini açar", async ({ page }, info) => {
+    test("'Yükle' opens the Share → Add to Home Screen guide", async ({ page }, info) => {
       await page.goto(`/${FIRM.slug}?q=${QR}`);
       await login(page);
       const install = installCard(page).getByRole("button", { name: "Yükle" });
@@ -429,18 +459,18 @@ test.describe("Yükle", () => {
       await expect(steps.nth(1)).toContainText("“Ana Ekrana Ekle”yi seç");
       expect(axeSummary(await axe(page))).toEqual([]);
       expect(await hasHorizontalScroll(page)).toBe(false);
-      await page.screenshot({ path: info.outputPath("ios-rehber.png") });
+      await page.screenshot({ path: info.outputPath("ios-guide.png") });
       await guide.getByRole("button", { name: "Tamam" }).click();
       await expect(guide).toBeHidden();
-      // Kart yerinde; odak rehberi açan düğmeye döner
+      // The card stays; focus returns to the button that opened the guide
       await expect(install).toBeFocused();
     });
   });
 
-  test.describe("uygulama içi tarayıcı (Android)", () => {
+  test.describe("in-app browser (Android)", () => {
     test.use({ userAgent: UA.androidInstagram });
 
-    test("Chrome'da aç: firmanın giriş adresine intent bağlantısı", async ({ page }) => {
+    test("'Chrome'da aç' is an intent link to the firm's page, without the QR token", async ({ page }) => {
       await page.goto(`/${FIRM.slug}?q=${QR}`);
       await login(page);
       const card = page.getByRole("region", { name: "Tarayıcıda aç" });
@@ -448,17 +478,21 @@ test.describe("Yükle", () => {
       const href = await card.getByRole("link", { name: "Chrome'da aç" }).getAttribute("href");
       const host = new URL(ORIGIN).host;
       expect(href).toBe(
-        `intent://${host}/${FIRM.slug}?q=${QR}#Intent;scheme=http;package=com.android.chrome;` +
-          `S.browser_fallback_url=${encodeURIComponent(`${ORIGIN}/${FIRM.slug}?q=${QR}`)};end`,
+        `intent://${host}/${FIRM.slug}#Intent;scheme=http;package=com.android.chrome;` +
+          `S.browser_fallback_url=${encodeURIComponent(`${ORIGIN}/${FIRM.slug}`)};end`,
       );
+      expect(await page.content()).not.toContain(QR);
       expect(axeSummary(await axe(page))).toEqual([]);
     });
   });
 
-  test.describe("uygulama içi tarayıcı (iOS)", () => {
+  test.describe("in-app browser (iOS)", () => {
     test.use({ userAgent: UA.iphoneInstagram });
 
-    test("Safari'de aç anlatımı ve bağlantıyı kopyala", async ({ page, context }, info) => {
+    test("explains 'Safari'de aç' and copies the firm's link, without the QR token", async ({
+      page,
+      context,
+    }, info) => {
       await context.grantPermissions(["clipboard-read", "clipboard-write"]);
       await page.goto(`/${FIRM.slug}?q=${QR}`);
       await login(page);
@@ -466,51 +500,104 @@ test.describe("Yükle", () => {
       await expect(card).toContainText("“Safari'de aç”ı seç");
       await card.getByRole("button", { name: "Bağlantıyı kopyala" }).click();
       await expect(card.getByRole("status")).toHaveText(/Bağlantı kopyalandı/);
-      expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
-        `${ORIGIN}/${FIRM.slug}?q=${QR}`,
-      );
+      expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`${ORIGIN}/${FIRM.slug}`);
       expect(axeSummary(await axe(page))).toEqual([]);
-      await page.screenshot({ path: info.outputPath("uygulama-ici-ios.png") });
+      await page.screenshot({ path: info.outputPath("in-app-browser-ios.png") });
     });
   });
 });
 
-test.describe("kurulu uygulama", () => {
-  test("ana ekrandan açılış firmanın girişine gelir; 'beni hatırla' ile oturum kalır", async ({ page }) => {
+test.describe("installed app", () => {
+  test("launching from the home screen opens the firm's sign-in; 'beni hatırla' keeps the session", async ({
+    page,
+  }) => {
     await standalone(page);
-    /** Uygulama kapatılıp ana ekrandan yeniden açılır: sekme deposu (sessionStorage) boş, cihaz deposu kalır. */
+    /** The app is closed and opened again from the home screen: tab storage is empty, device storage stays. */
     const relaunch = async () => {
       await page.evaluate(() => sessionStorage.clear());
       await page.goto(START);
     };
-    await page.goto(START);
+    // Android: Chrome and the installed app share storage, so the token from the QR scan is on the device
+    await page.goto(`/${FIRM.slug}?q=${QR}`);
     await expect(page.getByText(FIRM.name)).toBeVisible();
-    await expect(page).toHaveURL(`${ORIGIN}/${FIRM.slug}`); // token ve işaret adresten silinir
+    await expect(page).toHaveURL(`${ORIGIN}/${FIRM.slug}`); // the token is removed from the address
 
-    // "Beni hatırla" kapalı: yeniden açılışta giriş istenir
+    await relaunch();
+    await expect(page.getByText(FIRM.name)).toBeVisible();
+
+    // "Beni hatırla" off: signing in is required again after a relaunch
     await login(page);
     await relaunch();
     await expect(page.getByLabel("Soyad")).toBeVisible();
 
-    // Açık: yeniden açılışta doğrudan menü
+    // On: a relaunch goes straight to the menu
     await login(page, { remember: true });
     await relaunch();
     await expect(page.getByRole("heading", { level: 1, name: "Bugün" })).toBeVisible();
     await expect(page).toHaveURL(`${ORIGIN}/${FIRM.slug}/menu`);
   });
 
-  test("QR yenilendiyse cihazdaki yeni token, start_url'deki kurulum token'ını ezmez", async ({
+  test("first launch with empty storage (iOS home screen app) asks for the firm code once, then signs in", async ({
     page,
     mock,
-  }) => {
-    await page.addInitScript((qr) => localStorage.setItem("cma.qr.aksoy", qr), QR);
-    await page.goto(`/${FIRM.slug}?q=kurulumdaki-eski-token&uygulama=1`);
+  }, info) => {
+    await standalone(page);
+    const codes = await mockFirmCode(page);
+    await page.goto(START);
+
+    const title = page.getByRole("heading", { level: 1, name: "Firmanı doğrula" });
+    await expect(title).toBeVisible();
+    await expect(page.getByText("Menüyü bu cihazda ilk kez açıyorsun.")).toBeVisible();
+    // Without a token there is nothing to check: no firm_login_info request with an empty token
+    expect(mock.calls.filter((c) => c.fn === "firm_login_info")).toEqual([]);
+    expect(axeSummary(await axe(page))).toEqual([]);
+    expect(await hasHorizontalScroll(page)).toBe(false);
+    await page.screenshot({ path: info.outputPath("verify-firm.png"), fullPage: true });
+
+    await codeField(page).fill("7q4-x9m");
+    await page.getByRole("button", { name: "Devam et" }).click();
     await expect(page.getByText(FIRM.name)).toBeVisible();
+    expect(codes).toEqual([FIRM_CODE]);
+    // The sign-in form takes over in place: focus moves to its heading, the address never shows the token
+    await expect(page.getByRole("heading", { level: 1, name: "Bugün ne yemek istersin?" })).toBeFocused();
+    await expect(page).toHaveURL(`${ORIGIN}${START}`);
+    expect(await page.evaluate((slug) => localStorage.getItem(`cma.qr.${slug}`), FIRM.slug)).toBe(QR);
     const tokens = mock.calls.filter((c) => c.fn === "firm_login_info").map((c) => c.args.p_qr_token);
-    expect(new Set(tokens)).toEqual(new Set([QR]));
-    // QR ya da firma koduyla gelen adres (işaretsiz) ise adresteki token geçerli
-    await page.goto(`/${FIRM.slug}?q=yeni-okutulan`);
-    await expect(page.getByRole("heading", { name: "Bu QR kodu geçersiz" })).toBeVisible();
-    expect(await page.evaluate(() => localStorage.getItem("cma.qr.aksoy"))).toBe("yeni-okutulan");
+    expect(tokens).toEqual([QR]);
+
+    await login(page, { remember: true });
+    await page.evaluate(() => sessionStorage.clear());
+    await page.goto(START);
+    await expect(page.getByRole("heading", { level: 1, name: "Bugün" })).toBeVisible();
+  });
+
+  test("after a QR renewal the invalid-QR screen offers the firm code; the new code replaces the stored token", async ({
+    page,
+  }) => {
+    await standalone(page);
+    await page.addInitScript(
+      (slug) => localStorage.setItem(`cma.qr.${slug}`, "renewed-old-token"),
+      FIRM.slug,
+    );
+    await mockFirmCode(page);
+    await page.goto(START);
+    await expect(page.getByRole("heading", { level: 1, name: "Bu QR kodu geçersiz" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Firma kodunu gir" })).toBeVisible();
+    expect(axeSummary(await axe(page))).toEqual([]);
+
+    await codeField(page).fill(FIRM_CODE);
+    await page.getByRole("button", { name: "Devam et" }).click();
+    await expect(page.getByLabel("Soyad")).toBeVisible();
+    expect(await page.evaluate((slug) => localStorage.getItem(`cma.qr.${slug}`), FIRM.slug)).toBe(QR);
+    await login(page);
+  });
+
+  test("a code for another firm opens that firm's sign-in", async ({ page }) => {
+    await mockFirmCode(page, QR, { K2P8RT: { slug: "baska-firma", qr: "baska-token" } });
+    await page.goto(START);
+    await codeField(page).fill("K2P-8RT");
+    await page.getByRole("button", { name: "Devam et" }).click();
+    await expect(page).toHaveURL(`${ORIGIN}/baska-firma`);
+    expect(await page.evaluate(() => localStorage.getItem("cma.qr.baska-firma"))).toBe("baska-token");
   });
 });

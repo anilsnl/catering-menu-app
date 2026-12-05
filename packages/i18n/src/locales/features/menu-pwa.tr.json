@@ -16,7 +16,6 @@
         "step2": "Listeden “Ana Ekrana Ekle”yi seç, sonra “Ekle”ye dokun.",
         "step2Hint": "Görmüyorsan listeyi aşağı kaydır.",
         "addToHome": "Ana Ekrana Ekle",
-        "share": "Paylaş",
         "done": "Tamam"
       },
       "webview": {
@@ -36,6 +35,10 @@
       "update": {
         "ready": "Uygulamanın yeni sürümü hazır.",
         "reload": "Yenile"
+      },
+      "verify": {
+        "title": "Firmanı doğrula",
+        "body": "Menüyü bu cihazda ilk kez açıyorsun. Firmandaki QR afişinin altındaki 6 haneli kodu bir kez yazman yeterli."
       }
     }
   }
