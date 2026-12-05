@@ -92,6 +92,16 @@ export async function saveFirm(id: string | null, value: FirmValue): Promise<Fir
   return data;
 }
 
+/**
+ * Firma logosunu seçer ya da kaldırır (`null`) (#23). Firmalar tablosuna yazma yetkisi olmayan firma
+ * yetkilisi de kendi firması için çağırabilir; anahtar firmanın klasöründe ve yüklü olmalı (sunucu denetler).
+ */
+export async function setFirmLogo(firmId: string, key: string | null): Promise<void> {
+  // Üretilen tip `p_key`'i zorunlu metin sanıyor; fonksiyon null'ı "kaldır" olarak kabul eder.
+  const { error } = await supabase.rpc("set_firm_logo", { p_firm_id: firmId, p_key: key as string });
+  if (error) throw error;
+}
+
 /** Yeni QR token ve yeni firma kodu; eskileri hemen geçersiz (#15, #77). */
 export async function rotateQr(firmId: string): Promise<RotateFirmQrResult> {
   const { data, error } = await supabase.rpc("rotate_firm_qr", { p_firm_id: firmId });

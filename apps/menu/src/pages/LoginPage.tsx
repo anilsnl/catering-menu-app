@@ -4,7 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { loadMenu } from "../menu/load.ts";
 import { employeeLogin, firmLoginInfo, sessions, type FirmLoginInfo } from "../api.ts";
-import { FirmBadge } from "../components/FirmBadge.tsx";
+import { FirmBadge } from "../components/Brand.tsx";
 import { MenuLayout } from "../components/MenuLayout.tsx";
 import { formatCountdown, takeQrFromUrl } from "../session.ts";
 
@@ -155,7 +155,7 @@ export function LoginPage() {
 
   return (
     <MenuLayout title={t("menu.title")}>
-      <FirmBadge firm={info.firm} />
+      <FirmBadge firm={info.firm} verified />
       <GlassCard className="menu-card" padding="lg">
         <h1 className="menu-title">{t("menu.title")}</h1>
         <form className="menu-form" onSubmit={(e) => void submit(e)} noValidate>
