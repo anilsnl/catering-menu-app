@@ -11,7 +11,7 @@ import { loadTenant } from "./index.ts";
  * bir tenant'ın vurgusuyla tesadüfen aynı olabilir.
  */
 const repoRoot = fileURLToPath(new URL("../../../", import.meta.url));
-const SKIP_DIRS = new Set(["node_modules", "dist", ".astro", ".turbo"]);
+const SKIP_DIRS = new Set(["node_modules", "dist", ".astro", ".turbo", "test-results", "playwright-report"]);
 const CODE = /\.(ts|tsx|mts|mjs|js|jsx|astro|html|css|json)$/;
 
 function walk(dir: string): string[] {

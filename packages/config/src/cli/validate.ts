@@ -4,6 +4,7 @@
  * `--strict` ile hata olur (canlıya çıkıştan önce).
  */
 import { findRepoRoot, listTenants, loadTenant, missingBrandFiles } from "../index.ts";
+import { appIconErrors } from "../pwa.ts";
 
 const args = process.argv.slice(2);
 const strict = args.includes("--strict");
@@ -22,7 +23,16 @@ for (const slug of targets) {
     const missing = missingBrandFiles(tenant, repoRoot);
     for (const file of missing)
       console[strict ? "error" : "warn"](`${strict ? "✗" : "!"} ${slug}: marka dosyası yok: ${file}`);
-    if (strict && missing.length) failed = true;
+    // A PWA icon of the wrong size also fails the build (#24). No icons: the app is not installable, an error with --strict
+    const icons = appIconErrors(tenant, repoRoot);
+    if (!tenant.brand.appIcons) {
+      console[strict ? "error" : "warn"](
+        `${strict ? "✗" : "!"} ${slug}: brand.appIcons missing (the app cannot be installed)`,
+      );
+      if (strict) failed = true;
+    }
+    for (const e of icons) console.error(`✗ ${slug}: ${e}`);
+    if ((strict && missing.length) || icons.length) failed = true;
     else console.log(`✓ ${slug}`);
   } catch (e) {
     failed = true;

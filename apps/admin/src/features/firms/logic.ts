@@ -62,10 +62,13 @@ export type FirmValue = {
   active: boolean;
 };
 
-/** Sunucuyla aynı kurallar; kontenjan mevcut aktif çalışan sayısının altına inemez. */
+/**
+ * The server's rules, checked before sending: the quota cannot drop below the current number of active
+ * employees. The address (slug) of an existing firm is locked (#99) and therefore not validated.
+ */
 export function validateFirm(
   form: FirmForm,
-  { activeCount }: { activeCount: number },
+  { activeCount, slugLocked = false }: { activeCount: number; slugLocked?: boolean },
 ): { ok: true; value: FirmValue } | { ok: false; errors: FirmErrors } {
   const name = form.name.trim();
   const slug = form.slug.trim();
@@ -75,7 +78,7 @@ export function validateFirm(
   const delivery = form.delivery || null;
   const errors: FirmErrors = {};
   if (name.length < 2 || name.length > 120) errors.name = true;
-  if (!SLUG.test(slug)) errors.slug = true;
+  if (!slugLocked && !SLUG.test(slug)) errors.slug = true;
   if (!form.packageId) errors.package = true;
   if (Number.isNaN(quota)) errors.quota = "invalid";
   else if (quota < activeCount) errors.quota = "belowActive";
@@ -87,16 +90,21 @@ export function validateFirm(
   };
 }
 
-/** Veritabanı satırı (`firms` insert/update). */
-export const firmValues = (v: FirmValue) => ({
+/**
+ * Columns written when a firm is updated. The address (slug) is locked after the first save (#99): printed
+ * QR codes point to it, so it is never sent (the server rejects a change with `slug_readonly`).
+ */
+export const firmUpdateValues = (v: FirmValue) => ({
   name: v.name,
-  slug: v.slug,
   package_id: v.packageId,
   quota: v.quota,
   cutoff_time: v.cutoff,
   delivery_time: v.delivery,
   is_active: v.active,
 });
+
+/** Columns written when a firm is created: the update columns plus the address, which is set only here. */
+export const firmInsertValues = (v: FirmValue) => ({ ...firmUpdateValues(v), slug: v.slug });
 
 /** `menu.<alan-adı>` (tenant.json › domains). */
 export const menuHost = (d: Domains) => `${d.menuSubdomain}.${d.root}`;
@@ -115,8 +123,12 @@ export function quotaUsage(active: number, quota: number): { percent: number; fu
 
 const E = "admin.firms.errors.";
 
-/** Firmalar ekranının hata ipuçları; her biri `admin.firms.errors.<hint>` metnine eşlenir. */
-export const FIRM_HINTS = ["quota_below_active", "firm_not_found"] as const satisfies readonly DbErrorHint[];
+/** Error hints of the firms screen; each maps to the `admin.firms.errors.<hint>` message. */
+export const FIRM_HINTS = [
+  "quota_below_active",
+  "firm_not_found",
+  "slug_readonly",
+] as const satisfies readonly DbErrorHint[];
 const HINTS: ReadonlySet<string> = new Set(FIRM_HINTS);
 
 /** Postgres hatası (`hint`, `code`, kısıt adı) → sözlük anahtarı. */

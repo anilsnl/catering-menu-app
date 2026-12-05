@@ -1,0 +1,77 @@
+{
+  "landing": {
+    "site": {
+      "nav": {
+        "label": "Üst menü",
+        "home": "ana sayfa",
+        "language": "Dil",
+        "login": "Çalışan girişi"
+      },
+      "hero": {
+        "label": "Öne çıkan görseller",
+        "carousel": "slayt gösterisi",
+        "slide": "slayt",
+        "slideOf": "{{n}} / {{count}}",
+        "controls": "Slayt kontrolleri",
+        "prev": "Önceki slayt",
+        "next": "Sonraki slayt",
+        "goTo": "{{n}}. slayt",
+        "pause": "Slaytları durdur",
+        "play": "Slaytları oynat",
+        "whatsapp": "WhatsApp'tan yazın",
+        "dishes": "Yemeklerimiz",
+        "contact": "İletişime geçin",
+        "fallbackTitle": "Her gün taze, her gün ev lezzeti",
+        "fallbackText": "Firmanıza özel paketlerle kurumsal toplu yemek hizmeti."
+      },
+      "how": {
+        "eyebrow": "Nasıl çalışır",
+        "title": "Her çalışan kendi tabağını seçer",
+        "steps": {
+          "1": {
+            "title": "Firmanıza özel QR",
+            "text": "Yemekhanenize astığımız QR ile çalışanlar uygulama indirmeden giriş yapar."
+          },
+          "2": {
+            "title": "Günlük menüden seçim",
+            "text": "Her çalışan o günün menüsünden, her kategoriden bir yemek seçer."
+          },
+          "3": {
+            "title": "Seçilen kadar porsiyon",
+            "text": "Seçimler kapanış saatinde mutfağa gider; israf azalır, sayılar şeffaf olur."
+          }
+        }
+      },
+      "featured": {
+        "eyebrow": "Öne çıkanlar",
+        "title": "Bu hafta mutfağımızdan"
+      },
+      "contact": {
+        "eyebrow": "İletişim",
+        "title": "Firmanız için teklif alın",
+        "call": "Ara",
+        "whatsapp": "WhatsApp",
+        "vcard": "Rehbere ekle",
+        "visit": "Bizi ziyaret edin",
+        "map": "Haritada aç",
+        "newTab": "(yeni sekmede açılır)",
+        "phone": "Telefon",
+        "email": "E-posta"
+      },
+      "clients": {
+        "title": "Hizmet verdiğimiz firmalar"
+      },
+      "footer": {
+        "rights": "© {{year}} {{name}}"
+      },
+      "bar": {
+        "label": "Hızlı iletişim",
+        "call": "Ara",
+        "whatsapp": "WhatsApp"
+      },
+      "meta": {
+        "description": "{{name}}: kurumsal toplu yemek hizmeti. Firmanıza özel paketler; çalışanlarınız QR ile her gün kendi yemeğini seçer."
+      }
+    }
+  }
+}

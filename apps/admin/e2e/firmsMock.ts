@@ -232,6 +232,12 @@ export async function mockFirms(page: Page, opts: { visibleTo?: string[] } = {})
     if (req.method() === "PATCH") {
       const firm = mock.firms.find((f) => f.id === id);
       if (!firm) return route.fulfill({ status: 406, json: {} });
+      // Mirrors the `firms_slug_lock` trigger (#99): the address cannot change after the first save
+      if ("slug" in body && body.slug !== firm.slug)
+        return route.fulfill({
+          status: 400,
+          json: { code: "P0001", message: "Firm address is locked", hint: "slug_readonly", details: null },
+        });
       if (typeof body.quota === "number" && body.quota < (mock.serverActive[firm.id] ?? 0))
         return route.fulfill({
           status: 400,

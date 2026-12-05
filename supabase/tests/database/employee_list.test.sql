@@ -29,12 +29,12 @@ update public.tenant_settings set default_workdays = '{1,2,3,4,5}' where id;
 -- Ayşe iki gün seçti (son işlem 4 Mayıs 09:58), Can başka firmada; Elif hiç seçmedi
 set local app.bypass_selection_rules = 'on';
 insert into public.selections (employee_id, day, category_id, dish_id, created_at, updated_at) values
-  ('00000000-0000-0000-0000-00000000e001', '2027-05-03', (select id from public.categories where key = 'main'),
-   '00000000-0000-0000-0000-00000000d001', '2027-05-03 06:12+00', '2027-05-03 06:12+00'),
-  ('00000000-0000-0000-0000-00000000e001', '2027-05-04', (select id from public.categories where key = 'main'),
-   '00000000-0000-0000-0000-00000000d001', '2027-05-04 06:58+00', '2027-05-04 06:58+00'),
-  ('00000000-0000-0000-0000-00000000e003', '2027-05-04', (select id from public.categories where key = 'main'),
-   '00000000-0000-0000-0000-00000000d001', '2027-05-04 07:02+00', '2027-05-04 07:02+00');
+  ('00000000-0000-0000-0000-00000000e001', '2094-05-03', (select id from public.categories where key = 'main'),
+   '00000000-0000-0000-0000-00000000d001', '2094-05-03 06:12+00', '2094-05-03 06:12+00'),
+  ('00000000-0000-0000-0000-00000000e001', '2094-05-04', (select id from public.categories where key = 'main'),
+   '00000000-0000-0000-0000-00000000d001', '2094-05-04 06:58+00', '2094-05-04 06:58+00'),
+  ('00000000-0000-0000-0000-00000000e003', '2094-05-04', (select id from public.categories where key = 'main'),
+   '00000000-0000-0000-0000-00000000d001', '2094-05-04 07:02+00', '2094-05-04 07:02+00');
 reset app.bypass_selection_rules;
 
 select ok(exists (select 1 from pg_views where schemaname = 'public' and viewname = 'employee_last_selection'),
@@ -45,8 +45,8 @@ set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
 select results_eq(
   $$select employee_id::text, firm_id::text, last_selected_at from public.employee_last_selection order by 1$$,
-  $$values ('00000000-0000-0000-0000-00000000e001', '00000000-0000-0000-0000-00000000f001', '2027-05-04 06:58+00'::timestamptz),
-           ('00000000-0000-0000-0000-00000000e003', '00000000-0000-0000-0000-00000000f002', '2027-05-04 07:02+00'::timestamptz)$$,
+  $$values ('00000000-0000-0000-0000-00000000e001', '00000000-0000-0000-0000-00000000f001', '2094-05-04 06:58+00'::timestamptz),
+           ('00000000-0000-0000-0000-00000000e003', '00000000-0000-0000-0000-00000000f002', '2094-05-04 07:02+00'::timestamptz)$$,
   'admin: çalışan başına son seçim işlemi; hiç seçmeyen yok');
 
 -- Firma yetkilisi: yalnızca kendi firması
@@ -66,8 +66,8 @@ update public.employees set is_active = false where id = '00000000-0000-0000-000
 select is((select is_active from public.employees where id = '00000000-0000-0000-0000-00000000e001'), false,
   'yetkili: çalışanı pasife alır');
 select is(
-  (select selected_employees::int from public.monthly_reconciliation('00000000-0000-0000-0000-00000000f001', '2027-05-15')
-   where day = '2027-05-04'),
+  (select selected_employees::int from public.monthly_reconciliation('00000000-0000-0000-0000-00000000f001', '2094-05-15')
+   where day = '2094-05-04'),
   1, 'pasife alınan çalışanın geçmiş seçimi mutabakatta kalır');
 select isnt_empty(
   $$select 1 from public.employee_last_selection where employee_id = '00000000-0000-0000-0000-00000000e001'$$,

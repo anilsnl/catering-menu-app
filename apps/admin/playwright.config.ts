@@ -11,7 +11,14 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   reporter: process.env.CI ? [["github"], ["list"]] : "list",
-  use: { baseURL: `http://127.0.0.1:${PORT}`, channel: "chrome", trace: "retain-on-failure" },
+  // Service workers run only in pwa.spec.ts: requests a service worker handles bypass page.route (CSP
+  // enforcement, Supabase mock).
+  use: {
+    baseURL: `http://127.0.0.1:${PORT}`,
+    channel: "chrome",
+    trace: "retain-on-failure",
+    serviceWorkers: "block",
+  },
   projects: [
     {
       name: "masaustu",
