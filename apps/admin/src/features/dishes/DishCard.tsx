@@ -50,7 +50,7 @@ export function DishCard({
   const { t, text } = useText();
   return (
     <li className="dishes-card" data-inactive={dish.is_active ? undefined : ""}>
-      <button type="button" className="dishes-card__button glass" onClick={onOpen}>
+      <button type="button" className="dishes-card__button glass" data-dish-id={dish.id} onClick={onOpen}>
         <span className="dishes-card__photo">
           <DishImage
             alt=""

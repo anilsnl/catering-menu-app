@@ -1,12 +1,12 @@
 // Yemek kütüphanesi (#12): fotoğraflı kart grid'i, kategori filtresi, Türkçe karakterden bağımsız
 // arama, yan panelde ekle/düzenle, pasife alma. Tasarım: AdminYemekler artboard.
 import { Button, Chip, GlassCard, GlassPanel, SearchField, useNarrow } from "@cma/ui";
-import { useCallback, useEffect, useId, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import tenant from "virtual:tenant";
 import { PageHeader } from "../../layout/PageHeader.tsx";
 import { loadLibrary, type Library } from "./api.ts";
 import { DishCard } from "./DishCard.tsx";
-import { DishForm } from "./DishForm.tsx";
+import { DishForm, type Busy } from "./DishForm.tsx";
 import "./dishes.css";
 import { filterDishes, lastUsedLabel, splitByStatus, todayIn, type DishRow } from "./logic.ts";
 import { useText } from "../../shared/useText.ts";
@@ -28,7 +28,9 @@ export default function DishesPage() {
   const [categoryId, setCategoryId] = useState<number | null>(null);
   const [query, setQuery] = useState("");
   const [panel, setPanel] = useState<Panel>(null);
-  const [busy, setBusy] = useState<null | "upload" | "save">(null);
+  const [busy, setBusy] = useState<Busy>(null);
+  // Card to focus once the panel has closed; deactivating a dish moves its card to another section.
+  const focusDish = useRef<string | null>(null);
   const [notice, setNotice] = useState("");
   const formId = useId();
   const narrow = useNarrow();
@@ -83,12 +85,27 @@ export default function DishesPage() {
     setPanel({ dish, seq: (panel?.seq ?? 0) + 1 });
   };
 
-  function onSaved(saved: DishRow, isNew: boolean) {
+  useEffect(() => {
+    if (panel || !focusDish.current) return;
+    document.querySelector<HTMLElement>(`[data-dish-id="${CSS.escape(focusDish.current)}"]`)?.focus();
+    focusDish.current = null;
+  });
+
+  /** The panel was dismissed without saving: focus returns to the card that opened it. */
+  function closePanel() {
+    focusDish.current = panel?.dish?.id ?? null;
+    setPanel(null);
+  }
+
+  function onSaved(saved: DishRow, isNew: boolean, message?: string) {
     setLoad((l) =>
       l.status === "ready" ? { ...l, dishes: [...l.dishes.filter((d) => d.id !== saved.id), saved] } : l,
     );
+    focusDish.current = saved.id;
     setPanel(null);
-    setNotice(t(isNew ? "admin.dishes.added" : "admin.dishes.saved", { dish: text(saved.name_i18n) }));
+    setNotice(
+      message ?? t(isNew ? "admin.dishes.added" : "admin.dishes.saved", { dish: text(saved.name_i18n) }),
+    );
   }
 
   const grid = (list: DishRow[]) => (
@@ -193,7 +210,7 @@ export default function DishesPage() {
       {ready ? (
         <GlassPanel
           open={panel !== null}
-          onClose={() => setPanel(null)}
+          onClose={closePanel}
           title={t(panel?.dish ? "admin.dishes.form.editTitle" : "admin.dishes.form.newTitle")}
           closeLabel={t("common.close")}
           variant={narrow ? "sheet" : "side"}
