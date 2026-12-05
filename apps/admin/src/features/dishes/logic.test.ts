@@ -4,11 +4,13 @@ import {
   TAGS,
   cleanI18n,
   daysBetween,
+  deactivationMessage,
   filterDishes,
   lastUsedLabel,
   matchesQuery,
   normalizeSearch,
   splitByStatus,
+  usageSummary,
   validateDish,
   type DishRow,
 } from "./logic.ts";
@@ -107,5 +109,65 @@ describe("sabitler", () => {
   it("AB'nin 14 alerjeni ve dört etiket", () => {
     expect(ALLERGENS).toHaveLength(14);
     expect(TAGS).toEqual(["vegetarian", "vegan", "gluten_free", "spicy"]);
+  });
+});
+
+describe("pasife alma (#80)", () => {
+  const row = (day: string, locked: boolean, selections: number, published = true) => ({
+    day,
+    package_id: "p",
+    package_name_i18n: { tr: "Standart" },
+    published,
+    locked,
+    selections,
+  });
+
+  it("ileri kullanım özeti: gün, seçim, kilitli; çıkarılabilenler kilitsiz günlerden", () => {
+    expect(
+      usageSummary([
+        row("2026-12-08", false, 2),
+        row("2026-12-08", false, 0, false),
+        row("2026-12-07", true, 5),
+      ]),
+    ).toEqual({ rows: 3, selections: 7, locked: 1, removable: 2, removableSelections: 2 });
+    expect(usageSummary([])).toEqual({
+      rows: 0,
+      selections: 0,
+      locked: 0,
+      removable: 0,
+      removableSelections: 0,
+    });
+  });
+
+  // Sahte `t`: anahtar ve parametreler görünür, iç içe metinler çağıranın birleştirdiği gibi kalır
+  const t = (key: string, o: Record<string, unknown> = {}) =>
+    `${key.replace("admin.dishes.deactivate.result.", "")}(${Object.entries(o)
+      .map(([k, v]) => `${k}=${String(v)}`)
+      .join(",")})`;
+
+  it("çıkar: kaldırılan satır ve seçim, kilitli günler ayrı cümlecik", () => {
+    expect(
+      deactivationMessage(t, "Sütlaç", true, { removed_items: 3, removed_selections: 2, kept_locked: 1 }),
+    ).toBe(
+      "sentence(dish=Sütlaç,detail=removed(items=items(count=3),selections=selections(count=2)),locked=locked(count=1))",
+    );
+  });
+
+  it("çıkar: seçim yoksa yalnızca satırlar; kilitli gün yoksa o cümlecik yok", () => {
+    expect(
+      deactivationMessage(t, "Sütlaç", true, { removed_items: 2, removed_selections: 0, kept_locked: 0 }),
+    ).toBe("sentenceShort(dish=Sütlaç,detail=removedItems(items=items(count=2)))");
+  });
+
+  it("çıkar: tüm günler kilitliyse hiçbir şey çıkarılmadı", () => {
+    expect(
+      deactivationMessage(t, "Sütlaç", true, { removed_items: 0, removed_selections: 0, kept_locked: 2 }),
+    ).toBe("sentence(dish=Sütlaç,detail=nothingRemoved(),locked=locked(count=2))");
+  });
+
+  it("bırak: menülerde kalır", () => {
+    expect(
+      deactivationMessage(t, "Sütlaç", false, { removed_items: 0, removed_selections: 0, kept_locked: 1 }),
+    ).toBe("kept(dish=Sütlaç)");
   });
 });

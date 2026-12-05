@@ -138,3 +138,55 @@ export function validateDish(
   if (categoryId === null) errors.category = "required";
   return errors;
 }
+
+// ---------------------------------------------------------------------------
+// Pasife alma: ileri tarihli menüler (#80)
+// ---------------------------------------------------------------------------
+
+/** `dish_future_usage` satırı: yemeğin bugün ve sonrasındaki bir paket günü. */
+export type FutureUsage = {
+  day: string;
+  package_id: string;
+  package_name_i18n: unknown;
+  published: boolean;
+  /** Menü kapanışı geçmiş yayındaki gün: dokunulmaz. */
+  locked: boolean;
+  /** O gün bu yemeği seçmiş çalışan sayısı (paketin firmalarında). */
+  selections: number;
+};
+
+/** `deactivate_dish` dönüşü. */
+export type DeactivateResult = { removed_items: number; removed_selections: number; kept_locked: number };
+
+/** Pencerede gösterilen toplamlar; "çıkar" yalnızca kilitsiz günlere dokunur. */
+export function usageSummary(rows: readonly FutureUsage[]) {
+  const open = rows.filter((r) => !r.locked);
+  const sum = (list: readonly FutureUsage[]) => list.reduce((n, r) => n + r.selections, 0);
+  return {
+    rows: rows.length,
+    selections: sum(rows),
+    locked: rows.length - open.length,
+    removable: open.length,
+    removableSelections: sum(open),
+  };
+}
+
+type T = (key: string, options?: Record<string, unknown>) => string;
+
+/**
+ * Sonucun duyurusu: "Sütlaç pasife alındı. 3 menü satırı ve 2 çalışan seçimi kaldırıldı; kilitli 1 gün
+ * değişmedi." Cümle kalıpları ve çoğullar sözlükte (`admin.dishes.deactivate.result.*`).
+ */
+export function deactivationMessage(t: T, dish: string, remove: boolean, r: DeactivateResult): string {
+  const k = (key: string, o?: Record<string, unknown>) => t(`admin.dishes.deactivate.result.${key}`, o);
+  if (!remove) return k("kept", { dish });
+  const items = k("items", { count: r.removed_items });
+  const detail = !r.removed_items
+    ? k("nothingRemoved")
+    : r.removed_selections
+      ? k("removed", { items, selections: k("selections", { count: r.removed_selections }) })
+      : k("removedItems", { items });
+  return r.kept_locked
+    ? k("sentence", { dish, detail, locked: k("locked", { count: r.kept_locked }) })
+    : k("sentenceShort", { dish, detail });
+}

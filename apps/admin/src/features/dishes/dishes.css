@@ -341,3 +341,79 @@
     min-width: 0;
   }
 }
+
+/* ---------- Pasife alma penceresi (#80) ---------- */
+/* Pencere düzenleme panelinin içinde açılır: panelin dikey alt bilgi kuralını ezer */
+.cma-panel.dishes-deactivate .cma-panel__footer {
+  flex-flow: row wrap;
+  align-items: center;
+}
+.cma-panel.dishes-deactivate .cma-panel__footer > .cma-btn {
+  flex: 1 1 200px;
+}
+.dishes-deactivate__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.dishes-deactivate__intro {
+  margin: 0;
+}
+.dishes-deactivate__days {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background: var(--fill-subtle);
+  list-style: none;
+}
+.dishes-deactivate__day {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-3) 14px;
+}
+.dishes-deactivate__day + .dishes-deactivate__day {
+  border-top: 1px solid var(--separator);
+}
+.dishes-deactivate__when {
+  display: flex;
+  flex: 1 1 160px;
+  flex-direction: column;
+  min-width: 0;
+}
+.dishes-deactivate__date {
+  font: var(--text-body-strong);
+}
+.dishes-deactivate__package,
+.dishes-deactivate__count {
+  color: var(--label-secondary);
+  font: var(--text-subhead);
+}
+.dishes-deactivate__pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+.dishes-deactivate__count {
+  flex-basis: 100%;
+  font-variant-numeric: tabular-nums;
+}
+.dishes-deactivate__note {
+  margin: 0;
+  font: var(--text-subhead);
+}
+.dishes-deactivate__options {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+}
+.dishes-deactivate__options dt {
+  font: var(--text-body-strong);
+}
+.dishes-deactivate__options dd {
+  margin: 0 0 var(--space-2);
+  color: var(--label-secondary);
+  font: var(--text-subhead);
+}
