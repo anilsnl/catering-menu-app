@@ -22,14 +22,14 @@ export const PUBLISH_EVENT_TYPE = "publish-landing";
 export type Trigger =
   | { kind: "hook"; url: string }
   | {
-      kind: "github";
-      event: GithubEvent;
-      token: string;
-      repo: string;
-      tenant: string;
-      workflow: string;
-      ref: string;
-    };
+    kind: "github";
+    event: GithubEvent;
+    token: string;
+    repo: string;
+    tenant: string;
+    workflow: string;
+    ref: string;
+  };
 
 export type ResolveResult = { ok: true; trigger: Trigger } | { ok: false; problem: "missing" | "invalid" };
 
@@ -42,7 +42,9 @@ const TIMEOUT_MS = 10_000;
 
 export function resolveTrigger(env: (key: string) => string): ResolveResult {
   const hook = env("LANDING_DEPLOY_HOOK_URL").trim();
-  if (hook) return hook.startsWith("https://") ? { ok: true, trigger: { kind: "hook", url: hook } } : invalid();
+  if (hook) {
+    return hook.startsWith("https://") ? { ok: true, trigger: { kind: "hook", url: hook } } : invalid();
+  }
 
   const token = env("PUBLISH_GITHUB_TOKEN").trim();
   const repo = env("PUBLISH_GITHUB_REPO").trim();
@@ -58,8 +60,9 @@ export function resolveTrigger(env: (key: string) => string): ResolveResult {
     !EVENTS.includes(event) ||
     !WORKFLOW.test(workflow) ||
     !REF.test(ref)
-  )
+  ) {
     return invalid();
+  }
   return {
     ok: true,
     trigger: { kind: "github", event: event as GithubEvent, token, repo, tenant, workflow, ref },
@@ -74,12 +77,16 @@ type FetchFn = (url: string, init: RequestInit) => Promise<Response>;
 /** GitHub isteği: adres ve gövde. Token yalnızca `Authorization` başlığında. */
 export function githubRequest(t: Extract<Trigger, { kind: "github" }>): { url: string; body: unknown } {
   const base = `https://api.github.com/repos/${t.repo}`;
-  if (t.event === "workflow_dispatch")
+  if (t.event === "workflow_dispatch") {
     return {
       url: `${base}/actions/workflows/${t.workflow}/dispatches`,
       body: { ref: t.ref, inputs: { tenant: t.tenant, targets: "landing", dry_run: "false" } },
     };
-  return { url: `${base}/dispatches`, body: { event_type: PUBLISH_EVENT_TYPE, client_payload: { tenant: t.tenant } } };
+  }
+  return {
+    url: `${base}/dispatches`,
+    body: { event_type: PUBLISH_EVENT_TYPE, client_payload: { tenant: t.tenant } },
+  };
 }
 
 /** Build'i tetikler. Fırlatmaz; ağ hatasında `status: 0`. Yanıt gövdesi okunmaz ve dönmez. */

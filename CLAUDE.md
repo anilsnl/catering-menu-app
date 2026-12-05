@@ -86,6 +86,7 @@ Node 22, pnpm 9 (`corepack enable`).
 | `pnpm check:bundle` | Scan `apps/*/dist` for secrets |
 | `pnpm check:budget` | Initial-load JS size (gzip) within each app's budget (`package.json › cma.jsBudgetKb`) |
 | `pnpm check:language` | English-only gate for lines added since `origin/main` |
+| `pnpm check:functions` | Edge Functions: `deno fmt --check`, `deno lint`, `deno check --frozen` per function; needs Deno from `.dvmrc` (`npm i -g deno@<version>`) |
 | `pnpm lint` / `pnpm format` | ESLint / Prettier |
 | `pnpm typecheck` | `tsc` in every package, `astro check` in landing |
 | `pnpm test` | Vitest (package tests, tenant schema, translation keys) |
