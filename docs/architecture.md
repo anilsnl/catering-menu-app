@@ -102,6 +102,7 @@ Birden fazla ekranın kullandığı kod ekran klasörlerinde değil, tek yerde:
 - Girişten önce `firm_login_info(slug, qr)`: firma adı, logo, aydınlatma metni bağlantısı. Yalnızca https bağlantı gösterilir.
 - Menü uygulaması supabase-js kullanmaz. `@cma/supabase/rpc` ile `fetch` → `/rest/v1/rpc/*`. Publishable key yalnızca `apikey` başlığında gider, çerez gönderilmez.
 - Oturum token'ı: "beni hatırla" açıksa `localStorage`, değilse `sessionStorage`. Çıkış sunucuda oturumu siler.
+- No QR token on the device (first launch of an iOS home screen app, cleared storage): the page asks for the firm code instead of calling `firm_login_info`; an invalid token shows the firm code form under the error. The token resolved from the code is stored and never put into the address (#24, › PWA).
 - Hata mesajı tek: yanlış soyad, yanlış hane, pasif çalışan ve çakışma ayırt edilmez (ADR 0003). Kilitte `retry_after`'dan geri sayım.
 - İlk yük JS bütçesi: menü 120 KB, admin 200 KB gzip (`pnpm check:budget`, CI).
 
@@ -189,6 +190,16 @@ QR okutamayan cihazlar için afişin altında elle yazılan kısa kod (`7Q4-X9M`
 - Satırlar `monthly_reconciliation`'dan, bugün ve öncesi (ileri günlerdeki önceden seçimler gösterilmez). Toplam ve ortalama yalnızca kapanmış günlerden; katılım = seçen / (seçen + seçmeyen). Açık gün "Açık · <firmanın kapanış saati>".
 - Excel (`@cma/excel`, tembel): Firma, Tarih, Gün, Seçim yapan, Seçmeyen, Teslim edilen porsiyon, Durum; son satır ekrandaki toplamla aynı. Hesap `features/reconciliation/report.ts`.
 
+## Landing content screen (#28)
+
+- `/landing`, catering admin only. The screen lives in `apps/admin/src/features/landing/` (lazy-loaded). Schema: the `landing_*` tables with RLS `catering_admin_all`; details in `docs/plans/2026-12-05-landing-content-management.md`.
+- A saved change stays in the database; the site is rebuilt only by **Publish**. After every save `landing_status()` is read: the header shows "Unpublished changes" / "All changes are live" / "Not published yet" and the last publish time.
+- The content locale comes from the header's segmented control; `*_i18n` fields are edited in the selected locale and empty locales are not written.
+- Slider 16:9 (at most 6), custom featured image 4:3 (at most 8; a library dish takes its name and image from the dish), business cards at most 6. Ordering with "Move earlier / Move later" (keyboard); only rows whose position changed are written.
+- Phones are converted to E.164 (`features/landing/phone.ts`): a single leading 0 or 10 digits without a country code are treated as Turkish, international numbers use `+`/`00`. WhatsApp link: `https://wa.me/<number without plus>?text=<encoded message>`.
+- Publish: a POST without a body to `publish-landing` (session JWT). 429 shows `retry_after` seconds, 502/500 show a clear error. The token and hook URL are function secrets only; e2e checks that the browser talks only to its own origin and Supabase and that no response carries a trace of them.
+- Not built yet (follow-ups): draft **preview** and **social media** links (see the plan).
+
 ## Landing site (#29)
 
 `apps/landing` (Astro, static, no SSR). Plan: `docs/plans/2026-12-05-landing-astro.md`.
@@ -218,12 +229,54 @@ The Vite SPA builds write `_headers` and `_redirects` for Cloudflare Pages (`@cm
 
 | Başlık | Değer |
 |---|---|
-| Content-Security-Policy | `default-src 'self'`; `script-src 'self'`; `connect-src` yalnızca tenant'ın Supabase adresi (https + wss); `img-src` self, data, blob, Supabase; `style-src 'self'` + vurgu stilinin sha256'sı; `style-src-attr 'unsafe-inline'` (React `style`); `frame-ancestors`, `frame-src`, `object-src`, `base-uri` `'none'`; `form-action 'self'` |
+| Content-Security-Policy | `default-src 'self'`; `script-src 'self'`; `connect-src` only the tenant's Supabase origin (https + wss); `img-src` self, data, blob, Supabase; `style-src 'self'` + the sha256 of the accent style; `style-src-attr 'unsafe-inline'` (React `style`); `manifest-src 'self'` (menu: `'self' blob:` for the per-firm manifest, › PWA); `worker-src 'self'`; `frame-ancestors`, `frame-src`, `object-src`, `base-uri` `'none'`; `form-action 'self'` |
 | Diğer | `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, HSTS (1 yıl), `Permissions-Policy` (kamera, mikrofon, konum, ödeme kapalı), `Cross-Origin-Opener-Policy: same-origin`, `X-Frame-Options: DENY` |
+| `/sw.js`, `/manifest.webmanifest` | `Cache-Control: no-cache` (revalidated on every request; #24) |
 
 Tarayıcı testleri build çıktısını bu CSP ile çalıştırır; bir ihlal testi düşürür.
 
 Secret denetimi üç katmanlı: tenant.json şeması publishable olmayan anahtarı reddeder; build çıktısı taranır (`tenantPlugin`); CI'da `pnpm check:bundle`. Tarama gerçek anahtar biçimini arar (önek + en az 8 karakter); supabase-js'deki `startsWith("sb_secret_")` gibi yalnız önek eşleşmez.
+
+## PWA (#24)
+
+The employee menu and the admin panel (tablets) can be installed to the home screen. No app store: everything is generated from `tenant.json` at build time and at runtime. Lighthouse no longer has a PWA category ([Chrome](https://developer.chrome.com/blog/update-install-criteria)); e2e tests verify installability with Chrome's own check (`Page.getInstallabilityErrors`, persistent profile) and a real `beforeinstallprompt` event.
+
+### Manifest and icons (build)
+
+- `tenant.json › brand.appIcons`: `any192`, `any512`, `maskable512` (full-bleed square, content inside the central 80% circle), `appleTouch` (180, opaque). Sizes are read from the PNG header; a wrong size fails the build and `pnpm tenant:validate`.
+- `tenantPlugin({ pwa })` (`@cma/config/vite`, helpers in `pwa.ts` and `manifest.ts`) emits `dist/manifest.webmanifest` (`display: standalone`, `theme_color` / `background_color` = `--bg`, `lang` = tenant default) and adds `manifest`, `theme-color`, `apple-touch-icon`, `apple-mobile-web-app-title` and `apple-mobile-web-app-status-bar-style: black` (dark UI; content starts below the bar) to `index.html`. The menu is named after the tenant; the admin is "<tenant> Yönetim", short name "Yönetim" (from the dictionary).
+- Chrome's install criteria: name, 192 and 512 icons, `start_url`, `display`; the prompt (`beforeinstallprompt`) also needs a service worker with a `fetch` handler ([web.dev](https://web.dev/articles/install-criteria), [Chrome](https://developer.chrome.com/blog/update-install-criteria)).
+
+### Firm-bound install (menu)
+
+- The installed app opens the sign-in page of the firm it was installed from. On firm pages (`/<slug>…`) the manifest is generated at runtime (`src/pwa/manifest.ts`) with `id = start_url = scope = <origin>/<slug>`. Other pages (`/`, `/k/<code>`) use the build manifest (`start_url = /`).
+- **The QR token is never in the manifest.** The manifest leaves the page: on Android, Chrome sends it to the WebAPK minting service, and every platform keeps `start_url` for the lifetime of the install. The token stays where › Menu sign-in puts it: device storage, per firm. The service worker never caches a URL with a query string, and the in-app browser hand-off links (› Install experience) carry only `/<slug>`.
+- **First launch without a token.** iOS home screen apps do not share Safari's storage, by design ([WebKit #181849](https://bugs.webkit.org/show_bug.cgi?id=181849)); the only way to carry data over is the start URL, which is ruled out above. When `/<slug>` opens with no token on the device, the sign-in page asks for the firm code (#77) once ("Firmanı doğrula"); the code resolves to the token, which is stored and never enters the address. Sign-in follows; with "Bu cihazda beni hatırla" the session (`localStorage`, 30 days) persists in the installed app. On Android, Chrome and the installed app share storage, so the token from the QR scan is already there.
+- **QR renewed.** The stored token becomes invalid and the sign-in page shows "Bu QR kodu geçersiz" with the firm code form below it, in the browser and in the installed app alike. The new code replaces the stored token.
+- **Why a `blob:` URL:** Pages is static (no SSR, ADR 0001), so the firm is unknown at build time. Options:
+  - *Generate on a server* (Pages Function or a separate endpoint): a new runtime and cost; rejected.
+  - *Serve it from the service worker at a same-origin URL* (CSP would stay `'self'`): on the first visit the page is not controlled yet when the browser reads the manifest, and iOS does not document routing manifest requests through the service worker. Install would depend on the service worker; rejected.
+  - *A `data:` URL*: opaque origin, not supported everywhere ("We don't support data: urls for manifests", [W3C discussion](https://lists.w3.org/Archives/Public/public-webapps-github/2021Feb/1106.html)); `data:` in the CSP opens the directive to any injected markup.
+  - *A `blob:` URL* (chosen): only the page's own script can create one (`script-src 'self'`), and its origin is the page's. Chrome re-reads the manifest when `<link rel=manifest>` changes and uses the latest one ([Chromium tests](https://chromium.googlesource.com/chromium/src/+/main/content/browser/manifest/manifest_browsertest.cc): `DynamicManifest`, `ManifestUrlChangedDuringFetch`); reported to work on Android and iOS ([Limehome](https://medium.com/limehome-engineering/create-a-pwa-app-manifest-dynamically-spa-angular-1627260e0390)). iOS uses the manifest's `start_url` for Add to Home Screen ([GitLab #427560](https://gitlab.com/gitlab-org/gitlab/-/issues/427560)); if it ignored the manifest it would use the current address, which is also `/<slug>` once the token is stripped. In e2e, Chrome reads this manifest without errors, counts the page as installable and fires `beforeinstallprompt`.
+  - A `blob:` URL cannot resolve relative URLs, so every URL in it is absolute ([spec](https://w3.org/TR/appmanifest): `start_url` resolves against the manifest URL and must be same-origin with the document). The CSP stays as narrow as possible: `manifest-src 'self' blob:` in the menu, `'self'` in the admin.
+- **Known limits (to verify on real devices):** Chrome recommends a stable manifest URL for updating installed apps ([web.dev](https://web.dev/articles/manifest-updates)), and the `blob:` URL changes on every load. The identity is stable through `id`; when icon or name changes reach an installed app is not documented. iOS keeps the manifest from install time and never updates it.
+
+### Service worker
+
+- `packages/config/src/sw.js` is hand-written (no dependencies). The build prepends `const VERSION` (a digest of the output) and `const PRECACHE` (the file list) and emits `dist/sw.js`. The menu precaches the whole build; the admin precaches the shell and initial load (other `/assets/*` on use).
+- Only same-origin GET requests without a query string are handled (navigations aside). Supabase (API, RPC, Auth, Storage) and other origins are never handled: the browser goes straight to the network, so session tokens and personal data never reach the cache (Vitest and e2e: no cache entry holds a token, the QR token or menu data, and no cache key has a query string; Supabase responses never come from the service worker). Dish images already live in the `immutable` HTTP cache (› Images); the menu cannot be shown offline, so the service worker does not keep them.
+- Navigations go to the network; offline, the cached shell (`/`) is served. Navigation responses are never cached. Build files come from the cache (`ignoreVary`: module scripts are requested with an `Origin` header and `Vary: Origin` must not break the match). HTML and failed responses are never cached under an asset URL (Pages answers a missing file with `index.html`).
+- **Offline:** the menu's "Bağlantı yok" screen is a native modal `<dialog>`; the app beneath is inert, so nothing can be selected; it closes by itself when the connection returns. Selections are validated on the server anyway.
+- **Updates** (`@cma/config/sw-client`): a new version activates once installed and deletes older caches. After activation, if the page's entry script is not in the new cache the page is stale: "Yeni sürüm hazır · Yenile". The menu reloads by itself when it goes to the background (there is no unsaved work); the admin does not (an open form may have unsaved changes). An installed app returning from the background does not reload the page, so the client checks for updates at most every 30 minutes. If an old chunk fails to load (`vite:preloadError`) the page reloads once.
+
+### Install experience (menu)
+
+- When: after a successful sign-in or the first successful selection in a page load. The card is shown once; "Şimdi değil" or dismissing the system prompt hides it for 14 days (`cma.install.snoozeUntil`); never again once installed (`appinstalled` or accepted); never in `display-mode: standalone`. The rule lives in `src/pwa/policy.ts`.
+- Chromium: `beforeinstallprompt` is captured on first load (the card replaces Chrome's own bar); "Yükle" opens the system prompt with one tap.
+- iOS (Safari and other iOS browsers): no programmatic install. "Yükle" opens a two-step guide: Share → "Ana Ekrana Ekle" (on iOS 26 under the ••• menu, [MacRumors](https://www.macrumors.com/how-to/save-safari-bookmark-web-app-iphone-home-screen/); since iOS 26 an added site opens as a web app by default, [heise](https://heise.de/-10749652)). The illustrations are this project's own SVG/CSS.
+- In-app browsers (Instagram, Facebook, WKWebView, Android WebView; detected from the user agent): on Android an `intent://…;package=com.android.chrome` link to `/<slug>` ("Chrome'da aç"; the same URL without Chrome), on iOS an explanation of "••• → Safari'de aç" and a copy-link button. The links never carry the QR token; the other browser asks for the firm code once.
+- The card and the guide are a lazy chunk (`src/pwa/install/`); the initial load holds only the event capture, the manifest and the offline screen.
+- Tests: `apps/menu/e2e/pwa.spec.ts`, `apps/admin/e2e/pwa.spec.ts`. Service workers run only in these files; other tests use `serviceWorkers: "block"` so that CSP enforcement through `page.route` keeps working.
 
 ## Çalışan girişi
 

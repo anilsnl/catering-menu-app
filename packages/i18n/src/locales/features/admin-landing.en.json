@@ -1,0 +1,139 @@
+{
+  "admin": {
+    "landing": {
+      "title": "Landing page",
+      "loadError": "Landing content could not be loaded.",
+      "contentLanguage": "Content language",
+      "openSite": "Open site",
+      "newTab": "(opens in a new tab)",
+      "fieldLang": "{{label}} ({{language}})",
+      "optionalLang": "Optional; if empty, the default language text is shown.",
+      "save": "Save",
+      "saving": "Saving…",
+      "saved": "Saved. Publish to put it on the site.",
+      "noChanges": "No changes.",
+      "uploading": "Preparing and uploading the image…",
+      "phoneHint": "E.g. 0532 123 45 67. Write foreign numbers with the country code, like +49 …",
+      "state": {
+        "never": "Not published yet",
+        "pending": "There are unpublished changes",
+        "live": "All changes are live",
+        "lastPublished": "last published {{date}}"
+      },
+      "publish": {
+        "button": "Publish",
+        "busy": "Publishing…",
+        "started": "Publishing started. The site shows the new content within 1–2 minutes.",
+        "tooSoon": "Just published. Try again in {{seconds}} seconds.",
+        "errors": {
+          "buildFailed": "Could not start publishing: the site build could not be triggered. Try again shortly.",
+          "notConfigured": "Publishing is not set up for this installation yet. Tell your developer.",
+          "forbidden": "You are not allowed to publish.",
+          "network": "Could not connect. Check your internet connection and try again.",
+          "generic": "Could not publish. Try again."
+        }
+      },
+      "errors": {
+        "save": "Could not save. Try again.",
+        "delete": "Could not delete. Try again.",
+        "order": "Could not save the order. Try again.",
+        "forbidden": "You are not allowed to do this.",
+        "phone": "Invalid phone number. E.g. 0532 123 45 67 or +49 30 1234567.",
+        "url": "The link must start with https://.",
+        "email": "Invalid email address.",
+        "required": "Full name is required.",
+        "needsPhone": "The WhatsApp button needs a phone number.",
+        "titleRequired": "Title is required ({{language}})."
+      },
+      "move": {
+        "earlier": "Move earlier",
+        "later": "Move later",
+        "moved": "{{name}} moved to position {{position}}."
+      },
+      "remove": {
+        "button": "Delete",
+        "confirm": "Delete {{name}}?",
+        "yes": "Yes, delete",
+        "cancel": "Cancel",
+        "done": "{{name}} deleted."
+      },
+      "slides": {
+        "title": "Slider",
+        "hint": "16:9 · up to {{max}} images",
+        "add": "Add image",
+        "addHint": "Choose a landscape photo; it is cropped to 16:9 from the centre.",
+        "full": "You can add up to {{max}} images. Delete one to add another.",
+        "listLabel": "Slider images",
+        "item": "Image {{n}}",
+        "itemTitled": "Image {{n}}: {{title}}",
+        "empty": "No images yet. Add the first one.",
+        "added": "Image added.",
+        "heading": "Title",
+        "subheading": "Subtitle"
+      },
+      "featured": {
+        "title": "Featured dishes",
+        "hint": "Up to {{max}} dishes",
+        "fromLibrary": "Choose from library",
+        "custom": "Upload custom image",
+        "full": "You can feature up to {{max}} dishes. Delete one to add another.",
+        "listLabel": "Featured dishes",
+        "untitled": "Untitled image",
+        "sourceLibrary": "From library",
+        "sourceCustom": "Custom image",
+        "titleMissing": "Title missing",
+        "inactive": "Dish is inactive; not shown on the site",
+        "empty": "No featured dishes yet.",
+        "added": "{{name}} added to featured dishes.",
+        "customAdded": "Image added. Write its title and save.",
+        "titleLabel": "Title",
+        "titleRequired": "Required ({{language}}).",
+        "titleFromDish": "If empty, the dish name is shown: {{name}}",
+        "subtitle": "Caption",
+        "subtitleHint": "E.g. Main course · vegetarian",
+        "pickerTitle": "Choose a dish from the library",
+        "search": "Search dishes",
+        "results_one": "{{count}} dish",
+        "results_other": "{{count}} dishes",
+        "dishesError": "Dishes could not be loaded.",
+        "add": "Add",
+        "alreadyAdded": "Added"
+      },
+      "contacts": {
+        "title": "Business cards · contacts",
+        "add": "Add",
+        "addTitle": "Add contact",
+        "full": "You can add up to {{max}} contacts.",
+        "listLabel": "Contacts",
+        "whatsappOn": "WhatsApp",
+        "whatsappOff": "WhatsApp off",
+        "edit": "Edit",
+        "empty": "No contacts yet.",
+        "fullName": "Full name",
+        "jobTitle": "Job title",
+        "phone": "Phone",
+        "email": "Email",
+        "showWhatsapp": "Message on WhatsApp button",
+        "showWhatsappHint": "The card shows a WhatsApp link to this number.",
+        "saved": "{{name}} saved. Publish to put it on the site."
+      },
+      "general": {
+        "title": "Contact and general",
+        "slogan": "Slogan",
+        "sloganHint": "Shown at the top of the site and in search results.",
+        "whatsappPhone": "WhatsApp number",
+        "whatsappMessage": "Prefilled message",
+        "whatsappMessageHint": "When a visitor opens WhatsApp, this text is already typed.",
+        "whatsappPreview": "Link on the site:",
+        "address": "Address",
+        "mapUrl": "Map link",
+        "mapUrlHint": "In Google Maps: Share → Copy link; starts with https://.",
+        "mapUrlPlaceholder": "https://maps.app.goo.gl/…",
+        "openingHours": "Opening hours",
+        "openingHoursHint": "E.g. Weekdays 08:00–18:00",
+        "clientLogos": "Show companies we serve",
+        "clientLogosHint": "Get permission from companies before showing their logos. Only active companies with an uploaded logo appear."
+      }
+    }
+  }
+}

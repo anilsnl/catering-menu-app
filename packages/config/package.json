@@ -6,9 +6,12 @@
     ".": "./src/index.ts",
     "./color": "./src/color.ts",
     "./headers": "./src/headers.ts",
+    "./manifest": "./src/manifest.ts",
+    "./sw-client": "./src/sw-client.ts",
     "./vite": "./src/vite.ts",
     "./astro": "./src/astro.ts",
     "./virtual-tenant": "./src/virtual-tenant.d.ts",
+    "./virtual-pwa": "./src/virtual-pwa.d.ts",
     "./tenant.schema.json": "./tenant.schema.json"
   },
   "scripts": {

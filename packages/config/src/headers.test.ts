@@ -54,6 +54,23 @@ describe("güvenlik başlıkları", () => {
     }
   });
 
+  it("allows manifests from its own origin only; blob: can be added for the menu's per-firm manifest (never data:)", () => {
+    expect(directives(cspFor({ supabaseUrl }))["manifest-src"]).toEqual(["'self'"]);
+    const menu = directives(cspFor({ supabaseUrl, manifestBlob: true }));
+    expect(menu["manifest-src"]).toEqual(["'self'", "blob:"]);
+    expect(menu["worker-src"]).toEqual(["'self'"]);
+    expect(cspFor({ supabaseUrl, manifestBlob: true })).not.toMatch(
+      /data:[^;]*;?\s*$|manifest-src[^;]*data:/,
+    );
+  });
+
+  it("revalidates the service worker and the manifest on every request", () => {
+    const file = headersFile({ supabaseUrl, noCache: ["/sw.js", "/manifest.webmanifest"] });
+    expect(file).toContain("/sw.js\n  Cache-Control: no-cache\n");
+    expect(file).toContain("/manifest.webmanifest\n  Cache-Control: no-cache\n");
+    expect(headersFile({ supabaseUrl })).not.toContain("no-cache");
+  });
+
   it("SPA yönlendirmesi", () => {
     expect(redirectsFile()).toBe("/* /index.html 200\n");
   });
