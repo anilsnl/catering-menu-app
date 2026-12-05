@@ -27,6 +27,8 @@ const fromRow = (f: FirmRow | null): Form => ({
 const ID = {
   name: "fm-name",
   slug: "fm-slug",
+  slugLabel: "fm-slug-label",
+  slugNote: "fm-slug-note",
   package: "fm-package",
   quota: "fm-quota",
   cutoff: "fm-cutoff",
@@ -34,8 +36,11 @@ const ID = {
 } as const;
 
 /**
- * Firma alanları (#15): ad, adres (addan otomatik, düzenlenebilir), paket, kontenjan (aktif çalışanın altına
- * inemez), kapanış saati (boşsa tenant varsayılanı), teslim saati, aktif. Kurallar sunucuda da var.
+ * Firm fields (#15): name, address, package, quota (not below the active employees), cut-off time (the
+ * tenant default when empty), delivery time and active. The server enforces the same rules.
+ *
+ * The address (slug) is derived from the name and editable only while the firm is created. Printed QR codes
+ * point to it, so afterwards it is shown read-only and never sent (#99; the server rejects a change).
  */
 export function FirmForm({
   firm,
@@ -61,13 +66,12 @@ export function FirmForm({
   const [busy, setBusy] = useState(false);
 
   const set = (patch: Partial<Form>) => setForm((f) => ({ ...f, ...patch }));
-  const slugChanged = firm !== null && form.slug.trim() !== firm.slug;
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (busy) return;
     setError("");
-    const v = validateFirm(form, { activeCount });
+    const v = validateFirm(form, { activeCount, slugLocked: firm !== null });
     if (!v.ok) {
       setErrors(v.errors);
       const first = v.errors.name
@@ -110,26 +114,28 @@ export function FirmForm({
         }
         error={errors?.name ? t("admin.firms.form.errors.name") : undefined}
       />
-      <TextField
-        id={ID.slug}
-        label={t("admin.firms.form.slug")}
-        hint={
-          slugChanged
-            ? t("admin.firms.form.slugChanged")
-            : t("admin.firms.form.slugHint", { host: menuHost(tenant.domains), slug: form.slug || "…" })
-        }
-        autoComplete="off"
-        autoCapitalize="none"
-        spellCheck={false}
-        required
-        maxLength={61}
-        value={form.slug}
-        onChange={(e) => {
-          setSlugTouched(true);
-          set({ slug: e.target.value.toLowerCase() });
-        }}
-        error={errors?.slug ? t("admin.firms.form.errors.slug") : undefined}
-      />
+      {firm ? (
+        <LockedAddress label={t("admin.firms.form.slug")} note={t("admin.firms.form.slugLocked")}>
+          {`${menuHost(tenant.domains)}/${firm.slug}`}
+        </LockedAddress>
+      ) : (
+        <TextField
+          id={ID.slug}
+          label={t("admin.firms.form.slug")}
+          hint={t("admin.firms.form.slugHint", { host: menuHost(tenant.domains), slug: form.slug || "…" })}
+          autoComplete="off"
+          autoCapitalize="none"
+          spellCheck={false}
+          required
+          maxLength={61}
+          value={form.slug}
+          onChange={(e) => {
+            setSlugTouched(true);
+            set({ slug: e.target.value.toLowerCase() });
+          }}
+          error={errors?.slug ? t("admin.firms.form.errors.slug") : undefined}
+        />
+      )}
       <Select
         id={ID.package}
         label={t("admin.firms.form.package")}
@@ -199,5 +205,42 @@ export function FirmForm({
             : t("admin.firms.form.create")}
       </Button>
     </form>
+  );
+}
+
+/** The saved address as plain text (not a disabled field) with the reason it cannot change. */
+function LockedAddress({ label, note, children }: { label: string; note: string; children: string }) {
+  return (
+    <div role="group" className="cma-field" aria-labelledby={ID.slugLabel} aria-describedby={ID.slugNote}>
+      <span id={ID.slugLabel} className="cma-field__label">
+        {label}
+      </span>
+      <p className="fm-locked">
+        <LockIcon />
+        <span className="fm-locked__value">{children}</span>
+      </p>
+      <p id={ID.slugNote} className="cma-field__hint">
+        {note}
+      </p>
+    </div>
+  );
+}
+
+function LockIcon() {
+  return (
+    <svg
+      className="fm-locked__icon"
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.2"
+      strokeLinecap="round"
+      aria-hidden="true"
+    >
+      <rect x="5" y="11" width="14" height="10" rx="2" />
+      <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+    </svg>
   );
 }

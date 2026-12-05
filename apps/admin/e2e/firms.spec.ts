@@ -1,5 +1,5 @@
 import { axe, axeSummary, hasHorizontalScroll } from "@cma/ui/e2e/axe";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { expect, signInAs, test } from "./fixtures.ts";
 import { F, MENU_HOST, QR_AKSOY, logoPng, mockFirms, pngSize } from "./firmsMock.ts";
 import { isWebp, withoutWebpEncoder } from "./images.ts";
@@ -83,7 +83,6 @@ test("kontenjan aktif çalışanın altına indirilemez: uyarı ve engel; geçer
       id: F.aksoy,
       body: {
         name: "Aksoy Lojistik",
-        slug: "aksoy-lojistik",
         package_id: expect.any(String),
         quota: 210,
         cutoff_time: "10:45",
@@ -135,6 +134,103 @@ test("yeni firma: adres addan türer, kaydedilince QR ve firma kodu görünür",
   });
   expect(mock.writes[0]?.body).not.toHaveProperty("short_code");
   expect(mock.writes[0]?.body).not.toHaveProperty("qr_token");
+});
+
+// ---------------------------------------------------------------------------
+// Address lock (#99): printed QR codes point to /<slug>, so it is set once
+// ---------------------------------------------------------------------------
+
+const LOCKED_NOTE = "Basılı QR kodları ve afişler bu adrese bağlı; bu yüzden ilk kayıttan sonra değişmez.";
+
+/** The detail panel of a new firm: the side panel on desktop, the sheet on a phone. */
+const newFirmPanel = (page: Page) =>
+  isMobile(page)
+    ? page.getByRole("dialog", { name: "Yeni firma" })
+    : page.getByRole("complementary", { name: "Firma detayı" });
+
+/** The address is shown as plain text with the reason it is locked, never as a field. */
+async function expectLockedAddress(scope: Locator, slug: string) {
+  await expect(scope.getByRole("textbox", { name: "Adres" })).toHaveCount(0);
+  const address = scope.getByRole("group", { name: "Adres" });
+  await expect(address.getByText(`${MENU_HOST}/${slug}`, { exact: true })).toBeVisible();
+  await expect(address.getByText(LOCKED_NOTE)).toBeVisible();
+}
+
+test("address is editable while a firm is created, then read-only", async ({ page }) => {
+  const mock = await mockFirms(page);
+  await page.goto("/firmalar");
+  await page.getByRole("button", { name: "Yeni firma" }).click();
+  const d = newFirmPanel(page);
+  await d.getByLabel("Firma adı").fill("Kuzey Mimarlık");
+  const address = d.getByRole("textbox", { name: "Adres" });
+  await expect(address).toBeEditable();
+  await expect(address).toHaveValue("kuzey-mimarlik");
+  await expect(address).toHaveAccessibleDescription(
+    `${MENU_HOST}/kuzey-mimarlik · Kaydettikten sonra değiştirilemez.`,
+  );
+  await address.fill("kuzey");
+  await d.getByLabel("Paket").selectOption({ label: "Premium" });
+  await d.getByLabel("Kontenjan").fill("25");
+  await d.getByRole("button", { name: "Firmayı ekle" }).click();
+
+  const created = isMobile(page) ? page.getByRole("dialog", { name: "Kuzey Mimarlık" }) : d;
+  await expect(created.getByRole("status").filter({ hasText: "Kuzey Mimarlık eklendi" })).toBeVisible();
+  expect(mock.writes).toEqual([
+    { method: "POST", id: null, body: expect.objectContaining({ name: "Kuzey Mimarlık", slug: "kuzey" }) },
+  ]);
+  await expectLockedAddress(created, "kuzey");
+});
+
+test("address of an existing firm is read-only and never sent on save", async ({ page }) => {
+  const mock = await mockFirms(page);
+  await page.goto("/firmalar");
+  const d = await open(page, "Aksoy Lojistik");
+  await expectLockedAddress(d, "aksoy-lojistik");
+  // The old advice to reprint posters after changing the address no longer applies
+  await expect(d.getByText("afişi yeniden bas")).toHaveCount(0);
+  expect(axeSummary(await axe(page))).toEqual([]);
+  expect(await hasHorizontalScroll(page)).toBe(false);
+
+  // Renaming keeps the address: the PATCH body carries every field except the slug
+  await d.getByLabel("Firma adı").fill("Aksoy Lojistik Grup");
+  await d.getByRole("button", { name: "Kaydet" }).click();
+  await expect(d.getByRole("status").filter({ hasText: "Aksoy Lojistik Grup kaydedildi." })).toBeVisible();
+  expect(mock.writes).toEqual([
+    {
+      method: "PATCH",
+      id: F.aksoy,
+      body: {
+        name: "Aksoy Lojistik Grup",
+        package_id: expect.any(String),
+        quota: 200,
+        cutoff_time: null,
+        delivery_time: "12:00",
+        is_active: true,
+      },
+    },
+  ]);
+  await expectLockedAddress(d, "aksoy-lojistik");
+  if (isMobile(page)) await page.keyboard.press("Escape");
+  await expect(row(page, "Aksoy Lojistik Grup")).toContainText("Standart · /aksoy-lojistik");
+});
+
+test("screenshots: address field of a new firm and the locked address of an existing one", async ({
+  page,
+}, info) => {
+  await mockFirms(page);
+  await page.goto("/firmalar");
+  await page.getByRole("button", { name: "Yeni firma" }).click();
+  const d = newFirmPanel(page);
+  await d.getByLabel("Firma adı").fill("Kuzey Mimarlık");
+  await d.getByRole("textbox", { name: "Adres" }).scrollIntoViewIfNeeded();
+  await page.screenshot({ path: info.outputPath("address-new-firm.png") });
+
+  if (isMobile(page)) await page.keyboard.press("Escape");
+  const existing = await open(page, "Aksoy Lojistik");
+  const locked = existing.getByRole("group", { name: "Adres" });
+  await locked.scrollIntoViewIfNeeded();
+  await expect(locked.getByText(LOCKED_NOTE)).toBeVisible();
+  await page.screenshot({ path: info.outputPath("address-locked.png") });
 });
 
 test("adres kopyalanır (QR token dahil) ve duyurulur; PNG indirilir", async ({ page, context }) => {
