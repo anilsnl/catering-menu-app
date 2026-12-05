@@ -1,6 +1,7 @@
 # Quality gates
 
-Every change passes the same gates before it is merged. The target, in the owner's words: an engineer from Apple,
+Every change passes the same gates before it is merged. Work merged before a gate existed is reviewed retroactively
+and its findings are fixed as normal issues (#137, UX audit #118–#131). The target, in the owner's words: an engineer from Apple,
 Microsoft or Meta reviewing this code or using this product should find it clear, conventional and well made.
 Simple is fine; sloppy is not. Source: `knowledge/raw/2026-12-05-quality-gates-and-english.md`.
 
@@ -55,7 +56,9 @@ Reviewers run in parallel and independently (they do not see each other's report
 ### Inputs
 - Engineering: the PR diff (`git diff origin/main...HEAD`), the issue and its acceptance criteria, CI results.
 - UX: screenshots at desktop (1280 px) and mobile (390 px) from `scripts/dev/ux-shots.sh` (written to `.ux-shots/`),
-  the changed source, the issue, and `docs/design.md`. Every UI PR keeps a "screenshots" e2e test per screen so the
+  the changed source, the issue, `docs/design.md`, and the matching artboards of the design canvas (the visual source
+  of truth, `docs/design.md` › Design canvas). A UI PR that changes a flow must update its artboards; a mismatch
+  between screenshot and artboard is a finding. Every UI PR keeps a "screenshots" e2e test per screen so the
   panel always has current images, including empty, error and dialog states.
 
 ## Severity scale

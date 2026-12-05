@@ -2,6 +2,18 @@
 
 Referans tasarım: Claude Design tuvali "Catering Menü Seçim Uygulaması" (admin, çalışan ve firma yetkilisi ekranları). Kodda karşılığı `packages/ui/src/tokens.css`.
 
+## Design canvas is the source of truth (#139)
+
+- Canvas: ["Catering Menü Seçim Uygulaması"](https://claude.ai/artifact/Vgsz36iFVYvKB3zN6gqGwC) (Claude Design, owner-only;
+  edited with the Design type's instructions through the artifact tools).
+- Every UI change updates or adds its artboards in the same issue: before the implementation for new flows, at the
+  latest in the same PR for small changes. New states (dialogs, sheets, errors, empty, loading) are drawn too.
+- Shared pieces live on the canvas's components board and in `packages/ui`; they must match.
+- The UX review panel (G3, `docs/quality-gates.md`) compares the implementation's screenshots with the artboards and
+  reviews the artboards themselves. A screen that differs from its artboard is a finding unless the PR updates the
+  artboard.
+- The canvas's Turkish copy is the product copy; dictionaries follow it (or the canvas is updated).
+
 ## İlkeler
 
 - **Liquid Glass, koyu mod.** Yüzeyler yarı saydam cam: `backdrop-filter: blur(40px) saturate(180%)`, ince açık kenar ve üstte iç parlama. Arka planda düşük opaklıklı renk ışımaları olur ki cam "okunsun".

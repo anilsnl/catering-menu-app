@@ -5,6 +5,12 @@ description: Use when building or changing a screen in apps/admin (a feature und
 
 # Admin screen
 
+## Design first
+
+Find the screen's artboards on the design canvas (`docs/design.md` › Design canvas). New flows and states are drawn
+there before they are built; small changes update the artboard in the same PR. Build to the artboard; if the build
+must differ, update the artboard and say why in the PR.
+
 ## Layout
 
 - `apps/admin/src/features/<navKey>/Page.tsx` (default export) becomes the page for the section with that key in
