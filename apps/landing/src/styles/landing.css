@@ -1,5 +1,5 @@
-/* Landing (#29): Liquid Glass, koyu mod. Renk ve ölçüler @cma/ui token'larından; ham renk yazılmaz.
-   Tasarım: tuval `Landing` (1440) ve `LandingMobil` (390). */
+/* Landing (#29): Liquid Glass, dark mode. Colors and sizes come from @cma/ui tokens; no raw colors.
+   Design: canvas `Landing` (1440) and `LandingMobil` (390). */
 
 * {
   box-sizing: border-box;
@@ -49,7 +49,7 @@ img {
   transform: none;
 }
 
-/* ---------- Düğmeler ---------- */
+/* ---------- Buttons ---------- */
 .lp-btn {
   display: inline-flex;
   align-items: center;
@@ -90,7 +90,7 @@ img {
   color: var(--on-accent);
 }
 
-/* ---------- Üst menü ---------- */
+/* ---------- Top navigation ---------- */
 .lp-top {
   position: sticky;
   top: 12px;
@@ -138,7 +138,7 @@ img {
 .lp-langs {
   display: flex;
   margin: 0;
-  padding: 3px;
+  padding: 0;
   border-radius: var(--radius-pill);
   background: var(--fill);
   list-style: none;
@@ -148,7 +148,7 @@ img {
   align-items: center;
   justify-content: center;
   min-width: var(--touch-target);
-  min-height: 38px;
+  min-height: var(--touch-target);
   padding: 0 10px;
   border-radius: var(--radius-pill);
   color: var(--label);
@@ -163,7 +163,7 @@ img {
   font-size: 14px;
 }
 
-/* ---------- Ana akış ---------- */
+/* ---------- Main flow ---------- */
 .lp-main {
   display: flex;
   flex-direction: column;
@@ -187,7 +187,9 @@ img {
   border-radius: clamp(24px, 3vw, 36px);
   background: var(--plate-bg);
 }
-/* Görseller kahramanın tamamını kaplar; metin alttaki koyu geçişin üstünde */
+/* Images cover the whole hero; text sits on a dark scrim. The scrim keeps text readable on any photo,
+   a pure white one included: at least ~50% black where the title can be (3:1, large text) and ~68%
+   where the subtitle can be (4.5:1). Phones stack the text higher, so their scrim reaches further up. */
 .lp-hero__img {
   position: absolute;
   inset: 0;
@@ -209,10 +211,21 @@ img {
   z-index: -1;
   background: linear-gradient(
     0deg,
-    color-mix(in srgb, var(--bg) 85%, transparent) 0%,
-    color-mix(in srgb, var(--bg) 35%, transparent) 55%,
-    transparent 80%
+    color-mix(in srgb, var(--bg) 90%, transparent) 0%,
+    color-mix(in srgb, var(--bg) 70%, transparent) 62%,
+    color-mix(in srgb, var(--bg) 52%, transparent) 100%
   );
+}
+@media (min-width: 721px) {
+  .lp-hero::before {
+    background: linear-gradient(
+      0deg,
+      color-mix(in srgb, var(--bg) 88%, transparent) 0%,
+      color-mix(in srgb, var(--bg) 70%, transparent) 38%,
+      color-mix(in srgb, var(--bg) 52%, transparent) 78%,
+      color-mix(in srgb, var(--bg) 20%, transparent) 100%
+    );
+  }
 }
 .lp-hero__eyebrow {
   align-self: flex-start;
@@ -265,7 +278,6 @@ img {
   flex-wrap: wrap;
   align-items: center;
   align-self: flex-start;
-  gap: 2px;
   padding: 4px;
   border-radius: var(--radius-pill);
   background: var(--glass-bg-bar);
@@ -297,9 +309,6 @@ img {
 .lp-ctl--toggle[data-playing="false"] .lp-ctl__play {
   display: block;
 }
-.lp-dot {
-  width: 28px;
-}
 .lp-dot::before {
   content: "";
   width: 8px;
@@ -312,6 +321,24 @@ img {
   width: 22px;
   background: var(--label);
 }
+.lp-hero__count {
+  display: none;
+  min-width: var(--touch-target);
+  justify-content: center;
+  color: var(--label);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+/* Dot buttons at touch-target size do not fit a phone-width hero: show the position as text instead */
+@media (max-width: 720px) {
+  .lp-hero__controls .lp-dot {
+    display: none;
+  }
+  .lp-hero__count {
+    display: inline-flex;
+  }
+}
 @media (min-width: 721px) {
   .lp-hero__controls {
     position: absolute;
@@ -320,7 +347,7 @@ img {
   }
 }
 
-/* ---------- Bölümler ---------- */
+/* ---------- Sections ---------- */
 .lp-section {
   display: flex;
   flex-direction: column;
@@ -521,7 +548,7 @@ img {
   object-fit: contain;
 }
 
-/* ---------- Alt bilgi ---------- */
+/* ---------- Footer ---------- */
 .lp-footer {
   display: flex;
   flex-wrap: wrap;
@@ -542,7 +569,7 @@ img {
   color: var(--tone-neutral);
 }
 
-/* ---------- Hızlı iletişim: telefonda sabit alt çubuk, masaüstünde yüzen WhatsApp ---------- */
+/* ---------- Quick contact: fixed bottom bar on phones, floating WhatsApp on desktop ---------- */
 .lp-bar {
   position: fixed;
   right: 18px;
@@ -599,7 +626,7 @@ img {
     overflow: visible;
     clip-path: none;
   }
-  /* Çubuk içeriği örtmesin */
+  /* Keep the bar from covering content */
   body:has(.lp-bar) .lp-footer {
     padding-bottom: calc(96px + env(safe-area-inset-bottom));
   }
@@ -611,7 +638,7 @@ img {
   padding: 0 10px;
   font-size: 14px;
 }
-/* Dar ekranda üst menüde ad, dil ve "Çalışan girişi" sığsın: kare ikon gizlenir (ad kalır) */
+/* On narrow screens the name, locale and "Employee sign-in" must fit: hide the square icon (keep the name) */
 @media (max-width: 420px) {
   .lp-brand__logo {
     display: none;

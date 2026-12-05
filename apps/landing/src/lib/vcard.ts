@@ -1,5 +1,5 @@
-// Kartvizit dosyası (#29): her yetkili için build'de `.vcf`. vCard 3.0 (RFC 2426): iOS Kişiler ve
-// Android Kişiler ikisi de okur; UTF-8, satır sonu CRLF, 75 baytı aşan satırlar katlanır.
+// Business card file (#29): one `.vcf` per contact at build time. vCard 3.0 (RFC 2426) is read by both
+// iOS Contacts and Android Contacts; UTF-8, CRLF line endings, lines over 75 bytes are folded.
 
 export type VCardInput = {
   fullName: string;
@@ -12,7 +12,7 @@ export type VCardInput = {
   address?: string | null;
 };
 
-/** Metin değerinde ters bölü, virgül, noktalı virgül ve satır sonu kaçışlanır. */
+/** Escapes backslash, comma, semicolon and line breaks in a text value. */
 export const escapeText = (v: string) =>
   v
     .replace(/\\/g, "\\\\")
@@ -20,7 +20,7 @@ export const escapeText = (v: string) =>
     .replace(/,/g, "\\,")
     .replace(/;/g, "\\;");
 
-/** "Ayşe Nur Yılmaz" → soyad "Yılmaz", ad "Ayşe Nur" (son kelime soyad). */
+/** "Ayşe Nur Yılmaz" → family "Yılmaz", given "Ayşe Nur" (the last word is the family name). */
 export function splitName(fullName: string): { family: string; given: string } {
   const parts = fullName.trim().split(/\s+/).filter(Boolean);
   if (parts.length <= 1) return { family: "", given: parts[0] ?? "" };
@@ -29,14 +29,14 @@ export function splitName(fullName: string): { family: string; given: string } {
 
 const encoder = new TextEncoder();
 
-/** 75 baytı aşan satırı katlar (devam satırı boşlukla başlar); çok baytlı karakter bölünmez. */
+/** Folds lines over 75 bytes (continuation lines start with a space); never splits a multibyte character. */
 export function fold(line: string): string {
   const out: string[] = [];
   let current = "";
   let bytes = 0;
   for (const ch of line) {
     const size = encoder.encode(ch).length;
-    const limit = out.length === 0 ? 75 : 74; // devam satırında baştaki boşluk da sayılır
+    const limit = out.length === 0 ? 75 : 74; // the leading space of a continuation line counts too
     if (bytes + size > limit) {
       out.push(current);
       current = "";
@@ -56,7 +56,7 @@ export function vcard(input: VCardInput): string {
   if (input.org) lines.push(`ORG:${escapeText(input.org)}`);
   if (input.title) lines.push(`TITLE:${escapeText(input.title)}`);
   if (input.phone) {
-    // Türkiye'de 5 ile başlayan numaralar cep telefonu
+    // Turkish numbers starting with 5 are mobile numbers
     const type = /^\+905\d{9}$/.test(input.phone) ? "CELL,VOICE" : "WORK,VOICE";
     lines.push(`TEL;TYPE=${type}:${input.phone}`);
   }

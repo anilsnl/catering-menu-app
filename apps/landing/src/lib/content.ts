@@ -1,14 +1,14 @@
-// Landing içeriği (#29): build sırasında yalnızca `landing_content()` RPC'sinden (publishable key)
-// gelir. RPC yalnızca "Yayınla" ile alınmış kopyayı döner; taslak build'e girmez
+// Landing content (#29): at build time it comes only from the `landing_content()` RPC (publishable
+// key). The RPC returns only the snapshot taken by "Publish"; drafts never reach the build
 // (migration `landing_published_snapshot`).
 //
-// Kaynak seçimi (ortam değişkenleri):
-//   LANDING_CONTENT_FILE=<yol>  Supabase'e gitmeden bu JSON (test fixture'ı, yerel geliştirme)
-//   LANDING_CONTENT=empty       Supabase'e gitmeden boş içerik
-//   LANDING_CONTENT=live        Supabase'ten; erişilemezse build kırılır
-//   (yok)                       Supabase'ten; erişilemezse uyarı ve boş içerik (CI, ağsız makine).
-//                               Tenant deploy workflow'unda (`deploy-tenant.yml`) `live` gibi davranır:
-//                               geçici bir hata yayındaki siteyi boş içerikle ezmesin.
+// Source selection (environment variables):
+//   LANDING_CONTENT_FILE=<path>  this JSON, without calling Supabase (test fixture, local development)
+//   LANDING_CONTENT=empty        empty content, without calling Supabase
+//   LANDING_CONTENT=live         Supabase; the build fails when it is unreachable
+//   (unset)                      Supabase; when unreachable, a warning and empty content (CI, offline).
+//                                Behaves like `live` in the tenant deploy workflow (`deploy-tenant.yml`)
+//                                so a transient error cannot overwrite the live site with empty content.
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { createRpc, type ImageBucket } from "./supabase.ts";
@@ -51,7 +51,7 @@ export type LandingContent = {
 
 const E164 = /^\+[1-9][0-9]{7,14}$/;
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
-/** `@cma/supabase/images › imageUrl` ile aynı kural: anahtar klasör adıdır. */
+/** Same rule as `@cma/supabase/images › imageUrl`: the key is a folder name. */
 const IMAGE_KEY = /^[A-Za-z0-9_/-]+$/;
 const BUCKETS: readonly ImageBucket[] = ["landing", "dishes"];
 
@@ -98,8 +98,8 @@ export const emptyContent = (): LandingContent => ({
 });
 
 /**
- * RPC yanıtını savunmacı biçimde okur: bozuk ya da tehlikeli değer (https olmayan harita bağlantısı,
- * E.164 olmayan telefon, geçersiz görsel anahtarı) sayfaya girmez; eksik alan boş sayılır.
+ * Reads the RPC response defensively: malformed or unsafe values (non-https map link, non-E.164
+ * phone, invalid image key) never reach the page; missing fields count as empty.
  */
 export function parseContent(raw: unknown): LandingContent {
   const r = obj(raw);
@@ -167,14 +167,14 @@ export type ContentSource =
 
 type Env = Record<string, string | undefined>;
 
-/** Ortamdan içerik kaynağı (dosyanın başındaki tablo). */
+/** Content source from the environment (see the table at the top of this file). */
 export function contentSource(env: Env): ContentSource {
   const file = env.LANDING_CONTENT_FILE?.trim();
   if (file) return { kind: "file", path: file };
   const mode = env.LANDING_CONTENT?.trim().toLowerCase();
   if (mode === "empty") return { kind: "empty" };
   if (mode === "live") return { kind: "supabase", required: true };
-  if (mode) throw new Error(`LANDING_CONTENT yalnızca "live" ya da "empty" olabilir: ${mode}`);
+  if (mode) throw new Error(`LANDING_CONTENT must be "live" or "empty": ${mode}`);
   const deploy = /\/deploy-tenant\.ya?ml@/.test(env.GITHUB_WORKFLOW_REF ?? "");
   return { kind: "supabase", required: deploy };
 }
@@ -188,7 +188,7 @@ export type LoadOptions = {
   cwd?: string;
 };
 
-/** İçeriği seçilen kaynaktan okur. Hata yalnızca `live` (ya da deploy) kipinde build'i kırar. */
+/** Reads content from the selected source. Errors fail the build only in `live` (or deploy) mode. */
 export async function loadContent(options: LoadOptions): Promise<LandingContent> {
   const source = contentSource(options.env ?? process.env);
   const warn = options.warn ?? ((m: string) => console.warn(m));
@@ -209,10 +209,11 @@ export async function loadContent(options: LoadOptions): Promise<LandingContent>
     return parseContent(raw);
   } catch (e) {
     const reason = e instanceof Error ? e.message : String(e);
-    if (source.required) throw new Error(`[landing] landing_content() okunamadı: ${reason}`, { cause: e });
+    if (source.required)
+      throw new Error(`[landing] could not read landing_content(): ${reason}`, { cause: e });
     warn(
-      `[landing] Supabase'e erişilemedi (${reason}); site boş içerikle derleniyor. ` +
-        "Yayın build'inde LANDING_CONTENT=live kullanın; yerelde LANDING_CONTENT_FILE ile fixture verin.",
+      `[landing] Supabase is unreachable (${reason}); building the site with empty content. ` +
+        "Use LANDING_CONTENT=live for release builds and LANDING_CONTENT_FILE for a local fixture.",
     );
     return emptyContent();
   }

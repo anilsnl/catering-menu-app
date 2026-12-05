@@ -1,4 +1,4 @@
-// Dosya adı için sade yol parçası: "Ayşe Yılmaz" → "ayse-yilmaz".
+// Plain path segment for file names: "Ayşe Yılmaz" → "ayse-yilmaz".
 const MAP: Record<string, string> = {
   ı: "i",
   İ: "i",
@@ -25,7 +25,7 @@ export function slugify(text: string): string {
   return s || "kisi";
 }
 
-/** Aynı adlar için `-2`, `-3`… */
+/** `-2`, `-3`… for repeated names */
 export function uniqueSlugs(names: readonly string[]): string[] {
   const seen = new Map<string, number>();
   return names.map((n) => {

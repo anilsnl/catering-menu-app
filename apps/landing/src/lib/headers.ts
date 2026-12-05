@@ -1,13 +1,13 @@
-// Cloudflare Pages `_headers` (#29): admin/menü ile aynı güvenlik başlıkları (`@cma/config/headers`),
-// HTML'e gömülen `<style>` içeriklerinin özeti CSP'de; vCard dosyaları `text/vcard`; Astro'nun
-// içerik özetli dosyaları bir yıl önbellekte. Betik yalnızca `'self'` (satır içi betik yok).
+// Cloudflare Pages `_headers` (#29): the same security headers as admin/menu (`@cma/config/headers`),
+// hashes of the `<style>` contents embedded in the HTML go into the CSP; vCard files are served as
+// `text/vcard`; Astro's content-hashed files are cached for a year. Scripts only from `'self'`.
 import { headersFile } from "@cma/config/headers";
 
 export type LandingHeaderOptions = {
   supabaseUrl: string;
-  /** Build çıktısındaki satır içi `<style>` içerikleri (vurgu rengi) */
+  /** Inline `<style>` contents in the build output (accent color) */
   inlineStyles: readonly string[];
-  /** Varsayılan dil dışındaki diller: `/en/vcard/*` */
+  /** Locales other than the default: `/en/vcard/*` */
   otherLocales: readonly string[];
 };
 
@@ -22,7 +22,7 @@ export function landingHeaders({ supabaseUrl, inlineStyles, otherLocales }: Land
   );
 }
 
-/** HTML'deki satır içi `<style>` içerikleri ve `src`siz, JSON olmayan `<script>` sayısı. */
+/** Inline `<style>` contents in the HTML and the number of `<script>` tags without `src` that are not JSON. */
 export function inlineParts(html: string): { styles: string[]; scripts: number } {
   const styles = [...html.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map((m) => m[1] ?? "");
   const scripts = [...html.matchAll(/<script(\s[^>]*)?>/g)].filter((m) => {

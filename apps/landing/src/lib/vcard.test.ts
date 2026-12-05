@@ -5,7 +5,7 @@ const unfold = (s: string) => s.replace(/\r\n /g, "");
 const fields = (s: string) => unfold(s).split("\r\n").filter(Boolean);
 
 describe("vCard", () => {
-  it("iOS ve Android'in okuduğu alanlar: N, FN, ORG, TITLE, TEL, EMAIL, ADR, URL", () => {
+  it("writes the fields iOS and Android read: N, FN, ORG, TITLE, TEL, EMAIL, ADR, URL", () => {
     const card = vcard({
       fullName: "Ayşe Nur Yılmaz",
       title: "Genel Müdür",
@@ -30,28 +30,28 @@ describe("vCard", () => {
     ]);
   });
 
-  it("satır sonu CRLF, dosya CRLF ile biter", () => {
+  it("uses CRLF line endings and ends with CRLF", () => {
     const card = vcard({ fullName: "Ali" });
     expect(card).toBe("BEGIN:VCARD\r\nVERSION:3.0\r\nN:;Ali;;;\r\nFN:Ali\r\nEND:VCARD\r\n");
   });
 
-  it("sabit hat iş telefonu sayılır; boş alanlar yazılmaz", () => {
+  it("types a landline as a work phone and omits empty fields", () => {
     expect(fields(vcard({ fullName: "Ali Kaya", phone: "+902125550102" }))).toContain(
       "TEL;TYPE=WORK,VOICE:+902125550102",
     );
     expect(vcard({ fullName: "Ali Kaya", title: "", email: null })).not.toMatch(/TITLE|EMAIL/);
   });
 
-  it("ad: son kelime soyad", () => {
+  it("treats the last word of the name as the family name", () => {
     expect(splitName("  Mehmet   Ali  Demir ")).toEqual({ family: "Demir", given: "Mehmet Ali" });
     expect(splitName("Cem")).toEqual({ family: "", given: "Cem" });
   });
 
-  it("kaçış: \\ , ; ve satır sonu", () => {
+  it("escapes backslash, comma, semicolon and line breaks", () => {
     expect(escapeText("a\\b,c;d\ne")).toBe("a\\\\b\\,c\\;d\\ne");
   });
 
-  it("75 baytı aşan satır katlanır; çok baytlı karakter bölünmez", () => {
+  it("folds lines over 75 bytes without splitting multibyte characters", () => {
     const long = `TITLE:${"Şefin özel tabağı ".repeat(8)}`;
     const folded = fold(long);
     const parts = folded.split("\r\n");

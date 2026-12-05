@@ -9,7 +9,7 @@ import { getContent } from "../../lib/data.ts";
 import { localBusiness, pathFor } from "../../lib/seo.ts";
 import { buildView } from "../../lib/view.ts";
 
-// Varsayılan dil kökte, diğer diller /<dil>/ altında. Yalnızca tenant'ın dilleri üretilir.
+// The default locale lives at the root, others under /<locale>/. Only the tenant's locales are built.
 export function getStaticPaths() {
   return tenant.i18n.locales.map((lang) => ({
     params: { locale: lang === tenant.i18n.defaultLocale ? undefined : lang },

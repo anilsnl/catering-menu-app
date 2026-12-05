@@ -22,15 +22,15 @@ const content = parseContent({
   ],
 });
 
-describe("sayfa modeli", () => {
-  it("dil: içerik seçili dilde, eksikse varsayılan dile düşer", () => {
+describe("buildView", () => {
+  it("uses the page locale and falls back to the default locale", () => {
     const en = buildView(content, TENANT, "en");
     expect(en.slogan).toBe("Her gün taze");
     expect(en.slides[0]!.title).toBe("One");
     expect(en.featured[0]!.title).toBe("Çorba");
   });
 
-  it("görseller Supabase'ten uygun boyutta (srcset), biçim anahtardan", () => {
+  it("serves images from Supabase in fitting sizes (srcset), format taken from the key", () => {
     const v = buildView(content, TENANT, "tr");
     expect(v.slides[0]!.src).toBe(
       `https://ornek.supabase.co/storage/v1/object/public/landing/${"a".repeat(32)}-jpg/1200.jpg`,
@@ -39,7 +39,7 @@ describe("sayfa modeli", () => {
     expect(v.featured[0]!.image!.src).toContain("/public/dishes/");
   });
 
-  it("WhatsApp ve tel bağlantıları; vCard adresi dile göre; aynı ad tekrar etmez", () => {
+  it("builds WhatsApp and tel links, per-locale vCard paths and unique slugs for repeated names", () => {
     const tr = buildView(content, TENANT, "tr");
     expect(tr.whatsapp).toBe("https://wa.me/905321234567?text=Merhaba%2C%20bilgi%3F");
     expect(tr.phone).toEqual({
@@ -53,7 +53,7 @@ describe("sayfa modeli", () => {
     expect(buildView(content, TENANT, "en").contacts[0]!.vcard).toBe("/en/vcard/ayse-yilmaz.vcf");
   });
 
-  it("Çalışan girişi tenant'ın menü alan adına", () => {
+  it("points employee sign-in at the tenant's menu domain", () => {
     expect(buildView(content, TENANT, "tr").loginUrl).toBe("https://menu.ornek.com/");
   });
 });

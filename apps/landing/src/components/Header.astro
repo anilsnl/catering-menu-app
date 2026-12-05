@@ -15,7 +15,7 @@ const { locales, defaultLocale } = tenant.i18n;
 <header class="lp-top">
   <nav class="lp-nav glass" aria-label={t("landing.site.nav.label")}>
     <a class="lp-brand" href={pathFor(lang, defaultLocale)}>
-      {/* Kare marka ikonu (favicon) + ad; yatay logo dar ekranda sığmaz */}
+      {/* Square brand icon (favicon) + name; a horizontal logo does not fit narrow screens */}
       {tenant.brand.favicon ? (
         <img class="lp-brand__logo" src={tenant.brand.favicon} alt="" width="34" height="34" />
       ) : null}

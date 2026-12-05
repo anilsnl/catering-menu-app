@@ -6,17 +6,17 @@ interface Props {
   view: LandingView;
   t: T;
   heading: string;
-  /** "İletişime geçin" düğmesinin hedefi (WhatsApp yoksa) */
+  /** Target of the "Contact us" button (when there is no WhatsApp) */
   contactHref: string | null;
 }
 const { view, t, heading, contactHref } = Astro.props;
 
-// Yayınlanmış slayt yoksa tek, görselsiz bir slayt (tabak zemini) ve varsayılan metin
+// Without published slides: a single image-less slide (plate background) with default text
 const slides = view.slides.length
   ? view.slides
   : [{ src: "", srcset: "", title: t("landing.site.hero.fallbackTitle"), subtitle: t("landing.site.hero.fallbackText") }];
 const count = slides.length;
-// Ekran genişliğinden 32 px kenar boşluğu; en geniş 1200 px
+// Viewport width minus 32 px of margin; at most 1200 px
 const SIZES = "(max-width: 1232px) calc(100vw - 32px), 1200px";
 ---
 
@@ -99,6 +99,7 @@ const SIZES = "(max-width: 1232px) calc(100vw - 32px), 1200px";
             aria-current={i === 0 ? "true" : undefined}
           />
         ))}
+        <span class="lp-hero__count" data-count aria-hidden="true">{`1 / ${count}`}</span>
         <button type="button" class="lp-ctl" data-next aria-controls="lp-hero-slides" aria-label={t("landing.site.hero.next")}>
           <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" /></svg>
         </button>

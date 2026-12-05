@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { inlineParts, landingHeaders } from "./headers.ts";
 
 describe("landing _headers", () => {
-  it("CSP: betik yalnızca self, satır içi stil özetiyle; vCard türü; _astro önbelleği", () => {
+  it("allows scripts from self only, hashes inline styles, types vCards and caches _astro", () => {
     const style = "html:root{--accent:#FF9F0A}";
     const h = landingHeaders({
       supabaseUrl: "https://ornek.supabase.co",
@@ -20,7 +20,7 @@ describe("landing _headers", () => {
     expect(h).toContain("/_astro/*\n  Cache-Control: public, max-age=31536000, immutable");
   });
 
-  it("satır içi parçalar: JSON-LD ve src'li betik sayılmaz", () => {
+  it("does not count JSON-LD or scripts with src as inline scripts", () => {
     const html =
       '<style>a{}</style><script type="application/ld+json">{}</script><script type="module" src="/_astro/a.js"></script><script>x()</script>';
     expect(inlineParts(html)).toEqual({ styles: ["a{}"], scripts: 1 });

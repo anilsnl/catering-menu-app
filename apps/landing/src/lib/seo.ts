@@ -1,10 +1,10 @@
-// SEO (#29): dil adresleri ve hreflang, schema.org/LocalBusiness JSON-LD, sitemap.xml, robots.txt.
-// Varsayılan dil kökte (`/`), diğerleri `/<dil>/` altında.
+// SEO (#29): locale paths and hreflang, schema.org/LocalBusiness JSON-LD, sitemap.xml, robots.txt.
+// The default locale lives at the root (`/`), the others under `/<locale>/`.
 
-/** Dilin sayfa yolu. */
+/** Page path of a locale. */
 export const pathFor = (lang: string, defaultLocale: string) => (lang === defaultLocale ? "/" : `/${lang}/`);
 
-/** Sayfanın bütün dil sürümleri ve `x-default` (varsayılan dil). Tek dilli tenant'ta boş. */
+/** All locale versions of the page plus `x-default` (default locale). Empty for a single-locale tenant. */
 export function alternates(
   site: string,
   locales: readonly string[],
@@ -18,7 +18,7 @@ export function alternates(
   ];
 }
 
-/** Open Graph yerel kodu: `tr` → `tr_TR`, `en` → `en_US`. */
+/** Open Graph locale code: `tr` → `tr_TR`, `en` → `en_US`. */
 export const ogLocale = (lang: string) => ({ tr: "tr_TR", en: "en_US" })[lang] ?? lang;
 
 export type BusinessInput = {
@@ -34,7 +34,7 @@ export type BusinessInput = {
   contacts: { name: string; title?: string | null; telephone?: string | null; email?: string | null }[];
 };
 
-/** `schema.org/LocalBusiness`. Boş alanlar yazılmaz. */
+/** `schema.org/LocalBusiness`. Empty fields are omitted. */
 export function localBusiness(b: BusinessInput): Record<string, unknown> {
   const out: Record<string, unknown> = {
     "@context": "https://schema.org",
@@ -62,7 +62,7 @@ export function localBusiness(b: BusinessInput): Record<string, unknown> {
   return out;
 }
 
-/** `<script type="application/ld+json">` içine güvenle: `</script>` ve HTML karakterleri kaçışlanır. */
+/** Safe inside `<script type="application/ld+json">`: `</script>` and HTML characters are escaped. */
 export const serializeJsonLd = (data: unknown) =>
   JSON.stringify(data)
     .replace(/</g, "\\u003c")
@@ -74,7 +74,7 @@ export const serializeJsonLd = (data: unknown) =>
 const xml = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-/** Her dil sürümü bir `<url>`; dil sürümleri birbirine `xhtml:link` ile bağlı. */
+/** One `<url>` per locale version; versions link to each other with `xhtml:link`. */
 export function sitemapXml(
   site: string,
   locales: readonly string[],

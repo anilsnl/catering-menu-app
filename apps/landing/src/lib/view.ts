@@ -1,4 +1,4 @@
-// Yayınlanmış içerik + tenant → bir dilin sayfa modeli (#29). Saf; Astro bileşenleri yalnızca çizer.
+// Published content + tenant → the page model for one locale (#29). Pure; Astro components only render it.
 import { localized } from "@cma/i18n";
 import type { LandingContent } from "./content.ts";
 import { formatPhone, telHref, whatsappHref } from "./phone.ts";
@@ -25,15 +25,15 @@ export type LandingView = {
   slides: (Img & { title: string; subtitle: string })[];
   featured: { image: Img | null; title: string; subtitle: string }[];
   contacts: ContactView[];
-  /** Genel WhatsApp (hero ve alt çubuk) */
+  /** General WhatsApp link (hero and bottom bar) */
   whatsapp: string | null;
-  /** "Ara" için: genel WhatsApp numarası, yoksa ilk yetkilinin telefonu */
+  /** For "Call": the general WhatsApp number, else the first contact's phone */
   phone: Phone | null;
   address: string | null;
   mapUrl: string | null;
   openingHours: string;
   clients: { name: string; logo: string }[];
-  /** Çalışan girişi: `https://menu.<alan adı>/` */
+  /** Employee sign-in: `https://menu.<domain>/` */
   loginUrl: string;
 };
 
@@ -46,7 +46,7 @@ export type TenantLike = {
 const phoneOf = (e164: string | null): Phone | null =>
   e164 ? { e164, display: formatPhone(e164), tel: telHref(e164) } : null;
 
-/** vCard adresi: `/vcard/<ad>.vcf` (varsayılan dil), `/en/vcard/<ad>.vcf`. */
+/** vCard path: `/vcard/<name>.vcf` (default locale), `/en/vcard/<name>.vcf`. */
 export const vcardPath = (lang: string, defaultLocale: string, slug: string) =>
   `${pathFor(lang, defaultLocale)}vcard/${slug}.vcf`;
 

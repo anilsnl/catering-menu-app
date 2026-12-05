@@ -1,4 +1,4 @@
-// Build boyunca tek okuma: bütün sayfalar (diller, vCard'lar, site haritası) aynı içeriği kullanır.
+// Read once per build: every page (locales, vCards, sitemap) uses the same content.
 import tenant from "virtual:tenant";
 import { loadContent, type LandingContent } from "./content.ts";
 

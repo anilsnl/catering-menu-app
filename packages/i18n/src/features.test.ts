@@ -13,7 +13,7 @@ const fileName = (path: string) => path.split("/").pop() ?? path;
 const names = (files: Record<string, Dict>) => Object.keys(files).map(fileName).sort();
 
 describe("özellik sözlükleri", () => {
-  it("adı uygulamayı belirtir: admin-, menu- ya da landing-<özellik>.<dil>.json", () => {
+  it("names the app in the file name: admin-, menu- or landing-<feature>.<locale>.json", () => {
     for (const name of names(all)) expect(name).toMatch(/^(admin|menu|landing)-[a-z0-9-]+\.(tr|en)\.json$/);
   });
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createSlider, type SliderState, type Timers } from "./slider.ts";
 
-/** Elle ilerletilen sahte zamanlayıcı. */
+/** Fake timers advanced by hand. */
 function fakeTimers() {
   let active: { fn: () => void; ms: number } | null = null;
   const timers: Timers = {
@@ -19,7 +19,7 @@ function setup(count: number, reducedMotion = false) {
 }
 
 describe("slider", () => {
-  it("otomatik geçer (6 sn) ve başa döner", () => {
+  it("auto-rotates every 6 s and wraps around", () => {
     const { s, t } = setup(3);
     expect(s.state()).toEqual({ index: 0, playing: true, count: 3 });
     expect(t.interval()).toBe(6000);
@@ -30,7 +30,7 @@ describe("slider", () => {
     expect(s.state().index).toBe(0);
   });
 
-  it("prefers-reduced-motion: otomatik geçiş hiç başlamaz; elle gezinme çalışır", () => {
+  it("never auto-rotates with prefers-reduced-motion; manual navigation still works", () => {
     const { s, t } = setup(3, true);
     expect(s.state().playing).toBe(false);
     expect(t.running()).toBe(false);
@@ -39,14 +39,14 @@ describe("slider", () => {
     expect(t.running()).toBe(false);
   });
 
-  it("hareket azaltma sonradan açılırsa geçiş durur", () => {
+  it("stops rotating when reduced motion is turned on later", () => {
     const { s, t } = setup(3);
     s.reducedMotionChanged(true);
     expect(s.state().playing).toBe(false);
     expect(t.running()).toBe(false);
   });
 
-  it("tek slaytta oynatma yok", () => {
+  it("does not play with a single slide", () => {
     const { s, t } = setup(1);
     expect(s.state().playing).toBe(false);
     s.play();
@@ -55,7 +55,7 @@ describe("slider", () => {
     expect(t.running()).toBe(false);
   });
 
-  it("durdur / oynat; klavye odağı girince durur ve kendiliğinden başlamaz", () => {
+  it("pauses and plays; keyboard focus pauses and it does not resume on its own", () => {
     const { s, t } = setup(4);
     s.toggle();
     expect(s.state().playing).toBe(false);
@@ -68,7 +68,7 @@ describe("slider", () => {
     expect(t.running()).toBe(false);
   });
 
-  it("fare üzerindeyken askıya alınır, çıkınca devam eder", () => {
+  it("suspends while hovered and resumes on leave", () => {
     const { s, t } = setup(4);
     s.hover(true);
     expect(t.running()).toBe(false);
@@ -77,7 +77,7 @@ describe("slider", () => {
     expect(t.running()).toBe(true);
   });
 
-  it("önceki / sonraki / noktaya git; sınır dışı yok sayılır", () => {
+  it("goes to previous, next and a given dot; ignores out-of-range indices", () => {
     const { s, states } = setup(4);
     s.prev();
     expect(s.state().index).toBe(3);

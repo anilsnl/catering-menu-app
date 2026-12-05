@@ -1,5 +1,5 @@
-// Her yetkili için build'de bir vCard (#29): `/vcard/<ad>.vcf`, diğer dillerde `/<dil>/vcard/<ad>.vcf`
-// (unvan sayfanın dilinde). "Rehbere ekle" bağlantısı buraya gider.
+// One vCard per contact at build time (#29): `/vcard/<name>.vcf`, in other locales
+// `/<locale>/vcard/<name>.vcf` (job title in that locale). The "Add to contacts" link points here.
 import type { APIRoute, GetStaticPaths } from "astro";
 import tenant from "virtual:tenant";
 import { getContent } from "../../../lib/data.ts";

@@ -1,5 +1,5 @@
-// Landing build çıktısı (#29): fixture içerikle (ve boş içerikle) gerçek Astro build'i; HTML, vCard,
-// JSON-LD, hreflang, site haritası ve CSP başlıkları dosyadan denetlenir. Ağa çıkılmaz.
+// Landing build output (#29): real Astro builds with fixture content (and with empty content); HTML,
+// vCards, JSON-LD, hreflang, sitemap and CSP headers are checked from the files. No network access.
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
@@ -37,7 +37,7 @@ const decode = (s: string) =>
     .replace(/&amp;/g, "&")
     .replace(/&quot;/g, '"');
 
-// Sırayla: aynı projede eşzamanlı iki build `.astro/` ve Vite önbelleğinde yarışır
+// Sequential: two concurrent builds of the same project race on `.astro/` and the Vite cache
 beforeAll(async () => {
   full = await build({ LANDING_CONTENT_FILE: FIXTURE });
   empty = await build({ LANDING_CONTENT: "empty" });
@@ -46,8 +46,8 @@ afterAll(() => {
   for (const d of [full, empty]) if (d) rmSync(d, { recursive: true, force: true });
 });
 
-describe("dil sürümleri ve SEO", () => {
-  it("/ Türkçe, /en/ İngilizce; hreflang ve canonical doğru", () => {
+describe("locales and SEO", () => {
+  it("serves Turkish at / and English at /en/ with correct hreflang and canonical", () => {
     const tr = read(full, "index.html");
     const en = read(full, "en/index.html");
     expect(tr).toMatch(/<html lang="tr"/);
@@ -67,7 +67,7 @@ describe("dil sürümleri ve SEO", () => {
     expect(en).toContain('<link rel="canonical" href="https://aromayemek.com/en/">');
   });
 
-  it("başlık, açıklama ve Open Graph", () => {
+  it("writes title, description and Open Graph", () => {
     const tr = read(full, "index.html");
     expect(tr).toContain("<title>Kurumsal yemek hizmeti · Aroma Yemek</title>");
     expect(attr(tags(tr, /<meta name="description"[^>]*>/g)[0]!, "content")).toMatch(
@@ -81,7 +81,7 @@ describe("dil sürümleri ve SEO", () => {
     expect(read(full, "en/index.html")).toContain("<title>Corporate catering · Aroma Yemek</title>");
   });
 
-  it("schema.org/LocalBusiness JSON-LD", () => {
+  it("embeds schema.org/LocalBusiness JSON-LD", () => {
     const json = read(full, "index.html").match(
       /<script type="application\/ld\+json">([\s\S]*?)<\/script>/,
     )![1]!;
@@ -117,7 +117,7 @@ describe("dil sürümleri ve SEO", () => {
     ]);
   });
 
-  it("sitemap.xml ve robots.txt", () => {
+  it("writes sitemap.xml and robots.txt", () => {
     const sm = read(full, "sitemap.xml");
     expect(sm).toContain("<loc>https://aromayemek.com/</loc>");
     expect(sm).toContain("<loc>https://aromayemek.com/en/</loc>");
@@ -126,13 +126,13 @@ describe("dil sürümleri ve SEO", () => {
   });
 });
 
-describe("içerik", () => {
-  it("bölümler yayın içeriğinden; dile göre, eksikse varsayılan dile düşer", () => {
+describe("content", () => {
+  it("renders sections from published content per locale, falling back to the default locale", () => {
     const tr = read(full, "index.html");
     const en = read(full, "en/index.html");
     expect(tr).toContain(">Her gün taze, her gün ev lezzeti</p>");
     expect(en).toContain(">Fresh every day, homemade every day</p>");
-    expect(en).toContain(">Diyet ve vejetaryen seçenekler</p>"); // İngilizcesi yok → Türkçe
+    expect(en).toContain(">Diyet ve vejetaryen seçenekler</p>"); // no English text → Turkish
     for (const d of ["Hünkâr beğendi", "Fırında levrek", "Mercimek çorbası", "Şef tabağı"])
       expect(tr).toContain(`>${d}</h3>`);
     expect(tr).toContain(">Ayşe Yılmaz</h3>");
@@ -141,7 +141,7 @@ describe("içerik", () => {
     );
   });
 
-  it("WhatsApp ve tel bağlantıları; Çalışan girişi tenant'ın menü alan adına", () => {
+  it("renders WhatsApp and tel links; employee sign-in points at the tenant's menu domain", () => {
     const tr = decode(read(full, "index.html"));
     expect(tr).toContain(
       'href="https://wa.me/905321234567?text=Merhaba%2C%20yemek%20hizmetiniz%20hakk%C4%B1nda%20bilgi%20almak%20istiyorum."',
@@ -149,18 +149,18 @@ describe("içerik", () => {
     expect(tr).toContain('href="https://wa.me/905321112233?text=');
     expect(tr).toContain('href="tel:+905321112233"');
     expect(tr).toContain('href="tel:+902125550102"');
-    // Mehmet'in WhatsApp düğmesi kapalı
+    // Mehmet's WhatsApp button is turned off
     expect(tr).not.toContain("wa.me/902125550102");
     expect(tags(tr, /<a[^>]*href="https:\/\/menu\.aromayemek\.com\/"[^>]*>/g).length).toBeGreaterThanOrEqual(
       2,
     );
-    // Mobilde sabit alt çubuk: Ara ve WhatsApp
+    // Fixed bottom bar on mobile: Call and WhatsApp
     const bar = tr.match(/<nav class="lp-bar"[\s\S]*?<\/nav>/)![0];
     expect(bar).toContain('href="tel:+905321234567"');
     expect(bar).toContain('href="https://wa.me/905321234567?text=');
   });
 
-  it("görseller Supabase'ten uygun boyutta: srcset 400/800/1200, ilk slayt dışında lazy", () => {
+  it("serves Supabase images in fitting sizes: srcset 400/800/1200, lazy except the first slide", () => {
     const tr = read(full, "index.html");
     const imgs = tags(tr, /<img [^>]*>/g).filter((t) => attr(t, "src")?.startsWith(SUPABASE));
     const hero = imgs.filter((t) => attr(t, "class") === "lp-hero__img");
@@ -184,8 +184,8 @@ describe("içerik", () => {
   });
 });
 
-describe("JS'siz ve hareket azaltma", () => {
-  it("JS kapalıyken ilk slayt ve görseli görünür; diğerleri ve denetimler gizli", () => {
+describe("without JS and with reduced motion", () => {
+  it("shows the first slide and its image without JS; other slides and controls are hidden", () => {
     const tr = read(full, "index.html");
     const slides = tags(tr, /<div class="lp-hero__slide"[^>]*>/g);
     expect(slides).toHaveLength(4);
@@ -195,31 +195,47 @@ describe("JS'siz ve hareket azaltma", () => {
     expect(attr(first, "loading")).toBe("eager");
     expect(attr(first, "fetchpriority")).toBe("high");
     expect(tr).toMatch(/<div class="lp-hero__controls glass" data-controls hidden/);
-    // Stil ilk slaytı gizlemez; gizleme yalnızca hidden özniteliğiyle
+    // CSS never hides the first slide; hiding uses only the hidden attribute
     const css = readFileSync(join(full, "_astro", readdirAstro(full, ".css")), "utf8");
     expect(css).not.toMatch(/\.lp-hero__slide\{[^}]*display:\s*none/);
   });
 
-  it("geçiş animasyonu yalnızca prefers-reduced-motion: no-preference; slider betiği tercihi okur", () => {
+  it("animates transitions only with prefers-reduced-motion: no-preference; the slider script reads the preference", () => {
     const css = readFileSync(join(full, "_astro", readdirAstro(full, ".css")), "utf8");
     expect(css).toMatch(
       /@media \(prefers-reduced-motion:\s*no-preference\)\{\.lp-hero__slide:not\(\[hidden\]\)>\*\{animation:/,
     );
     const js = readFileSync(join(full, "_astro", readdirAstro(full, ".js")), "utf8");
     expect(js).toContain("(prefers-reduced-motion: reduce)");
-    expect(js.length).toBeLessThan(4_000); // ilk yükteki tek betik küçük kalsın
+    expect(js.length).toBeLessThan(4_000); // the only script on first load stays small
+  });
+
+  it("keeps slider controls at touch-target size: narrow screens swap the dot buttons for a position counter", () => {
+    const tr = read(full, "index.html");
+    const count = tags(tr, /<span class="lp-hero__count"[^>]*>[^<]*<\/span>/g);
+    expect(count).toHaveLength(1);
+    expect(attr(count[0]!, "aria-hidden")).toBe("true"); // slide groups already carry "n of count"
+    expect(count[0]).toContain(">1 / 4</span>");
+    const css = readFileSync(join(full, "_astro", readdirAstro(full, ".css")), "utf8");
+    // The minifier rewrites `max-width: 720px` as the range syntax `width<=720px`
+    expect(css).toMatch(
+      /@media \((?:max-width:\s*|width<=)720px\)\{[^@]*\.lp-hero__controls \.lp-dot\{display:none\}/,
+    );
+    expect(css).not.toMatch(/\.lp-dot\{width:28px/);
+    const js = readFileSync(join(full, "_astro", readdirAstro(full, ".js")), "utf8");
+    expect(js).toContain("[data-count]");
   });
 });
 
 function readdirAstro(dir: string, ext: string): string {
   const files = readdirSync(join(dir, "_astro"));
   const f = files.find((x) => x.endsWith(ext));
-  if (!f) throw new Error(`_astro/*${ext} yok`);
+  if (!f) throw new Error(`no _astro/*${ext} file`);
   return f;
 }
 
 describe("vCard", () => {
-  it("her yetkili için .vcf; alanlar ve dile göre unvan", () => {
+  it("writes a .vcf per contact with its fields and a per-locale job title", () => {
     const tr = read(full, "vcard/ayse-yilmaz.vcf");
     expect(tr.split("\r\n")).toEqual(
       expect.arrayContaining([
@@ -242,8 +258,8 @@ describe("vCard", () => {
   });
 });
 
-describe("güvenlik başlıkları", () => {
-  it("_headers: CSP satır içi stilin özetiyle; satır içi betik yok (JSON-LD veri); vCard türü", () => {
+describe("security headers", () => {
+  it("writes _headers with a CSP hash for the inline style, no inline scripts (JSON-LD is data) and the vCard type", () => {
     const headers = read(full, "_headers");
     const html = read(full, "index.html");
     const style = html.match(/<style>([\s\S]*?)<\/style>/)![1]!;
@@ -255,8 +271,8 @@ describe("güvenlik başlıkları", () => {
   });
 });
 
-describe("boş içerik (Supabase'e erişim yok ya da hiç yayınlanmamış)", () => {
-  it("düzgün sayfa: varsayılan hero, nasıl çalışır; boş bölümler ve vCard yok", () => {
+describe("empty content (Supabase unreachable or never published)", () => {
+  it("renders a proper page: default hero and how-it-works, no empty sections and no vCards", () => {
     const tr = read(empty, "index.html");
     expect(tr).toContain(">Kurumsal yemek hizmeti</h1>");
     expect(tr).toContain(">Her gün taze, her gün ev lezzeti</p>");

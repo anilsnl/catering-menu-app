@@ -1,5 +1,5 @@
-// Slider'ın tarayıcı bağlaması (#29). JS yoksa ilk slayt görünür, denetimler gizli kalır.
-// Durum mantığı `lib/slider.ts`'te (birim testli).
+// Browser binding of the slider (#29). Without JS the first slide is visible and controls stay hidden.
+// The state logic lives in `lib/slider.ts` (unit tested).
 import { createSlider } from "../lib/slider.ts";
 
 export function mountSliders(doc: Document = document) {
@@ -12,6 +12,8 @@ function mount(root: HTMLElement) {
   const live = root.querySelector<HTMLElement>("[data-slides]");
   const toggle = root.querySelector<HTMLButtonElement>("[data-toggle]");
   const dots = [...root.querySelectorAll<HTMLButtonElement>("[data-go]")];
+  // Visual position on narrow screens, where the dot buttons do not fit at touch-target size
+  const counter = root.querySelector<HTMLElement>("[data-count]");
   if (slides.length < 2 || !controls || !live || !toggle) return;
 
   const render = ({ index, playing }: { index: number; playing: boolean }) => {
@@ -19,10 +21,11 @@ function mount(root: HTMLElement) {
     dots.forEach((d, i) =>
       i === index ? d.setAttribute("aria-current", "true") : d.removeAttribute("aria-current"),
     );
+    if (counter) counter.textContent = `${index + 1} / ${slides.length}`;
     toggle.setAttribute("aria-label", (playing ? toggle.dataset.labelPause : toggle.dataset.labelPlay) ?? "");
     toggle.dataset.playing = String(playing);
     root.dataset.playing = String(playing);
-    // Kendiliğinden dönerken duyurma; kullanıcı yönetirken yeni slaytı duyur
+    // Do not announce while auto-rotating; announce the new slide when the user drives it
     live.setAttribute("aria-live", playing ? "off" : "polite");
   };
 
@@ -35,7 +38,7 @@ function mount(root: HTMLElement) {
   toggle.addEventListener("click", () => slider.toggle());
   root.addEventListener("mouseenter", () => slider.hover(true));
   root.addEventListener("mouseleave", () => slider.hover(false));
-  // Klavye odağı girince geçiş durur (fareyle tıklama :focus-visible değildir)
+  // Keyboard focus stops rotation (a mouse click is not :focus-visible)
   root.addEventListener("focusin", (e) => {
     if (e.target instanceof HTMLElement && e.target.matches(":focus-visible")) slider.focusEntered();
   });

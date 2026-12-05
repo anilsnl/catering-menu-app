@@ -6,7 +6,7 @@ const SUPABASE = { url: "https://ornek.supabase.co", anonKey: "sb_publishable_te
 const FIXTURE = fileURLToPath(new URL("../fixtures/content.json", import.meta.url));
 
 describe("parseContent", () => {
-  it("bozuk ve tehlikeli değerler sayfaya girmez", () => {
+  it("keeps malformed and unsafe values off the page", () => {
     const c = parseContent({
       settings: {
         slogan_i18n: { tr: "  Taze ", en: "", de: 5 },
@@ -35,7 +35,7 @@ describe("parseContent", () => {
       opening_hours_i18n: {},
     });
     expect(c.slides).toEqual([{ image_path: "a".repeat(32), title_i18n: { tr: "Bir" }, subtitle_i18n: {} }]);
-    // İzin verilmeyen bucket: görsel düşer, başlık kalır
+    // Disallowed bucket: the image is dropped, the title stays
     expect(c.featured).toEqual([
       { image_path: null, image_bucket: null, title_i18n: { tr: "Kova" }, subtitle_i18n: {}, tags: [] },
     ]);
@@ -46,14 +46,14 @@ describe("parseContent", () => {
     expect(c.clients).toEqual([]);
   });
 
-  it("boş ya da geçersiz yanıt boş içeriktir", () => {
+  it("treats an empty or invalid response as empty content", () => {
     expect(parseContent(null)).toEqual(emptyContent());
     expect(parseContent("x")).toEqual(emptyContent());
   });
 });
 
-describe("içerik kaynağı", () => {
-  it("ortam değişkenine göre", () => {
+describe("contentSource", () => {
+  it("selects the source from environment variables", () => {
     expect(contentSource({})).toEqual({ kind: "supabase", required: false });
     expect(contentSource({ LANDING_CONTENT: "live" })).toEqual({ kind: "supabase", required: true });
     expect(contentSource({ LANDING_CONTENT: "empty" })).toEqual({ kind: "empty" });
@@ -64,7 +64,7 @@ describe("içerik kaynağı", () => {
     expect(() => contentSource({ LANDING_CONTENT: "taslak" })).toThrow(/live/);
   });
 
-  it("tenant deploy workflow'unda Supabase zorunlu (yayındaki site boş içerikle ezilmez)", () => {
+  it("requires Supabase in the tenant deploy workflow so the live site is never overwritten with empty content", () => {
     expect(
       contentSource({
         GITHUB_WORKFLOW_REF: "anilsnl/catering-menu-app/.github/workflows/deploy-tenant.yml@refs/heads/main",
@@ -82,7 +82,7 @@ describe("içerik kaynağı", () => {
 });
 
 describe("loadContent", () => {
-  it("yalnızca landing_content RPC'si, publishable key ile", async () => {
+  it("calls only the landing_content RPC, with the publishable key", async () => {
     const fetchImpl = vi.fn(
       async () => new Response(JSON.stringify({ slides: [{ image_path: "a".repeat(32) }] })),
     );
@@ -95,7 +95,7 @@ describe("loadContent", () => {
     expect(init.headers).not.toHaveProperty("Authorization");
   });
 
-  it("erişim yoksa (CI, ağsız makine) uyarı ve boş içerik; build kırılmaz", async () => {
+  it("warns and returns empty content when Supabase is unreachable (CI, offline); the build does not fail", async () => {
     const warn = vi.fn();
     const fetchImpl = vi.fn(async () => {
       throw new TypeError("fetch failed");
@@ -103,14 +103,14 @@ describe("loadContent", () => {
     await expect(loadContent({ env: {}, supabase: SUPABASE, fetchImpl, warn })).resolves.toEqual(
       emptyContent(),
     );
-    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/boş içerikle/));
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/empty content/));
   });
 
-  it("live ve deploy'da erişim hatası build'i kırar", async () => {
+  it("fails the build on a fetch error in live mode and in the deploy workflow", async () => {
     const fetchImpl = vi.fn(async () => new Response("{}", { status: 503 }));
     await expect(
       loadContent({ env: { LANDING_CONTENT: "live" }, supabase: SUPABASE, fetchImpl }),
-    ).rejects.toThrow(/landing_content\(\) okunamadı/);
+    ).rejects.toThrow(/could not read landing_content\(\)/);
     await expect(
       loadContent({
         env: { GITHUB_WORKFLOW_REF: "o/r/.github/workflows/deploy-tenant.yml@refs/heads/main" },
@@ -120,7 +120,7 @@ describe("loadContent", () => {
     ).rejects.toThrow();
   });
 
-  it("fixture dosyası ve boş kip ağa çıkmaz", async () => {
+  it("never touches the network for a fixture file or empty mode", async () => {
     const fetchImpl = vi.fn();
     const c = await loadContent({ env: { LANDING_CONTENT_FILE: FIXTURE }, supabase: SUPABASE, fetchImpl });
     expect(c.slides).toHaveLength(4);

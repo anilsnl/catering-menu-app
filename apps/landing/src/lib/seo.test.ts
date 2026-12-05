@@ -4,31 +4,31 @@ import { alternates, localBusiness, ogLocale, robotsTxt, serializeJsonLd, sitema
 const SITE = "https://aromayemek.com";
 
 describe("hreflang", () => {
-  it("/ Türkçe, /en/ İngilizce, x-default kök", () => {
+  it("maps / to Turkish, /en/ to English and x-default to the root", () => {
     expect(alternates(SITE, ["tr", "en"], "tr")).toEqual([
       { hreflang: "tr", href: "https://aromayemek.com/" },
       { hreflang: "en", href: "https://aromayemek.com/en/" },
       { hreflang: "x-default", href: "https://aromayemek.com/" },
     ]);
   });
-  it("varsayılan dil İngilizce olan tenant'ta kök İngilizce", () => {
+  it("serves English at the root for a tenant whose default locale is English", () => {
     expect(alternates(SITE, ["en", "tr"], "en").map((a) => a.href)).toEqual([
       "https://aromayemek.com/",
       "https://aromayemek.com/tr/",
       "https://aromayemek.com/",
     ]);
   });
-  it("tek dilde alternatif yok", () => {
+  it("has no alternates for a single locale", () => {
     expect(alternates(SITE, ["tr"], "tr")).toEqual([]);
   });
-  it("Open Graph yerel kodu", () => {
+  it("maps Open Graph locale codes", () => {
     expect(ogLocale("tr")).toBe("tr_TR");
     expect(ogLocale("en")).toBe("en_US");
   });
 });
 
 describe("JSON-LD", () => {
-  it("LocalBusiness: ad, adres, telefon, harita, iletişim noktaları; boş alan yok", () => {
+  it("builds LocalBusiness with name, address, phone, map and contact points, omitting empty fields", () => {
     const ld = localBusiness({
       name: "Aroma Yemek",
       url: "https://aromayemek.com/",
@@ -69,15 +69,15 @@ describe("JSON-LD", () => {
     ).toEqual(["@context", "@type", "name", "url"]);
   });
 
-  it("script etiketinden kaçamaz", () => {
+  it("cannot break out of the script tag", () => {
     const s = serializeJsonLd({ name: "</script><script>alert(1)</script> & \u2028" });
     expect(s).not.toMatch(/<|>|&|\u2028/);
     expect(JSON.parse(s)).toEqual({ name: "</script><script>alert(1)</script> & \u2028" });
   });
 });
 
-describe("sitemap ve robots", () => {
-  it("her dil bir url, xhtml:link alternatifleri", () => {
+describe("sitemap and robots", () => {
+  it("lists one url per locale with xhtml:link alternates", () => {
     const x = sitemapXml(SITE, ["tr", "en"], "tr", "2026-12-05T10:00:00Z");
     expect(x).toContain("<loc>https://aromayemek.com/</loc>");
     expect(x).toContain("<loc>https://aromayemek.com/en/</loc>");
@@ -85,7 +85,7 @@ describe("sitemap ve robots", () => {
     expect(x.match(/<xhtml:link /g)).toHaveLength(6);
     expect(x).toContain('hreflang="x-default" href="https://aromayemek.com/"');
   });
-  it("robots.txt site haritasını gösterir", () => {
+  it("points robots.txt at the sitemap", () => {
     expect(robotsTxt(SITE)).toBe("User-agent: *\nAllow: /\n\nSitemap: https://aromayemek.com/sitemap.xml\n");
   });
 });

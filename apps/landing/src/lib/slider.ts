@@ -1,9 +1,9 @@
-// Erişilebilir slider'ın durumu (#29, WAI-ARIA carousel deseni). DOM'dan bağımsız; bağlama
-// `scripts/slider.ts`'te. Kurallar:
-// - Otomatik geçiş yalnızca birden fazla slayt varsa ve kullanıcı hareket azaltmayı istemiyorsa.
-// - Klavye odağı slider'a girince geçiş durur ve kullanıcı "Oynat"a basmadıkça başlamaz.
-// - Fare üzerindeyken geçiş askıya alınır (oynatma durumu değişmez).
-// - Hareket azaltma tercihi sonradan açılırsa geçiş durur.
+// State of the accessible slider (#29, WAI-ARIA carousel pattern). DOM-free; the binding lives in
+// `scripts/slider.ts`. Rules:
+// - Auto-rotation runs only with more than one slide and when the user does not prefer reduced motion.
+// - When keyboard focus enters the slider, rotation stops and does not restart until the user presses Play.
+// - Rotation is suspended while the pointer hovers (the playing state does not change).
+// - Turning on reduced motion later stops rotation.
 
 export type Timers = {
   set: (fn: () => void, ms: number) => unknown;
@@ -13,7 +13,7 @@ export type Timers = {
 export type SliderOptions = {
   count: number;
   reducedMotion: boolean;
-  /** Varsayılan 6 sn */
+  /** Defaults to 6 s */
   interval?: number;
   onChange: (state: SliderState) => void;
   timers?: Timers;
@@ -29,9 +29,9 @@ export type Slider = {
   play: () => void;
   pause: () => void;
   toggle: () => void;
-  /** Fare üzerinde: askıya al / devam et */
+  /** Pointer hover: suspend / resume */
   hover: (inside: boolean) => void;
-  /** Klavye odağı slider'a girdi */
+  /** Keyboard focus entered the slider */
   focusEntered: () => void;
   reducedMotionChanged: (reduce: boolean) => void;
   destroy: () => void;
@@ -69,7 +69,7 @@ export function createSlider(options: SliderOptions): Slider {
     state: () => ({ index, playing, count }),
     next: () => {
       move(1);
-      schedule(); // elle geçişten sonra süre baştan
+      schedule(); // restart the interval after a manual move
     },
     prev: () => {
       move(-1);
