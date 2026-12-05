@@ -976,6 +976,7 @@ export type Database = {
         Args: { p_firm_id: string; p_key: string }
         Returns: undefined
       }
+      sign_out_employee: { Args: { p_employee_id: string }; Returns: number }
       unused_images: {
         Args: Record<PropertyKey, never>
         Returns: {
