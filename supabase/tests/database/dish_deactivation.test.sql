@@ -125,7 +125,7 @@ select is(
   1, 'çıkar: geçmiş seçim (mutabakat) kalır');
 select throws_ok(
   $$select public.deactivate_dish('00000000-0000-0000-0000-0000000000ff', true)$$,
-  'P0001', 'Yemek yok', 'olmayan yemek');
+  'P0001', 'Dish not found', 'a dish that does not exist');
 
 -- Kilitli gün: kapanış geçmiş say (genel kapanışı gün başına çek) → bugünün satırı kalır
 reset role;

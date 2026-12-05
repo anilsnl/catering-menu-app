@@ -86,6 +86,13 @@ export type EmployeeDish = {
   allergens: string[];
 };
 
+/** A choice removed by a menu change: the dish is no longer on that day's menu, so the employee can choose again. */
+export type EmployeeRemovedSelection = {
+  category_id: number;
+  dish: { id: string; name_i18n: I18nText };
+  removed_at: string;
+};
+
 /** `employee_week` dönüşü: firmanın paketinin yayınlanmış haftalık menüsü ve çalışanın seçimleri. */
 export type EmployeeWeekResult =
   | {
@@ -103,7 +110,13 @@ export type EmployeeWeekResult =
         is_open: boolean;
         deadline: string;
         items: { category_id: number; dish: EmployeeDish }[];
+        /** Choices that count: on the published menu, on a service day (#151). */
         selections: { category_id: number; dish_id: string }[];
+        /**
+         * Choices an admin's menu change removed while the day was still open (#151). Shown until the employee
+         * chooses again in that category or clears it (`employee_select` with a null dish), or the cutoff passes.
+         */
+        removed_selections: EmployeeRemovedSelection[];
       }[];
     }
   | Fail<"session_invalid">;

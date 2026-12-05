@@ -1,0 +1,1083 @@
+-- #151 Selections when their basis changes (database review #137). Owner decisions of 2026-12-05, open questions
+-- 39–42, source knowledge/raw/2026-12-05-security-and-design-decisions.md.
+--
+-- A selection was validated once, when the employee made it (validate_selection). When its basis changed later the
+-- row stayed and the kitchen outputs, labels and reconciliation kept counting it: after the employee was deactivated
+-- or moved, a dish was removed from an unlocked published day, a published week went back to draft, a service day
+-- was closed or the firm's package changed. Only deactivate_dish cleaned up.
+--
+-- Terms. A selection is *open* until its firm's cutoff for that day (selection_deadline). After that it is *final*:
+-- the kitchen printed it and it was delivered. Final and past selections are never changed here (decision 4).
+--
+-- Two mechanisms:
+--
+-- 1. Read-time rule, defined once in app.counted_selection_keys: a selection counts when, on a service day, its
+--    dish is on the published menu of the package it was chosen from. Every reader of selection counts joins it:
+--    daily_portions, firm_participation, monthly_reconciliation, print_firms, print_portions, print_selections and
+--    employee_week. The rule is the write-time rule of validate_selection without the cutoff and activity checks,
+--    so it also covers races between an employee's choice and an admin's change. Selections whose package was
+--    deleted (possible once no firm uses it) are history and count as stored; packages.test.sql relies on this.
+-- 2. Write-time removal of open selections that can never be valid again, in after triggers so every path
+--    (screens, RPCs, maintenance) behaves the same. Removals caused by a menu change leave a notice for the
+--    employee (app.selection_notices), returned by employee_week until they choose again or the cutoff passes.
+--
+-- Per case:
+--
+-- (a) Employee deactivated or moved to another firm; firm deactivated: open selections are deleted. They can never
+--     be valid again (the employee cannot sign in, or now chooses from another firm's menu). Excluding inactive
+--     employees at read time would also hide the final selections of someone deactivated after the cutoff, which
+--     were delivered. No notice: the employee cannot act on it.
+-- (b) Dish removed from, or moved within, an unlocked published day (also deactivate_dish): open selections of
+--     that dish on that day are deleted with a notice; the employee chooses again until the cutoff (decision 2).
+--     Other categories of the day stay: a partial day is delivered as chosen (decision 3).
+-- (c) Published week back to draft: selections are kept and stop counting while the week is a draft (decision 1);
+--     nothing is deleted. When the week is published again they count again for the dishes still on the menu;
+--     open selections whose dish left the menu are deleted with a notice. A final day's selection whose dish left
+--     the menu stays in the table and is not counted. If a week is republished after some of its days locked, the
+--     kept selections of those days count again, as the owner decided.
+-- (d) Service day closed: selections are kept and stop counting while the day is closed; reopening restores them,
+--     so an undo works (#125). monthly_reconciliation already hid closed days; the other readers now agree. Past
+--     days cannot be closed or reopened (#100, app.past_day_bypassed).
+-- (e) Firm's package changed: open selections chosen under the old package are deleted with a notice; the
+--     employees choose again from the new menu. Excluding them at read time would also hide the final selections
+--     made under the old package; those keep counting, so the firm's history does not change.
+--
+-- selections.package_id records that package. The read-time rule needs it: the firm's current package would rewrite
+-- the history of a firm that changed packages. It has no foreign key: deleting a package must keep the history, and
+-- an "on delete set null" would rewrite the rows through the selection triggers.
+--
+-- Read-only previews give the admin the affected count before an action (decision 5, like #125's confirmations):
+-- employee_selection_impact, firm_selection_impact, menu_item_selection_impact, weekly_menu_selection_impact,
+-- service_day_selection_impact. The confirm dialogs and the menu notice are UI follow-ups.
+
+-- ---------------------------------------------------------------------------
+-- selections.package_id
+-- ---------------------------------------------------------------------------
+alter table public.selections add column package_id uuid;
+comment on column public.selections.package_id is
+  'Package whose published menu the selection was chosen from (#151). No foreign key: history outlives the package.';
+
+-- Backfill without the row triggers: validate_selection would point firm_id at the employee's current firm and
+-- selections_touch would move updated_at (employee_last_selection). Best effort for rows made before this column:
+-- the firm's current package if its published menu had the dish that day, else a package whose published menu had
+-- it, else the firm's current package.
+alter table public.selections disable trigger selections_validate;
+alter table public.selections disable trigger selections_touch;
+update public.selections s
+set package_id = coalesce(
+  (
+    select f.package_id
+    from public.firms f
+    where f.id = s.firm_id
+      and exists (
+        select 1
+        from public.weekly_menus wm
+        join public.menu_items mi on mi.weekly_menu_id = wm.id
+        where wm.package_id = f.package_id and wm.status = 'published'
+          and mi.day = s.day and mi.category_id = s.category_id and mi.dish_id = s.dish_id
+      )
+  ),
+  (
+    select wm.package_id
+    from public.weekly_menus wm
+    join public.menu_items mi on mi.weekly_menu_id = wm.id
+    where wm.status = 'published'
+      and mi.day = s.day and mi.category_id = s.category_id and mi.dish_id = s.dish_id
+    order by wm.package_id
+    limit 1
+  ),
+  (select f.package_id from public.firms f where f.id = s.firm_id)
+);
+alter table public.selections enable trigger selections_validate;
+alter table public.selections enable trigger selections_touch;
+alter table public.selections alter column package_id set not null;
+
+-- Same rules as before (#5, #21); additionally records the package, like firm_id, from the employee's firm.
+create or replace function public.validate_selection()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+declare
+  v_firm_id uuid;
+  v_package_id uuid;
+  v_active boolean;
+  v_today date;
+begin
+  select e.firm_id, f.package_id, (e.is_active and f.is_active)
+    into v_firm_id, v_package_id, v_active
+  from public.employees e
+  join public.firms f on f.id = e.firm_id
+  where e.id = new.employee_id;
+
+  new.firm_id := v_firm_id;
+  new.package_id := v_package_id;
+
+  if current_setting('app.bypass_selection_rules', true) = 'on'
+     and current_user in ('postgres', 'service_role', 'supabase_admin') then
+    return new;
+  end if;
+
+  if not v_active then
+    raise exception 'The employee or the firm is not active' using errcode = 'P0001', hint = 'inactive';
+  end if;
+  if not public.is_service_day(new.day) then
+    raise exception 'This day is not a service day' using errcode = 'P0001', hint = 'closed_day';
+  end if;
+  if now() >= public.selection_deadline(v_firm_id, new.day) then
+    raise exception 'The cutoff for this day has passed' using errcode = 'P0001', hint = 'cutoff_passed';
+  end if;
+  v_today := (now() at time zone (select timezone from public.tenant_settings where id))::date;
+  if date_trunc('week', new.day) <> date_trunc('week', v_today) then
+    raise exception 'Selection for this week is not open yet' using errcode = 'P0001', hint = 'not_open_yet';
+  end if;
+  if not exists (
+    select 1
+    from public.menu_items mi
+    join public.weekly_menus wm on wm.id = mi.weekly_menu_id
+    where wm.package_id = v_package_id
+      and wm.status = 'published'
+      and mi.day = new.day
+      and mi.category_id = new.category_id
+      and mi.dish_id = new.dish_id
+  ) then
+    raise exception 'The dish is not on this day''s menu' using errcode = 'P0001', hint = 'not_on_menu';
+  end if;
+  return new;
+end;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- Notices: an employee's open choice removed by a menu change
+-- ---------------------------------------------------------------------------
+-- One row per employee, day and category; a later removal in the same category replaces it. Not exposed to the API:
+-- the employee reads it through employee_week (session-scoped), which shows it until the employee chooses again in
+-- that category or clears it (employee_select deletes it) or the day's cutoff passes. The nightly purge drops past
+-- days. Personal data like a selection (docs/kvkk/veri-envanteri.md).
+create table app.selection_notices (
+  employee_id uuid not null references public.employees (id) on delete cascade,
+  day date not null,
+  category_id smallint not null references public.categories (id),
+  dish_id uuid not null references public.dishes (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (employee_id, day, category_id)
+);
+alter table app.selection_notices enable row level security;
+revoke all on app.selection_notices from public, anon, authenticated;
+
+-- ---------------------------------------------------------------------------
+-- Helpers
+-- ---------------------------------------------------------------------------
+
+-- Today in the tenant's time zone.
+create function app.tenant_today()
+returns date
+language sql
+stable
+set search_path = ''
+as $$
+  select (now() at time zone ts.timezone)::date from public.tenant_settings ts where ts.id;
+$$;
+
+-- The read-time rule: keys (package, day, category, dish) under which a selection counts on the days
+-- p_from..p_to. A selection counts when it joins one of these keys. Security definer so that firm admins
+-- (monthly_reconciliation) see the menu, which RLS hides from them; it returns no employee data.
+create function app.counted_selection_keys(p_from date, p_to date)
+returns table (package_id uuid, day date, category_id smallint, dish_id uuid)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  -- is_service_day once per day, not once per selection row (a month of selections is tens of thousands of rows).
+  with service_days as materialized (
+    select p_from + g.i as day
+    from generate_series(0, p_to - p_from) as g(i)
+    where public.is_service_day(p_from + g.i)
+  )
+  -- The dish is on the published menu of the package.
+  select wm.package_id, mi.day, mi.category_id, mi.dish_id
+  from public.menu_items mi
+  join public.weekly_menus wm on wm.id = mi.weekly_menu_id
+  join service_days sd on sd.day = mi.day
+  where mi.day between p_from and p_to
+    and wm.status = 'published'
+  union all
+  -- History: the package was deleted together with its menus; its selections count as stored.
+  select distinct s.package_id, s.day, s.category_id, s.dish_id
+  from public.selections s
+  join service_days sd on sd.day = s.day
+  where s.day between p_from and p_to
+    and not exists (select 1 from public.packages p where p.id = s.package_id);
+$$;
+
+-- Open selections (today or later, before the firm's cutoff for the day) matching every filter given. The deadline
+-- is computed once per firm and day, not once per row: a package's week can hold thousands of selections.
+create function app.open_selections(
+  p_employee_id uuid default null,
+  p_firm_id uuid default null,
+  p_package_id uuid default null,
+  p_from date default null,
+  p_to date default null
+)
+returns setof public.selections
+language sql
+stable
+set search_path = ''
+as $$
+  with candidates as materialized (
+    select s.*
+    from public.selections s
+    where s.day >= greatest(app.tenant_today(), coalesce(p_from, '-infinity'::date))
+      and s.day <= coalesce(p_to, 'infinity'::date)
+      and (p_employee_id is null or s.employee_id = p_employee_id)
+      and (p_firm_id is null or s.firm_id = p_firm_id)
+      and (p_package_id is null or s.package_id = p_package_id)
+  ),
+  firm_days as materialized (
+    select d.firm_id, d.day, public.selection_deadline(d.firm_id, d.day) as deadline
+    from (select distinct c.firm_id, c.day from candidates c) d
+  )
+  select c.*
+  from candidates c
+  join firm_days fd on fd.firm_id = c.firm_id and fd.day = c.day
+  where now() < fd.deadline;
+$$;
+
+-- Open selections of a package on p_from..p_to whose dish is not on that package's published menu for the day:
+-- removed after a menu change of a published week.
+create function app.open_selections_off_menu(p_package_id uuid, p_from date, p_to date)
+returns setof uuid
+language sql
+stable
+set search_path = ''
+as $$
+  select o.id
+  from app.open_selections(p_package_id => p_package_id, p_from => p_from, p_to => p_to) o
+  where not exists (
+    select 1
+    from public.menu_items mi
+    join public.weekly_menus wm on wm.id = mi.weekly_menu_id
+    where wm.package_id = o.package_id and wm.status = 'published'
+      and mi.day = o.day and mi.category_id = o.category_id and mi.dish_id = o.dish_id
+  );
+$$;
+
+-- Deletes the given selections and returns how many; with p_notify, leaves a notice per removed choice.
+create function app.remove_selections(p_ids uuid[], p_notify boolean)
+returns integer
+language sql
+volatile
+set search_path = ''
+as $$
+  with removed as (
+    delete from public.selections s
+    where s.id = any (p_ids)
+    returning s.employee_id, s.day, s.category_id, s.dish_id
+  ),
+  noticed as (
+    insert into app.selection_notices (employee_id, day, category_id, dish_id)
+    select r.employee_id, r.day, r.category_id, r.dish_id
+    from removed r
+    where p_notify
+    on conflict (employee_id, day, category_id)
+    do update set dish_id = excluded.dish_id, created_at = now()
+  )
+  select count(*)::integer from removed;
+$$;
+
+revoke execute on function
+  app.tenant_today(),
+  app.open_selections(uuid, uuid, uuid, date, date),
+  app.open_selections_off_menu(uuid, date, date),
+  app.remove_selections(uuid[], boolean)
+from public, anon, authenticated;
+revoke execute on function app.counted_selection_keys(date, date) from public, anon;
+grant execute on function app.counted_selection_keys(date, date) to authenticated, service_role;
+
+-- ---------------------------------------------------------------------------
+-- Write-time removal (security definer: the action's caller, e.g. a firm admin deactivating an employee, cannot
+-- delete selections or write notices itself)
+-- ---------------------------------------------------------------------------
+
+-- (b) A dish removed from, or moved within, a published week. A draft week keeps its selections (c); the check runs
+-- when it is published. When the whole week is deleted the week row is already gone here and the weekly_menus
+-- trigger handles it.
+create function app.remove_selections_after_menu_item_change()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_package_id uuid;
+begin
+  select wm.package_id into v_package_id
+  from public.weekly_menus wm
+  where wm.id = old.weekly_menu_id and wm.status = 'published';
+  if found then
+    perform app.remove_selections(array(select app.open_selections_off_menu(v_package_id, old.day, old.day)), true);
+  end if;
+  return null;
+end;
+$$;
+
+create trigger menu_items_remove_selections_on_delete
+  after delete on public.menu_items
+  for each row execute function app.remove_selections_after_menu_item_change();
+
+-- Reordering (sort) changes nothing.
+create trigger menu_items_remove_selections_on_update
+  after update of weekly_menu_id, day, category_id, dish_id on public.menu_items
+  for each row
+  when (
+    old.weekly_menu_id is distinct from new.weekly_menu_id
+    or old.day is distinct from new.day
+    or old.category_id is distinct from new.category_id
+    or old.dish_id is distinct from new.dish_id
+  )
+  execute function app.remove_selections_after_menu_item_change();
+
+-- (c) A week published (again): open selections whose dish is not on the menu are removed with a notice. Going back
+-- to draft removes nothing. A published week that is deleted (allowed while no day is locked) or moved loses its
+-- menu: its open selections are removed with a notice.
+create function app.remove_selections_after_weekly_menu_change()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if tg_op in ('UPDATE', 'DELETE') and old.status = 'published' then
+    if tg_op = 'DELETE'
+       or (new.status = 'published' and (new.package_id, new.week_start) is distinct from (old.package_id, old.week_start)) then
+      perform app.remove_selections(
+        array(select app.open_selections_off_menu(old.package_id, old.week_start, old.week_start + 6)), true);
+    end if;
+  end if;
+
+  if tg_op in ('INSERT', 'UPDATE') and new.status = 'published' then
+    if tg_op = 'INSERT'
+       or old.status <> 'published'
+       or (new.package_id, new.week_start) is distinct from (old.package_id, old.week_start) then
+      perform app.remove_selections(
+        array(select app.open_selections_off_menu(new.package_id, new.week_start, new.week_start + 6)), true);
+    end if;
+  end if;
+  return null;
+end;
+$$;
+
+create trigger weekly_menus_remove_selections
+  after insert or update of status, package_id, week_start or delete on public.weekly_menus
+  for each row execute function app.remove_selections_after_weekly_menu_change();
+
+-- (a) An employee deactivated or moved to another firm. Their notices go too: they cannot act on them, or they refer
+-- to the old firm's menu.
+create function app.remove_selections_after_employee_change()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  perform app.remove_selections(array(select o.id from app.open_selections(p_employee_id => new.id) o), false);
+  delete from app.selection_notices where employee_id = new.id;
+  return null;
+end;
+$$;
+
+create trigger employees_remove_open_selections
+  after update of is_active, firm_id on public.employees
+  for each row
+  when ((old.is_active and not new.is_active) or old.firm_id is distinct from new.firm_id)
+  execute function app.remove_selections_after_employee_change();
+
+-- (a) A firm deactivated: its employees cannot sign in or choose. (e) A firm's package changed: its employees choose
+-- from another menu now; they get a notice and can choose again until the cutoff.
+create function app.remove_selections_after_firm_change()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if old.is_active and not new.is_active then
+    perform app.remove_selections(array(select o.id from app.open_selections(p_firm_id => new.id) o), false);
+  elsif old.package_id is distinct from new.package_id then
+    perform app.remove_selections(
+      array(select o.id from app.open_selections(p_firm_id => new.id) o where o.package_id <> new.package_id), true);
+  end if;
+  return null;
+end;
+$$;
+
+create trigger firms_remove_open_selections
+  after update of is_active, package_id on public.firms
+  for each row
+  when ((old.is_active and not new.is_active) or old.package_id is distinct from new.package_id)
+  execute function app.remove_selections_after_firm_change();
+
+revoke execute on function
+  app.remove_selections_after_menu_item_change(),
+  app.remove_selections_after_weekly_menu_change(),
+  app.remove_selections_after_employee_change(),
+  app.remove_selections_after_firm_change()
+from public, anon, authenticated;
+
+-- ---------------------------------------------------------------------------
+-- Readers of selection counts: one rule (app.counted_selection_keys)
+-- ---------------------------------------------------------------------------
+
+create or replace function public.daily_portions(p_day date)
+returns table (category_id smallint, dish_id uuid, portions bigint)
+language sql
+stable
+security invoker
+set search_path = ''
+as $$
+  select s.category_id, s.dish_id, count(*)::bigint
+  from public.selections s
+  join app.counted_selection_keys(p_day, p_day) k
+    on k.package_id = s.package_id and k.day = s.day and k.category_id = s.category_id and k.dish_id = s.dish_id
+  where s.day = p_day
+  group by s.category_id, s.dish_id
+  order by s.category_id, count(*) desc;
+$$;
+
+create or replace function public.firm_participation(p_day date)
+returns table (firm_id uuid, selected_employees bigint, active_employees bigint, deadline timestamptz)
+language sql
+stable
+security invoker
+set search_path = ''
+as $$
+  with counted as (
+    select s.firm_id, count(distinct s.employee_id) as employees
+    from public.selections s
+    join app.counted_selection_keys(p_day, p_day) k
+      on k.package_id = s.package_id and k.day = s.day and k.category_id = s.category_id and k.dish_id = s.dish_id
+    where s.day = p_day
+    group by s.firm_id
+  )
+  select
+    f.id,
+    coalesce(c.employees, 0),
+    (select count(*) from public.employees e where e.firm_id = f.id and e.is_active),
+    public.selection_deadline(f.id, p_day)
+  from public.firms f
+  left join counted c on c.firm_id = f.id
+  where f.is_active
+  order by f.name;
+$$;
+
+-- Admin reports; RLS gave anon nothing, and anon cannot use the counting rule.
+revoke execute on function public.daily_portions(date), public.firm_participation(date) from public, anon;
+grant execute on function public.daily_portions(date), public.firm_participation(date) to authenticated, service_role;
+
+create or replace function public.monthly_reconciliation(p_firm_id uuid, p_month date)
+returns table (
+  day date,
+  selected_employees bigint,
+  is_closed boolean,
+  active_employees bigint,
+  not_selected bigint,
+  deadline timestamptz
+)
+language plpgsql
+stable
+security invoker
+set search_path = ''
+as $$
+#variable_conflict use_column
+declare
+  v_first date := date_trunc('month', p_month)::date;
+  v_next date := (date_trunc('month', p_month) + interval '1 month')::date;
+  v_active bigint;
+begin
+  if not (coalesce((select app.is_catering_admin()), false) or p_firm_id = any (app.firm_ids())) then
+    raise exception 'You are not allowed to see this firm''s reconciliation' using errcode = '42501';
+  end if;
+
+  select count(*) into v_active from public.employees e where e.firm_id = p_firm_id and e.is_active;
+
+  return query
+  with days as (
+    select v_first + g.i as d
+    from generate_series(0, (v_next - v_first) - 1) as g(i)
+  ),
+  sel as (
+    select s.day, count(distinct s.employee_id) as n
+    from public.selections s
+    join app.counted_selection_keys(v_first, v_next - 1) k
+      on k.package_id = s.package_id and k.day = s.day and k.category_id = s.category_id and k.dish_id = s.dish_id
+    where s.firm_id = p_firm_id and s.day >= v_first and s.day < v_next
+    group by s.day
+  )
+  select
+    days.d,
+    coalesce(sel.n, 0),
+    now() >= public.selection_deadline(p_firm_id, days.d),
+    v_active,
+    greatest(v_active - coalesce(sel.n, 0), 0),
+    public.selection_deadline(p_firm_id, days.d)
+  from days
+  left join sel on sel.day = days.d
+  where public.is_service_day(days.d)
+  order by 1;
+end;
+$$;
+
+create or replace function public.print_firms(p_day date)
+returns table (
+  delivery_order bigint,
+  firm_id uuid,
+  name text,
+  slug text,
+  delivery_time time,
+  deadline timestamptz,
+  is_closed boolean,
+  boxes bigint,
+  active_employees bigint
+)
+language plpgsql
+stable
+security invoker
+set search_path = ''
+as $$
+#variable_conflict use_column
+begin
+  perform app.require_catering_admin();
+  return query
+  with per_firm as (
+    select s.firm_id, count(distinct s.employee_id) as n
+    from public.selections s
+    join app.counted_selection_keys(p_day, p_day) k
+      on k.package_id = s.package_id and k.day = s.day and k.category_id = s.category_id and k.dish_id = s.dish_id
+    where s.day = p_day
+    group by s.firm_id
+  )
+  select
+    row_number() over (order by f.delivery_time nulls last, f.name collate "tr-x-icu", f.id),
+    f.id, f.name, f.slug, f.delivery_time,
+    public.selection_deadline(f.id, p_day),
+    now() >= public.selection_deadline(f.id, p_day),
+    coalesce(pf.n, 0),
+    (select count(*) from public.employees e where e.firm_id = f.id and e.is_active)
+  from public.firms f
+  left join per_firm pf on pf.firm_id = f.id
+  where f.is_active
+  order by 1;
+end;
+$$;
+
+create or replace function public.print_portions(p_day date, p_firm_ids uuid[] default null)
+returns table (
+  category_id smallint,
+  category_key text,
+  category_sort smallint,
+  dish_id uuid,
+  dish_name_i18n jsonb,
+  allergens text[],
+  firm_id uuid,
+  portions bigint
+)
+language plpgsql
+stable
+security invoker
+set search_path = ''
+as $$
+#variable_conflict use_column
+begin
+  perform app.require_catering_admin();
+  return query
+  select c.id, c.key, c.sort, d.id, d.name_i18n, d.allergens, s.firm_id, count(*)
+  from public.selections s
+  join app.counted_selection_keys(p_day, p_day) k
+    on k.package_id = s.package_id and k.day = s.day and k.category_id = s.category_id and k.dish_id = s.dish_id
+  join public.categories c on c.id = s.category_id
+  join public.dishes d on d.id = s.dish_id
+  join public.firms f on f.id = s.firm_id and f.is_active
+  where s.day = p_day
+    and (p_firm_ids is null or s.firm_id = any (p_firm_ids))
+  group by c.id, c.key, c.sort, d.id, d.name_i18n, d.allergens, s.firm_id
+  order by c.sort, d.id, s.firm_id;
+end;
+$$;
+
+create or replace function public.print_selections(p_day date, p_firm_ids uuid[] default null)
+returns table (
+  delivery_order bigint,
+  firm_id uuid,
+  firm_name text,
+  firm_seq bigint,
+  firm_total bigint,
+  employee_id uuid,
+  last_name text,
+  first_name text,
+  picks jsonb
+)
+language plpgsql
+stable
+security invoker
+set search_path = ''
+as $$
+#variable_conflict use_column
+begin
+  perform app.require_catering_admin();
+  return query
+  with fs as (
+    select pf.delivery_order, pf.firm_id, pf.name
+    from public.print_firms(p_day) pf
+    where p_firm_ids is null or pf.firm_id = any (p_firm_ids)
+  ),
+  per_emp as (
+    select s.employee_id, s.firm_id,
+           jsonb_object_agg(c.key, jsonb_build_object('dish_id', d.id, 'name_i18n', d.name_i18n)) as picks
+    from public.selections s
+    join app.counted_selection_keys(p_day, p_day) k
+      on k.package_id = s.package_id and k.day = s.day and k.category_id = s.category_id and k.dish_id = s.dish_id
+    join public.categories c on c.id = s.category_id
+    join public.dishes d on d.id = s.dish_id
+    where s.day = p_day
+    group by s.employee_id, s.firm_id
+  )
+  select
+    fs.delivery_order, fs.firm_id, fs.name,
+    row_number() over (partition by fs.firm_id
+                       order by e.last_name collate "tr-x-icu", e.first_name collate "tr-x-icu", e.id),
+    count(*) over (partition by fs.firm_id),
+    e.id, e.last_name, e.first_name, pe.picks
+  from per_emp pe
+  join fs on fs.firm_id = pe.firm_id
+  join public.employees e on e.id = pe.employee_id
+  order by fs.delivery_order, 4;
+end;
+$$;
+
+-- Counts by the package the selection was chosen from (a firm that changed packages keeps its old choices there).
+create or replace function public.dish_future_usage(p_dish_id uuid)
+returns table (
+  day date,
+  package_id uuid,
+  package_name_i18n jsonb,
+  published boolean,
+  locked boolean,
+  selections bigint
+)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+#variable_conflict use_column
+begin
+  if not app.is_catering_admin() then
+    raise exception 'Only a catering admin can see dish usage' using errcode = '42501';
+  end if;
+  return query
+  select mi.day, wm.package_id, p.name_i18n,
+         wm.status = 'published',
+         wm.status = 'published' and now() >= public.menu_edit_deadline(wm.package_id, mi.day),
+         (select count(*) from public.selections s
+          where s.dish_id = p_dish_id and s.day = mi.day and s.package_id = wm.package_id)
+  from public.menu_items mi
+  join public.weekly_menus wm on wm.id = mi.weekly_menu_id
+  join public.packages p on p.id = wm.package_id
+  where mi.dish_id = p_dish_id and mi.day >= app.tenant_today()
+  order by mi.day, p.id;
+end;
+$$;
+
+-- Same contract as #80. Removing the dish from upcoming menus deletes their unlocked menu items; the menu_items
+-- triggers remove the open selections of published days with a notice (b), and a draft day keeps them until the
+-- week is published again (c). removed_selections is what those triggers removed for this dish.
+create or replace function public.deactivate_dish(p_dish_id uuid, p_remove_from_menus boolean)
+returns jsonb
+language plpgsql
+volatile
+security definer
+set search_path = ''
+as $$
+declare
+  v_today date := app.tenant_today();
+  v_items integer := 0;
+  v_selections integer := 0;
+  v_locked integer;
+  v_before integer;
+begin
+  if not app.is_catering_admin() then
+    raise exception 'Only a catering admin can deactivate dishes' using errcode = '42501';
+  end if;
+  update public.dishes set is_active = false where id = p_dish_id;
+  if not found then
+    raise exception 'Dish not found' using errcode = 'P0001', hint = 'not_found';
+  end if;
+
+  select count(*) into v_locked
+  from public.menu_items mi
+  join public.weekly_menus wm on wm.id = mi.weekly_menu_id
+  where mi.dish_id = p_dish_id and mi.day >= v_today
+    and wm.status = 'published' and now() >= public.menu_edit_deadline(wm.package_id, mi.day);
+
+  if p_remove_from_menus then
+    select count(*) into v_before from public.selections where dish_id = p_dish_id and day >= v_today;
+
+    delete from public.menu_items mi
+    using public.weekly_menus wm
+    where wm.id = mi.weekly_menu_id and mi.dish_id = p_dish_id and mi.day >= v_today
+      and not (wm.status = 'published' and now() >= public.menu_edit_deadline(wm.package_id, mi.day));
+    get diagnostics v_items = row_count;
+
+    select v_before - count(*) into v_selections from public.selections where dish_id = p_dish_id and day >= v_today;
+  end if;
+
+  return jsonb_build_object(
+    'removed_items', v_items, 'removed_selections', v_selections, 'kept_locked', v_locked
+  );
+end;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- Employee API
+-- ---------------------------------------------------------------------------
+
+-- Returns per day:
+--   selections          the employee's choices that count (on the published menu, service day); a choice in a
+--                       week that went back to draft or on a closed day is kept but not returned
+--   removed_selections  choices an admin's menu change removed while the day was still open:
+--                       [{category_id, dish: {id, name_i18n}, removed_at}], until the employee chooses again in that
+--                       category or clears it, or the day's cutoff passes
+create or replace function public.employee_week(p_token text, p_week_start date)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_s record;
+  v_week date := date_trunc('week', coalesce(p_week_start, current_date))::date;
+begin
+  select * into v_s from app.session(p_token);
+  if v_s.employee_id is null then
+    return jsonb_build_object('ok', false, 'error', 'session_invalid');
+  end if;
+
+  return (
+    with counted as (select * from app.counted_selection_keys(v_week, v_week + 6))
+    select jsonb_build_object(
+      'ok', true,
+      'week_start', v_week,
+      'categories', coalesce((
+        select jsonb_agg(jsonb_build_object(
+          'id', c.id, 'key', c.key, 'name_i18n', c.name_i18n,
+          'option_count', pr.option_count, 'pick_count', pr.pick_count
+        ) order by c.sort, c.id)
+        from public.package_rules pr
+        join public.categories c on c.id = pr.category_id
+        where pr.package_id = v_s.package_id
+      ), '[]'),
+      'days', (
+        select jsonb_agg(jsonb_build_object(
+          'day', d.day,
+          'is_open', public.is_service_day(d.day),
+          'deadline', public.selection_deadline(v_s.firm_id, d.day),
+          'items', coalesce((
+            select jsonb_agg(jsonb_build_object(
+              'category_id', mi.category_id,
+              'dish', jsonb_build_object(
+                'id', di.id, 'name_i18n', di.name_i18n, 'description_i18n', di.description_i18n,
+                'image_path', di.image_path, 'tags', di.tags, 'allergens', di.allergens
+              )
+            ) order by mi.category_id, mi.sort, di.id)
+            from public.weekly_menus wm
+            join public.menu_items mi on mi.weekly_menu_id = wm.id
+            join public.dishes di on di.id = mi.dish_id
+            where wm.package_id = v_s.package_id
+              and wm.week_start = v_week
+              and wm.status = 'published'
+              and mi.day = d.day
+          ), '[]'),
+          'selections', coalesce((
+            select jsonb_agg(jsonb_build_object('category_id', se.category_id, 'dish_id', se.dish_id)
+              order by se.category_id)
+            from public.selections se
+            join counted k
+              on k.package_id = se.package_id and k.day = se.day
+             and k.category_id = se.category_id and k.dish_id = se.dish_id
+            where se.employee_id = v_s.employee_id and se.day = d.day
+          ), '[]'),
+          'removed_selections', coalesce((
+            select jsonb_agg(jsonb_build_object(
+              'category_id', n.category_id,
+              'dish', jsonb_build_object('id', di.id, 'name_i18n', di.name_i18n),
+              'removed_at', n.created_at
+            ) order by n.category_id)
+            from app.selection_notices n
+            join public.dishes di on di.id = n.dish_id
+            where n.employee_id = v_s.employee_id
+              and n.day = d.day
+              and now() < public.selection_deadline(v_s.firm_id, d.day)
+              and not exists (
+                select 1 from public.selections se
+                where se.employee_id = n.employee_id and se.day = n.day and se.category_id = n.category_id
+              )
+          ), '[]')
+        ) order by d.day)
+        from generate_series(0, 6) as g(i)
+        cross join lateral (select v_week + g.i as day) d
+      )
+    )
+  );
+end;
+$$;
+
+-- Same contract as #7; a successful call also answers the notice of that day and category (choosing again, or
+-- clearing the category with p_dish_id null, dismisses it).
+create or replace function public.employee_select(p_token text, p_day date, p_category_id smallint, p_dish_id uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_s record;
+  v_hint text;
+begin
+  select * into v_s from app.session(p_token);
+  if v_s.employee_id is null then
+    return jsonb_build_object('ok', false, 'error', 'session_invalid');
+  end if;
+  if p_day is null or p_category_id is null then
+    return jsonb_build_object('ok', false, 'error', 'invalid');
+  end if;
+
+  -- The maintenance bypass never applies on this path.
+  perform set_config('app.bypass_selection_rules', 'off', true);
+
+  if p_dish_id is null then
+    if now() >= public.selection_deadline(v_s.firm_id, p_day) then
+      return jsonb_build_object('ok', false, 'error', 'cutoff_passed');
+    end if;
+    delete from public.selections
+    where employee_id = v_s.employee_id and day = p_day and category_id = p_category_id;
+  else
+    begin
+      insert into public.selections (employee_id, firm_id, day, category_id, dish_id)
+      values (v_s.employee_id, v_s.firm_id, p_day, p_category_id, p_dish_id)
+      on conflict (employee_id, day, category_id)
+      do update set dish_id = excluded.dish_id, updated_at = now();
+    exception
+      when sqlstate 'P0001' then
+        get stacked diagnostics v_hint = pg_exception_hint;
+        return jsonb_build_object('ok', false, 'error', coalesce(nullif(v_hint, ''), 'invalid'));
+      when foreign_key_violation then
+        return jsonb_build_object('ok', false, 'error', 'not_on_menu');
+    end;
+  end if;
+
+  delete from app.selection_notices
+  where employee_id = v_s.employee_id and day = p_day and category_id = p_category_id;
+  return jsonb_build_object('ok', true);
+end;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- Previews: affected counts before an admin action (decision 5). Read-only.
+-- ---------------------------------------------------------------------------
+
+-- Open selections that deactivating this employee, or moving them to another firm, would remove. Catering admin:
+-- any employee. Firm admin: employees of their firms; any other employee counts 0, so the call reveals nothing.
+create function public.employee_selection_impact(p_employee_id uuid)
+returns integer
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_admin boolean := coalesce(app.is_catering_admin(), false);
+  v_firms uuid[] := app.firm_ids();
+begin
+  if not (v_admin or cardinality(v_firms) > 0) then
+    raise exception 'Only a catering admin or a firm admin can preview this change' using errcode = '42501';
+  end if;
+  if not exists (
+    select 1 from public.employees e
+    where e.id = p_employee_id and (v_admin or e.firm_id = any (v_firms))
+  ) then
+    return 0;
+  end if;
+  return (select count(*) from app.open_selections(p_employee_id => p_employee_id));
+end;
+$$;
+
+-- Open selections that deactivating this firm, or changing its package, would remove.
+create function public.firm_selection_impact(p_firm_id uuid)
+returns integer
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  if not app.is_catering_admin() then
+    raise exception 'Only a catering admin can preview this change' using errcode = '42501';
+  end if;
+  return (select count(*) from app.open_selections(p_firm_id => p_firm_id));
+end;
+$$;
+
+-- Open selections that removing this menu item, or moving it to another day, would remove. 0 for a draft week
+-- (its selections are kept until it is published).
+create function public.menu_item_selection_impact(p_menu_item_id uuid)
+returns integer
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  if not app.is_catering_admin() then
+    raise exception 'Only a catering admin can preview this change' using errcode = '42501';
+  end if;
+  return (
+    select count(*)
+    from public.menu_items mi
+    join public.weekly_menus wm on wm.id = mi.weekly_menu_id and wm.status = 'published'
+    cross join lateral app.open_selections(p_package_id => wm.package_id, p_from => mi.day, p_to => mi.day) o
+    where mi.id = p_menu_item_id
+      and o.category_id = mi.category_id and o.dish_id = mi.dish_id
+  );
+end;
+$$;
+
+-- For a week's status change:
+--   on_menu   selections whose dish is on this week's menu, on service days: they stop counting when the week
+--             goes back to draft, and count again when it is published
+--   off_menu  open selections whose dish is no longer on the menu: publishing removes them with a notice
+create function public.weekly_menu_selection_impact(p_weekly_menu_id uuid)
+returns table (on_menu integer, off_menu integer)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  if not app.is_catering_admin() then
+    raise exception 'Only a catering admin can preview this change' using errcode = '42501';
+  end if;
+  return query
+  with w as (
+    select wm.id, wm.package_id, wm.week_start from public.weekly_menus wm where wm.id = p_weekly_menu_id
+  ),
+  service_days as materialized (
+    select w.week_start + g.i as day
+    from w cross join generate_series(0, 6) as g(i)
+    where public.is_service_day(w.week_start + g.i)
+  ),
+  listed as (
+    select count(*) as n
+    from w
+    join public.selections s on s.package_id = w.package_id and s.day between w.week_start and w.week_start + 6
+    join service_days sd on sd.day = s.day
+    where exists (
+      select 1 from public.menu_items mi
+      where mi.weekly_menu_id = w.id
+        and mi.day = s.day and mi.category_id = s.category_id and mi.dish_id = s.dish_id
+    )
+  ),
+  unlisted as (
+    -- The same rows app.open_selections_off_menu removes once this week's items are the published menu.
+    select count(*) as n
+    from w
+    cross join lateral app.open_selections(p_package_id => w.package_id, p_from => w.week_start, p_to => w.week_start + 6) o
+    where not exists (
+      select 1 from public.menu_items mi
+      where mi.weekly_menu_id = w.id
+        and mi.day = o.day and mi.category_id = o.category_id and mi.dish_id = o.dish_id
+    )
+  )
+  select (select n from listed)::integer, (select n from unlisted)::integer;
+end;
+$$;
+
+-- Selections that closing this day stops counting (and reopening counts again).
+create function public.service_day_selection_impact(p_day date)
+returns integer
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  if not app.is_catering_admin() then
+    raise exception 'Only a catering admin can preview this change' using errcode = '42501';
+  end if;
+  return (
+    select count(*)
+    from public.selections s
+    where s.day = p_day
+      and exists (
+        select 1
+        from public.menu_items mi
+        join public.weekly_menus wm on wm.id = mi.weekly_menu_id
+        where wm.package_id = s.package_id and wm.status = 'published'
+          and mi.day = s.day and mi.category_id = s.category_id and mi.dish_id = s.dish_id
+      )
+  );
+end;
+$$;
+
+revoke execute on function
+  public.employee_selection_impact(uuid),
+  public.firm_selection_impact(uuid),
+  public.menu_item_selection_impact(uuid),
+  public.weekly_menu_selection_impact(uuid),
+  public.service_day_selection_impact(date)
+from public, anon;
+grant execute on function
+  public.employee_selection_impact(uuid),
+  public.firm_selection_impact(uuid),
+  public.menu_item_selection_impact(uuid),
+  public.weekly_menu_selection_impact(uuid),
+  public.service_day_selection_impact(date)
+to authenticated, service_role;
+
+-- ---------------------------------------------------------------------------
+-- Nightly purge (#10): also drops notices of past days
+-- ---------------------------------------------------------------------------
+create or replace function app.purge_old_data()
+returns jsonb
+language plpgsql
+volatile
+security definer
+set search_path = ''
+as $$
+declare
+  v_attempts bigint;
+  v_sessions bigint;
+  v_selections bigint;
+  v_notices bigint;
+  v_months smallint;
+begin
+  delete from public.login_attempts where created_at < now() - interval '90 days';
+  get diagnostics v_attempts = row_count;
+
+  delete from app.employee_sessions where expires_at < now() - interval '1 day';
+  get diagnostics v_sessions = row_count;
+
+  select selection_retention_months into v_months from public.tenant_settings where id;
+  delete from public.selections
+  where day < app.tenant_today() - make_interval(months => v_months);
+  get diagnostics v_selections = row_count;
+
+  delete from app.selection_notices where day < app.tenant_today();
+  get diagnostics v_notices = row_count;
+
+  return jsonb_build_object(
+    'login_attempts', v_attempts, 'employee_sessions', v_sessions, 'selections', v_selections,
+    'selection_notices', v_notices
+  );
+end;
+$$;

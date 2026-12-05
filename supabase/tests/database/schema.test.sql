@@ -112,7 +112,7 @@ select throws_ok(
 select throws_ok(
   $$insert into public.selections (employee_id, day, category_id, dish_id)
     values ('00000000-0000-0000-0000-00000000e001', (select mon from t), (select c_main from t), '00000000-0000-0000-0000-00000000d001')$$,
-  'P0001', 'Bu haftanın seçimi henüz açılmadı', 'sonraki haftanın günü seçilemez (yalnızca önizleme)');
+  'P0001', 'Selection for this week is not open yet', 'a day of a later week cannot be chosen (preview only)');
 select throws_ok(
   $$insert into public.selections (employee_id, day, category_id, dish_id)
     values ('00000000-0000-0000-0000-00000000e002', (select today from t), (select c_soup from t), '00000000-0000-0000-0000-00000000d003')$$,
@@ -121,7 +121,7 @@ update public.service_days set is_open = false where day = (select today from t)
 select throws_ok(
   $$insert into public.selections (employee_id, day, category_id, dish_id)
     values ('00000000-0000-0000-0000-00000000e001', (select today from t), (select c_soup from t), '00000000-0000-0000-0000-00000000d003')$$,
-  'P0001', 'Bu gün servis günü değil', 'kapalı günde seçim yapılamaz');
+  'P0001', 'This day is not a service day', 'a closed day cannot be chosen');
 
 -- Raporlar (seçim kuralları burada konu değil; bakım atlatmasıyla eklenir)
 set local app.bypass_selection_rules = 'on';
