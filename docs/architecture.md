@@ -9,7 +9,7 @@ Bu bir SaaS değil. Her müşteri kendi kurulumunu alır:
 - **Kod** bu repoda ortak. Müşteriye özel ayarlar `tenants/<slug>/tenant.json` içinde. Gizli bilgiler GitHub'da tenant başına ayrı **Environment** (`tenant-<slug>`) secret'larında tutulur.
 
 ```
-GitHub Actions › Tenant deploy (workflow_dispatch: tenant, targets, dry_run | repository_dispatch: publish-landing)
+GitHub Actions › Tenant deploy (workflow_dispatch: tenant, targets, dry_run; "Yayınla" da bunu targets=landing ile çağırır | repository_dispatch: publish-landing, isteğe bağlı)
    plan (girdi + tenant.json doğrulama, secret yok)
    │  Environment: tenant-<slug>  (SUPABASE_*, CLOUDFLARE_API_TOKEN, PUBLISH_GITHUB_TOKEN)
    ├─► db: bekleyen migration'lar, bucket kontrolü, Auth      → müşterinin Supabase projesi
@@ -25,7 +25,7 @@ GitHub Actions › Tenant deploy (workflow_dispatch: tenant, targets, dry_run | 
 
 | Host | Pages projesi | Not |
 |---|---|---|
-| `domain.com` (+ `www` → 301 kök) | `<slug>-landing` | Statik; içerik admin'den "Yayınla" ile yeniden build edilir (GitHub `repository_dispatch` → `deploy-tenant`, yalnızca landing) |
+| `domain.com` (+ `www` → 301 kök) | `<slug>-landing` | Statik; içerik admin'den "Yayınla" ile yeniden build edilir (GitHub `workflow_dispatch` → `deploy-tenant`, yalnızca landing; token *Actions: write*, #95) |
 | `admin.domain.com` | `<slug>-admin` | SPA (`/* /index.html 200`) |
 | `menu.domain.com` | `<slug>-menu` | SPA; `/:firmSlug` QR'ın gösterdiği adres |
 

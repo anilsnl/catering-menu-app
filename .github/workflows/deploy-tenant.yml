@@ -12,7 +12,7 @@
 #   SUPABASE_ACCESS_TOKEN, SUPABASE_DB_PASSWORD   db, functions
 #   PUBLISH_GITHUB_TOKEN, LANDING_DEPLOY_HOOK_URL functions (function secret'ına yazılır)
 #   CLOUDFLARE_API_TOKEN                          deploy (yalnızca Pages Edit)
-#   var PUBLISH_GITHUB_EVENT                      isteğe bağlı (repository_dispatch | workflow_dispatch)
+#   var PUBLISH_GITHUB_EVENT                      isteğe bağlı (workflow_dispatch varsayılan | repository_dispatch)
 # Plan, build ve özet işlerinde environment yok: secret'lara erişemezler.
 # Önerilen environment kuralı: Deployment branches = main. Ayrıntı: docs/tenant-onboarding.md › 5.
 name: Tenant deploy

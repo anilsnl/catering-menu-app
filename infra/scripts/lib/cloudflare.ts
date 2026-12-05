@@ -6,7 +6,7 @@
 // yalnızca GET isteği atar. Müşterinin mevcut DNS kayıtları ve yönlendirme kuralları değiştirilmez.
 //
 // Deploy hook yok: Direct Upload projelerinde Cloudflare deploy hook'u oluşturulamıyor. Landing'in
-// "Yayınla" yolu GitHub repository_dispatch → deploy-tenant (open-questions 15, publish-landing/trigger.ts).
+// "Yayınla" yolu GitHub workflow_dispatch → deploy-tenant, targets=landing (open-questions 15, #95, publish-landing/trigger.ts).
 
 import { ApiError, cloudflareApi, createClient, type CloudflareApi, type FetchLike } from "./http.ts";
 import type { Logger } from "./log.ts";
@@ -383,7 +383,7 @@ export async function provisionCloudflare(opts: CloudflareOptions): Promise<Clou
     `Adresler: https://${hosts.landing}${hosts.www ? ` (www → kök)` : ""}, https://${hosts.admin}, https://${hosts.menu}`,
   );
   log.info(
-    'Landing "Yayınla": Direct Upload projesinde deploy hook yok; yol GitHub repository_dispatch → deploy-tenant (yalnızca landing).',
+    'Landing "Yayınla": Direct Upload projesinde deploy hook yok; yol GitHub workflow_dispatch → deploy-tenant (yalnızca landing).',
   );
   return result(0);
 }
