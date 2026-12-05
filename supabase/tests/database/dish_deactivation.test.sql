@@ -40,7 +40,10 @@ insert into public.firm_admins (user_id, firm_id) values
 insert into public.employees (id, firm_id, first_name, last_name, phone_last4) values
   ('00000000-0000-0000-0000-00000080e001', '00000000-0000-0000-0000-00000080f001', 'Ali', 'Kaya', '0801'),
   ('00000000-0000-0000-0000-00000080e002', '00000000-0000-0000-0000-00000080f002', 'Ayşe', 'Ak', '0802');
+-- Today's first cutoff may have passed (any active firm, seed included), which locks its service state (#151).
+set local app.bypass_past_day = 'on';
 insert into public.service_days values ((select today from k), true, 'Test') on conflict (day) do update set is_open = true;
+reset app.bypass_past_day;
 
 set local app.bypass_menu_lock = 'on';
 insert into public.weekly_menus (id, package_id, week_start, status) values
@@ -125,7 +128,7 @@ select is(
   1, 'çıkar: geçmiş seçim (mutabakat) kalır');
 select throws_ok(
   $$select public.deactivate_dish('00000000-0000-0000-0000-0000000000ff', true)$$,
-  'P0001', 'Yemek yok', 'olmayan yemek');
+  'P0001', 'Dish not found', 'a dish that does not exist');
 
 -- Kilitli gün: kapanış geçmiş say (genel kapanışı gün başına çek) → bugünün satırı kalır
 reset role;

@@ -38,6 +38,15 @@ insert into public.employees (id, firm_id, first_name, last_name, phone_last4) v
   ('00000000-0000-0000-0000-00000000e005', '00000000-0000-0000-0000-00000000f001', 'Seçmeyen', 'Kişi', '1005'),
   ('00000000-0000-0000-0000-00000000e006', '00000000-0000-0000-0000-00000000f002', 'Zeynep', 'Ak', '1006');
 
+-- Selections count only for dishes on the published menu (#151).
+insert into public.weekly_menus (id, package_id, week_start, status) values
+  ('00000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-00000000a001', (select mon from k), 'published');
+insert into public.menu_items (weekly_menu_id, day, category_id, dish_id)
+  select '00000000-0000-0000-0000-0000000000b1', (select mon from k), c, d::uuid from (values
+  ((select c_main from k), '00000000-0000-0000-0000-00000000d001'),
+  ((select c_main from k), '00000000-0000-0000-0000-00000000d002'),
+  ((select c_soup from k), '00000000-0000-0000-0000-00000000d003')
+) v(c, d);
 set local app.bypass_selection_rules = 'on';
 insert into public.selections (employee_id, day, category_id, dish_id)
   select e, (select mon from k), c, d from (values
