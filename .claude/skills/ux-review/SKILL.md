@@ -7,6 +7,8 @@ description: Use before merging any change to apps/menu, apps/admin, apps/landin
 
 Reference: `docs/quality-gates.md` (routing, severity scale, report format, pass rule).
 
+0. **Design canvas.** The changed flows must exist on the design canvas (`docs/design.md` › Design canvas). If they
+   do not, update the artboards first (Design type instructions via the artifact tools), or record why not.
 1. **Screenshots.** Make sure every changed screen has an up-to-date "screenshots" e2e test covering its main states
    (list, detail, dialog/sheet, empty, error, both locales if copy changed). Then:
    `TENANT=aroma-yemek E2E_PORT=<free port> scripts/dev/ux-shots.sh admin menu` (add `ui` for component changes).
@@ -17,7 +19,8 @@ Reference: `docs/quality-gates.md` (routing, severity scale, report format, pass
 3. **Run them in parallel and independently.** Spawn one subagent per reviewer (agent type = reviewer name if the
    session has the project agents loaded; otherwise a general-purpose agent told to read
    `.claude/agents/<reviewer>.md` and act as it). Give each: the PR/issue, the changed files
-   (`git diff --stat origin/main...HEAD`), the screenshot list, the users and tasks affected, and the instruction to
+   (`git diff --stat origin/main...HEAD`), the screenshot list, the matching artboard paths on the design canvas
+   (local copies via the artifact `read_file` tool), the users and tasks affected, and the instruction to
    write its report in the "Reviewer report" format to a file and reply with the verdict and counts only.
    Reviewers are read-only: no edits, commits, builds or browsers.
 4. **Consolidate** as the chair: merge duplicates (keep the highest severity and all sources), drop findings without
