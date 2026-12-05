@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, type ReactNode, type Ref } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, type ReactNode, type Ref, type RefObject } from "react";
 import { cx } from "../util.ts";
 import { IconButton } from "./Button.tsx";
 import { CloseIcon } from "./icons.tsx";
@@ -30,6 +30,37 @@ function restoreFocus(dialog: HTMLDialogElement, opener: HTMLElement | null) {
   if (!active || active === document.body || dialog.contains(active)) opener?.focus();
 }
 
+const FOCUSABLE =
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+/**
+ * Only the body scrolls (the header and footer stay in view), so keyboard users must be able to scroll it. When it
+ * overflows and has nothing focusable inside, it becomes a Tab stop itself, like the keyboard-focusable scrollers some
+ * browsers provide natively (WCAG 2.1.1). Otherwise it stays out of the Tab order.
+ */
+function useKeyboardScrollableBody(body: RefObject<HTMLDivElement | null>) {
+  useEffect(() => {
+    const el = body.current;
+    if (!el) return;
+    const update = () => {
+      if (el.scrollHeight > el.clientHeight && !el.querySelector(FOCUSABLE)) el.tabIndex = 0;
+      else el.removeAttribute("tabindex");
+    };
+    update();
+    const resized = new ResizeObserver(update);
+    resized.observe(el);
+    const changed = new MutationObserver(update);
+    changed.observe(el, { childList: true, subtree: true, characterData: true });
+    // An image that finishes loading makes the content taller without resizing the body or changing the DOM.
+    el.addEventListener("load", update, true);
+    return () => {
+      resized.disconnect();
+      changed.disconnect();
+      el.removeEventListener("load", update, true);
+    };
+  }, [body]);
+}
+
 /**
  * Side panel / bottom sheet. Native `<dialog>` + `showModal()`: the browser provides the focus trap, Esc to close
  * and an inert background. However it closes (Esc, close button, `open={false}`, or the screen removing it while
@@ -48,7 +79,9 @@ export function GlassPanel({
 }: GlassPanelProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const opener = useRef<HTMLElement | null>(null);
+  const body = useRef<HTMLDivElement>(null);
   const titleId = useId();
+  useKeyboardScrollableBody(body);
 
   useEffect(() => {
     const dialog = ref.current;
@@ -102,7 +135,9 @@ export function GlassPanel({
             onClick={() => ref.current?.close()}
           />
         </header>
-        <div className="cma-panel__body">{children}</div>
+        <div ref={body} className="cma-panel__body">
+          {children}
+        </div>
         {footer ? <footer className="cma-panel__footer">{footer}</footer> : null}
       </div>
     </dialog>

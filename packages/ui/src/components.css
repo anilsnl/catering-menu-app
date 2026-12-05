@@ -856,6 +856,12 @@
   overflow-y: auto;
   overscroll-behavior: contain;
 }
+/* Focusable only when it scrolls with nothing focusable inside (GlassPanel); the ring is drawn inside because the
+   surface clips overflow. */
+.cma-panel__body:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: calc(-1 * var(--focus-offset) - 2px);
+}
 .cma-panel__footer {
   display: flex;
   flex: none;

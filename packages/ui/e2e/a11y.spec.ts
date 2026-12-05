@@ -251,6 +251,31 @@ test("sheet footer keeps its action clear of the home indicator (bottom safe are
   expect(await footer.evaluate((el) => parseFloat(getComputedStyle(el).paddingBottom))).toBe(20);
 });
 
+test("a long body with nothing focusable in it can be scrolled from the keyboard (#120)", async ({
+  page,
+}) => {
+  await page.getByRole("button", { name: "Uzun metin" }).click();
+  const dialog = page.getByRole("dialog", { name: "Ana ekrana ekle" });
+  await expect(dialog).toBeVisible();
+  const body = dialog.locator(".cma-panel__body");
+  expect(summary(await axe(page))).toEqual([]);
+  // From the close button, Tab reaches the body; arrow keys then scroll it.
+  await dialog.getByRole("button", { name: "Kapat" }).focus();
+  await page.keyboard.press("Tab");
+  await expect(body).toBeFocused();
+  expect(await body.evaluate((el) => getComputedStyle(el).outlineStyle)).not.toBe("none");
+  await page.keyboard.press("PageDown");
+  await expect.poll(() => body.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+});
+
+test("a body that fits or has focusable content is not an extra Tab stop (#120)", async ({ page }) => {
+  await page.getByRole("button", { name: "Paneli aç" }).click();
+  const body = page.getByRole("dialog").locator(".cma-panel__body");
+  await expect(body).not.toHaveAttribute("tabindex");
+  await fillAndScrollBody(page.getByRole("dialog"));
+  await expect(body).not.toHaveAttribute("tabindex");
+});
+
 test("ekran görüntüleri (gözle kontrol için): varsayılan, başka tema, açık panel", async ({ page }, info) => {
   await page.screenshot({ path: info.outputPath("onizleme.png"), fullPage: true });
   await page.getByRole("radio", { name: "Lacivert" }).check();
