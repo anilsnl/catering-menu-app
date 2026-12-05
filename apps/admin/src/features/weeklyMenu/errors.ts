@@ -12,6 +12,8 @@ const HINTS = new Set([
   "dish_inactive",
   // #100: geçmiş günün servis durumu değişmez (service_days_past_lock trigger'ı)
   "past_day",
+  // #151: a day's service state cannot change once its first cutoff has passed (same trigger)
+  "day_locked",
 ]);
 
 export function errorKey(error: unknown): string {

@@ -21,6 +21,13 @@ GitHub Actions › Tenant deploy (workflow_dispatch: tenant, targets, dry_run; "
 
 `.github/workflows/deploy-tenant.yml` (#32): bir iş başarısızsa sonrakiler çalışmaz (başarısız migration'da site deploy'u yok); secret'lar yalnızca environment'lı işlerde ve yalnızca kullanan adımın `env`'inde; aksiyonlar commit SHA'sına, Supabase CLI ve wrangler sürüme sabit; `permissions` iş başına en dar; girdiler betiğe değil `env`'e yazılır ve `infra/scripts/deploy-plan.ts` ile doğrulanır; deploy yalnızca `main`'den. Kurulum script'leri: `infra/scripts/provision-*.ts` (aşağıda).
 
+All workflows (`ci.yml`, `backup.yml`, `deploy-tenant.yml`) follow the same supply-chain rules (#146), enforced by
+`infra/scripts/lib/workflows.test.ts`: actions pinned to a full commit SHA with a `# vX.Y.Z` comment and kept current by
+Dependabot (`.github/dependabot.yml`, weekly, 7-day cooldown, also npm); `persist-credentials: false` on every
+checkout; `permissions: {}` at workflow level and the narrowest set per job; secrets reach steps only through `env`; no
+shared cache (`actions/cache`, `setup-node` `cache:`) in a job that can read secrets; the backup hands the database
+password to the Supabase CLI through `PGPASSWORD` (masked), never on a command line.
+
 ## Alan adları
 
 | Host | Pages projesi | Not |
@@ -134,7 +141,94 @@ QR okutamayan cihazlar için afişin altında elle yazılan kısa kod (`7Q4-X9M`
 - `/<slug>/menu?gun=…&yemek=…`: haftanın açık servis günleri, kategoriler, yatay kartlar, yemek detayı (alt sayfa). `/<slug>/menu/onay?gun=…`: özet.
 - Seçim penceresi: içinde bulunulan hafta, her gün kendi kapanış saatine kadar (sunucu: `validate_selection`, `not_open_yet`).
 - Seçim iyimser uygulanır, sunucu reddederse geri alınır; istekler sırayla gider.
+- Keeping the week current (#167, `apps/menu/src/weekRefresh.ts`): the page can stay open for days (a "remember me" tab, a restored tab, the installed app). The week is refetched when the tenant's day changes (checked every 30 s; a new day also covers Sunday → Monday), on `visibilitychange` → visible (unless the data is younger than 30 s), on `pageshow` from the back/forward cache, on `online`, after a service worker update (`sw-client › onUpdated`), and on focus when the data is older than 5 minutes. One request at a time, given up after 15 s so a stalled request cannot block later refetches; no refetch while a selection is being saved (it runs once the selection settles), and an answer requested before a selection started is discarded and requested again. A background refetch keeps the shown week, scroll and focus; a failed one keeps the old data.
+- Lost answer to `employee_select` (network error): the choice stays on screen with a neutral status ("Seçimin kontrol ediliyor…") while the week is refetched. If the server saved it, nothing else happens; if not, the selection reverts and the "not saved" error is shown; if the check fails too, the screen returns to the state before the tap with an "unconfirmed" error (`menu-week-refresh` dictionary).
 - Alerjenler anahtar olarak saklanır (`gluten`, `milk`, … AB'nin 14 alerjeni); etiketler sözlükte (`menu.allergens.*`).
+
+## Selections when their basis changes (#151)
+
+Owner decisions of 2026-12-05 (open questions 39–42, `knowledge/raw/2026-12-05-security-and-design-decisions.md`;
+later answers in `knowledge/raw/2026-12-05-owner-answers-sessions-and-days.md`).
+Migration `selection_basis_changes`; plan `docs/plans/2026-12-05-selection-basis-changes.md`.
+
+- **Open and final.** A selection is *open* until its firm's cutoff for that day (`selection_deadline`). After that it
+  is *final* (printed and delivered) and nothing below changes it; past days are final too.
+- **Counted selection** (one rule, `app.counted_selection_keys(from, to, firm?, employee?)`, keys per package, firm,
+  day, category and dish): a selection counts when, on a service day, its dish is on the *published* menu of the
+  package it was chosen from, and that firm day is not recorded as missed while the week was a draft
+  (`app.weekly_menu_missed_days`). `selections.package_id` records that package (`validate_selection` sets it from
+  the firm, like `firm_id`); without it a package change would rewrite the firm's history. Selections whose package
+  does not exist count as stored: a deleted package, or `app.legacy_package_id()` (below). Every reader uses the
+  rule: `daily_portions`, `firm_participation`, `monthly_reconciliation`, `print_firms`, `print_portions`,
+  `print_selections` and `employee_week › selections`; `dish_future_usage` counts by `selections.package_id`.
+  `employee_week` passes the employee and `monthly_reconciliation` the firm, so they build only the keys they join.
+  The rule is security invoker and must only run for a caller who can read the menu and the packages: for anyone
+  else every selection would look like history and count. So `monthly_reconciliation` is security definer (its scope
+  check is the gate, a null firm is rejected) because firm admins cannot read the menu, and `daily_portions`,
+  `firm_participation` and `print_*` are catering admin only (42501 otherwise).
+- **Final selections keep their menu.** `menu_edit_deadline(package, day)`, and so the menu item and week locks, also
+  takes the cutoffs of the firms that have selections of that package that day. A firm moved to another package or
+  deactivated after its cutoff keeps the day locked, so a dish cannot be removed and the week cannot be reverted or
+  deleted under its final selections.
+- **Rows made before #151.** The migration rebuilds `package_id` from the firm's package history in `settings_audit`
+  at the time of the choice (`app.firm_package_at`, `app.backfill_selection_package`). A final row whose package's
+  published menu does not list the dish (removed before #151) gets `app.legacy_package_id()`, an id no package can
+  have (`packages_id_not_legacy`), so it keeps counting exactly as before; no other package is guessed. Open rows
+  the triggers would already have removed are removed once (`app.remove_stale_open_selections`), with a notice where
+  the employee can choose again, including rows whose package has no week for that day. The migration header holds a
+  read-only query that counts these rows before applying, and the migration reports the number (`RAISE NOTICE`).
+  Tests: `selection_package_backfill.test.sql`.
+- **Concurrency.** `validate_selection` holds the employee and firm rows `FOR SHARE` until the choice commits, so a
+  concurrent deactivation, move or package change waits and its trigger sees the choice. A choice waits while an
+  Excel import holds the firm row. A firm-row writer and the firm's new choices therefore wait for each other: an Excel import (or its dry run) holds the firm row `FOR UPDATE` for its whole call, so a slow import delays that firm's menu choices rather than failing them; it is not a menu outage.
+- **Per case** (after triggers, so every path behaves the same; final selections are never touched):
+
+  | Change | Selections | Notice |
+  |---|---|---|
+  | Employee deactivated (also anonymized) or moved to another firm | Open ones deleted | No |
+  | Firm deactivated | Open ones deleted | No |
+  | Dish removed from, or moved within, a published week (also `deactivate_dish` "remove") | Open ones of that dish and day deleted; other categories of the day stay (a partial day is delivered as chosen) | Yes |
+  | Published week back to draft | Kept, not counted while draft | No |
+  | Week published again | Count again for dishes still on the menu, except a firm's day whose cutoff passed while the week was a draft; open ones whose dish left the menu deleted | Yes |
+  | Published week deleted (no day locked) | Open ones deleted | Yes |
+  | Service day closed | Kept, not counted while closed; reopening restores them (undo, #125) | No |
+  | Firm's package changed | Open ones chosen under the old package deleted; final ones keep counting under it | Yes |
+
+  A firm's day whose cutoff passed while the week was a draft is not counted after republishing: the kitchen never
+  got that list (owner decision). `weekly_menus.unpublished_at` records when the week last went back to draft
+  (server-owned; maintenance may set it with `app.bypass_menu_lock`). On republishing, the firm days with selections
+  whose cutoff fell between `unpublished_at` and the new `published_at` (`app.cutoff_passed_while_draft`) are
+  written to `app.weekly_menu_missed_days`; the decision is not recomputed later, so a cutoff or package change
+  cannot bring such a day back. Deleting a week that went back to draft removes the open selections it kept, with
+  a notice.
+- **Day lock at the first cutoff** (owner decision): a day's open/closed state cannot change once its first cutoff
+  has passed (`app.service_day_lock_time(day)`: the earlier of the tenant default cutoff and the earliest cutoff of
+  an active firm or of a firm with selections that day, the moment `menu_edit_deadline` uses, across all packages).
+  The lock is monotonic: before a firm's cutoff or activity changes or the firm is deleted, or the tenant's default
+  cutoff or time zone changes,
+  today's lock is recorded in `app.service_day_locks` if it has passed (`app.service_day_locked` checks both). The past-day trigger rejects it with
+  hint `day_locked` (past days keep `past_day`); Settings › calendar and the weekly menu map it to a dictionary
+  message. A default workdays change freezes today too once its first cutoff has passed
+  (`app.freeze_past_service_days`). Maintenance bypass as for past days (`app.bypass_past_day`). So closing a day
+  never hides selections that were already printed.
+- **Notice** (`app.selection_notices`, one row per employee, day and category; not exposed to the API). The menu reads
+  it from `employee_week › days[].removed_selections`: `[{ category_id, dish: { id, name_i18n }, removed_at }]`
+  (`EmployeeRemovedSelection` in `@cma/supabase`). It is returned until the employee chooses again in that category
+  or clears it (`employee_select` with `p_dish_id = null` dismisses it), and never after the day's cutoff. The nightly
+  purge drops past days. Anonymization and firm deactivation delete the notices directly (trigger), whatever the
+  employee's state. The menu screen for it is a follow-up.
+- **Previews** for confirm dialogs (read-only; 42501 for other roles):
+
+  | Function | Who | Returns |
+  |---|---|---|
+  | `employee_selection_impact(employee)` | Catering admin; firm admin for their employees (another firm's employee returns 0) | Open selections removed by deactivating or moving the employee |
+  | `firm_selection_impact(firm)` | Catering admin | Open selections removed by deactivating the firm or changing its package |
+  | `menu_item_selection_impact(menu_item)` | Catering admin | Open selections removed by removing or moving the item (0 in a draft week) |
+  | `weekly_menu_selection_impact(weekly_menu)` | Catering admin | `on_menu`: selections on the week's menu on service days (stop counting when reverted, count again when published, except firm days whose cutoff passed while it was a draft); `off_menu`: open selections no longer on the menu (removed with a notice when published) |
+  | `service_day_selection_impact(day)` | Catering admin | Selections that closing the day stops counting (and reopening restores) |
+
+- `daily_portions` and `firm_participation` are catering admin only (`app.require_catering_admin`, as `print_*`).
+- Tests: `supabase/tests/database/selection_basis.test.sql`, `selection_package_backfill.test.sql`.
 
 ## Firmalar (#15)
 
@@ -166,8 +260,9 @@ QR okutamayan cihazlar için afişin altında elle yazılan kısa kod (`7Q4-X9M`
 - `/haftalik-menu?hafta=<pazartesi>&paket=<id>`; varsayılan bu hafta (#79) ve ilk aktif paket. Kolonlar haftanın servis günleri: varsayılan iş günleri her zaman (kapatılmışsa soluk "Kapalı"), diğer günler yalnızca açıldıysa. Gün başlığındaki menüden `service_days` yazılır.
 - Kategoriler ve boş yuvalar paket kuralından (`package_rules.option_count`); eksik/fazla uyarıları gün ve kategori adıyla, uyarı varken yayın onay ister. Sürükle-bırak yok; her satırda klavyeyle kullanılabilen işlem menüsü (yukarı/aşağı, başka güne taşı, çıkar).
 - **Menü kapanışı** `menu_edit_deadline(paket, gün)`: paketi kullanan aktif firmaların en erken kapanışı ile tenant varsayılanının küçüğü. Yayındaki haftada bu an geçmiş günün `menu_items` satırı eklenemez, değiştirilemez, silinemez; kilitli günü olan yayındaki hafta taslağa alınamaz, silinemez (`menu_locked`). Taslak serbest. Yayın zamanı (`published_at`) trigger'da yazılır. Bakım: `app.bypass_menu_lock` (yalnızca postgres/service_role).
+  - Amendment (#151): the minimum also includes the cutoffs of the firms with selections of that package that day, so a firm that moved package or was deactivated keeps its final selections' menu locked.
 - **Önceki haftayı kopyala** `copy_week(paket, kaynak, hedef)`: yalnızca catering admin, tek işlem; hedef taslak ve boş olmalı (`menu_published`, `week_not_empty`, `source_empty`); pasif yemekleri ve hedefte kapalı günleri atlar.
-- **Yemeği pasife alma (#80):** `dish_future_usage(yemek)` yemeğin bugün ve sonrasındaki menü günlerini, kilit durumunu ve o gün bu yemeği seçmiş çalışan sayısını (paketin firmalarına göre) verir. `deactivate_dish(yemek, menülerden_çıkar)` tek işlemde yemeği pasife alır. Yönetici "çıkar" seçerse kilitlenmemiş günlerin menü satırlarını ve o günlerin seçimlerini de siler; çalışan o gün için yeniden seçer. Kilitli günlere ve geçmişe dokunulmaz. Yalnızca catering yöneticisi çağırabilir. Karar: open-questions 24.
+- **Dish deactivation (#80):** `dish_future_usage(dish)` lists the dish's menu days from today on, whether each is locked, and how many employees chose the dish that day (by the package the selection was chosen from, #151). `deactivate_dish(dish, remove_from_menus)` deactivates the dish in one transaction. With "remove" it also deletes the menu items of days that are not locked; the menu triggers then remove the open selections of published days with a notice and the employee chooses again (› Selections when their basis changes). A draft day keeps its selections until the week is published again. Locked days and the past are not touched. Catering admin only. Decision: open questions 24.
   - **UI** (Dishes form, `features/dishes/DeactivateDialog.tsx`): saving an active dish as inactive first reads `dish_future_usage`. With no upcoming usage the dish is saved directly (`dishes` PATCH, `is_active: false`). Otherwise a dialog lists the affected menu days (date, package, published/draft, locked, employee choices), the total number of choices and the two options; focus starts on the safe option ("Keep on menus") and each option's consequence is its accessible description (`aria-describedby`). On a choice the other fields are saved first (without `is_active`), then `deactivate_dish(dish, remove)` runs; the result sentence is announced through the page's `role="status"` region ("Sütlaç pasife alındı. 2 menü satırı ve 2 çalışan seçimi kaldırıldı; kilitli 1 gün değişmedi.") and focus moves to the dish card, now in the inactive section. Dismissing the dialog saves nothing and returns focus to "Save". Errors stay in the dialog (`role="alert"`) and can be retried; the `not_found` hint maps to its own message.
   - The dialog is a `GlassPanel` nested inside the edit panel. The inner `<dialog>`'s `close` event also reaches the outer panel's `onClose` through the React tree; `GlassPanel` ignores a `close` event while its own dialog is still open (#97), so the edit panel stays open.
 
@@ -184,6 +279,7 @@ QR okutamayan cihazlar için afişin altında elle yazılan kısa kod (`7Q4-X9M`
 
 - `/ayarlar?ay=YYYY-MM`, yalnızca catering yöneticisi. Ekran `apps/admin/src/features/settings/`.
 - **Servis takvimi** `service_calendar(ay)`'dan. Güne dokununca istek hemen gider (iyimser, hata olursa geri alınır): yeni durum varsayılan iş günüyle aynıysa `service_days` satırı silinir, değilse `upsert`. Böylece varsayılan iş günleri sonradan değişince eski satırlar günü sabitlemez. Varsayılandan farklı gün turuncu çerçeveli; not ve "varsayılana döndür" takvimin altındaki istisnalar listesinde. Geçmiş günler değiştirilemez; kural sunucuda (#100, open-questions 31): geçmiş gün için `service_days` satırı eklenemez, açık/kapalı değeri değiştirilemez, silinemez, başka güne taşınamaz (`past_day`); not serbest. Varsayılan iş günleri değişince durumu değişecek geçmiş günler eski kurala göre `service_days` satırı olarak sabitlenir (ilk kullanım ayının başından düne, seçim saklama süresiyle sınırlı); böylece geçmiş mutabakat değişmez. Bakım: `app.bypass_past_day` (yalnızca postgres/service_role).
+  - Amendment (#151): once a day's first cutoff has passed it is locked the same way (hint `day_locked`, message `admin.settings.calendar.lockedError`), and a default workdays change freezes it like a past day (› Selections when their basis changes). The calendar does not disable such a day yet; the server rejects the change and the optimistic update is rolled back with that message.
 - **Varsayılanlar** (iş günleri, kapanış saati, hatalı giriş sınırı, kilit süresi) ve **KVKK** (aydınlatma metni bağlantısı yalnızca `https://`, seçim saklama süresi): `tenant_settings`'e yalnızca değişen kolonlar yazılır. Kapanış saati ve servis günü kuralları her çağrıda okunur (`selection_deadline`, `is_service_day`); menü uygulamasının geri sayımı ve sunucu kontrolü yeni değeri hemen kullanır (`settings_rules.test.sql`).
 - **Değişiklik kaydı** `settings_audit`, sayfa başı 20 (`id < son`). Kişi adları `admin_users()`'tan, kaldırılmış kişinin adı kaydın kendi `profiles` satırından; yapan boşsa "Sistem". `profiles` ve `firm_admins` satırları cümleye çevrilir ("Serap Aksoy, Nova Yazılım firmasına yetkili olarak eklendi"), firma ve paket adları `firms` / `packages`'tan. Çeviri: `features/settings/audit.ts`.
 
@@ -270,7 +366,7 @@ The employee menu and the admin panel (tablets) can be installed to the home scr
 - Only same-origin GET requests without a query string are handled (navigations aside). Supabase (API, RPC, Auth, Storage) and other origins are never handled: the browser goes straight to the network, so session tokens and personal data never reach the cache (Vitest and e2e: no cache entry holds a token, the QR token or menu data, and no cache key has a query string; Supabase responses never come from the service worker). Dish images already live in the `immutable` HTTP cache (› Images); the menu cannot be shown offline, so the service worker does not keep them.
 - Navigations go to the network; offline, the cached shell (`/`) is served. Navigation responses are never cached. Build files come from the cache (`ignoreVary`: module scripts are requested with an `Origin` header and `Vary: Origin` must not break the match). HTML and failed responses are never cached under an asset URL (Pages answers a missing file with `index.html`).
 - **Offline:** the menu's "Bağlantı yok" screen is a native modal `<dialog>`; the app beneath is inert, so nothing can be selected; it closes by itself when the connection returns. Selections are validated on the server anyway.
-- **Updates** (`@cma/config/sw-client`): a new version activates once installed and deletes older caches. After activation, if the page's entry script is not in the new cache the page is stale: "Yeni sürüm hazır · Yenile". The menu reloads by itself when it goes to the background (there is no unsaved work); the admin does not (an open form may have unsaved changes). An installed app returning from the background does not reload the page, so the client checks for updates at most every 30 minutes. If an old chunk fails to load (`vite:preloadError`) the page reloads once.
+- **Updates** (`@cma/config/sw-client`): a new version activates once installed and deletes older caches. After activation, if the page's entry script is not in the new cache the page is stale: "Yeni sürüm hazır · Yenile". The menu reloads by itself when it goes to the background (there is no unsaved work); the admin does not (an open form may have unsaved changes). Every activated new version is also reported (`onUpdated`); the menu then refetches its week (#167). An installed app returning from the background does not reload the page, so the client checks for updates at most every 30 minutes. If an old chunk fails to load (`vite:preloadError`) the page reloads once.
 
 ### Install experience (menu)
 
@@ -312,7 +408,7 @@ Kaynak: `supabase/migrations/` (ilk şema: `20261204142112_init_schema.sql`). Ti
 | Ayarlar | `tenant_settings` (tek satır: saat dilimi, varsayılan kapanış saati, varsayılan servis günleri, giriş deneme sınırı, KVKK bağlantısı), `service_days` (gün bazında açık/kapalı istisnası) |
 | Menü içeriği | `categories` (soup, main, side, dessert), `dishes`, `packages`, `package_rules` (kategori başına seçenek sayısı) |
 | Firmalar ve kişiler | `firms` (paket, kontenjan, teslim saati, isteğe bağlı kapanış saati — teslimden önce olmalı, QR token, firma kodu), `profiles` (catering_admin / firm_admin), `firm_admins`, `employees` (soyad + `phone_last4`; tam telefon yok), `login_attempts` |
-| Menü ve seçim | `weekly_menus` (paket × hafta, taslak/yayında), `menu_items`, `selections` (çalışan × gün × kategori tekil) |
+| Menu and selection | `weekly_menus` (package × week, draft/published), `menu_items`, `selections` (unique per employee × day × category; records the package it was chosen from, #151), `app.selection_notices` (choices removed by a menu change, #151) |
 | Landing | `landing_settings`, `landing_slides`, `landing_featured` (yemek ya da özel görsel), `landing_contacts` |
 
 İş kuralları veritabanında (trigger ve fonksiyonlar):
@@ -322,7 +418,7 @@ Kaynak: `supabase/migrations/` (ilk şema: `20261204142112_init_schema.sql`). Ti
 - **Seçim:** Yalnızca aktif çalışan, servis gününde, firmanın kapanış saatinden önce ve yayındaki menüde olan yemeği seçebilir. Bakım için `app.bypass_selection_rules` ayarıyla, yalnızca postgres/service_role atlayabilir.
 - **Menü satırı:** Haftanın içinde olmalı, yemeğin kategorisiyle aynı kategoride durmalı; pasif yemek menüye eklenemez (`dish_inactive`). Pasife alma silme değildir: geçmiş menü satırları ve seçimler kalır, çalışan geçmiş menüde yemeği görmeye devam eder.
 - **Yardımcılar:** `effective_cutoff(firm)`, `is_service_day(day)`, `selection_deadline(firm, day)`, `normalize_name(text)`. Soyad karşılaştırma anahtarı Türkçe karakterden bağımsız.
-- **Raporlar** (security invoker, RLS'e tabi): `daily_portions(day)`, `firm_participation(day)`, `monthly_reconciliation(firm, month)` (#26: servis günü başına seçen = teslim edilen porsiyon, aktif, seçmeyen, kapandı mı; catering admin her firma, yetkili yalnızca kendi firması); görünümler: `employee_login_conflicts`, `employee_last_selection` (çalışan başına son seçim işleminin zamanı; çalışan listesi, #16), `dish_last_used` (yemeğin menüde olduğu en son gün; yemek kütüphanesi kartları).
+- **Reports** (they count only counted selections, › Selections when their basis changes): `daily_portions(day)` and `firm_participation(day)` (security invoker, catering admin only), `monthly_reconciliation(firm, month)` (security definer with an explicit scope check; #26: per service day, employees who chose = portions delivered, active, not chosen, closed or not; catering admin any firm, firm admin only their own); views: `employee_login_conflicts`, `employee_last_selection` (time of each employee's last selection action; employee list, #16), `dish_last_used` (the last day the dish was on a menu; dish library cards).
 - **Çalışan içe aktarma** (#17): Excel tarayıcıda okunur. Telefonun son 4 hanesi istemcide ayrılır (`phoneLast4`); tam numara sunucuya hiç gitmez ve `phone` alanı içeren satır reddedilir. `import_employees(firma, satırlar, dry_run)` önce rapor döner (insert / reactivate / exists / duplicate / invalid / quota_exceeded, gerekirse login_conflict uyarısı). Onaydan sonra aynı satırlar tek çağrıda, tek transaction'da yazılır. Catering admin her firmaya, firma yetkilisi yalnızca kendi firmasına aktarır.
 - **Ayarlar** (#19): `service_calendar(ay)` ayın her günü için açık/kapalı durumunu, kaynağını (varsayılan iş günü ya da gün bazında istisna) ve notu döner; `is_service_day` ile aynı kuralı kullanır. `tenant_settings`, `service_days` ve firmaların ayar kolonlarındaki her değişiklik `settings_audit`'e yazılır: kim, ne zaman, hangi kolon eski/yeni. Kayıt yalnızca catering admin'e okunur, elle yazılamaz. QR token değeri kayda girmez.
 - **Landing publishing** (#28): every change to the landing tables, deletes included, updates `landing_settings.content_changed_at` through a trigger; so does a change to a featured dish's name or image. `landing_status()` returns the last publish time and whether there are unpublished changes. The Publish button calls the Edge Function `publish-landing`: catering admin check, at least 60 s between publishes, build trigger (`trigger.ts`: GitHub `repository_dispatch` `publish-landing`; `PUBLISH_GITHUB_EVENT=workflow_dispatch` for a narrower-permission path; a deploy hook for a Git-connected project; token and URL are function secrets only), then `mark_landing_published()` (service role only): it writes a snapshot of the content to `landing_settings.published_content` together with the publish time; if that fails the function returns 500 `publish_failed` (#29). **Drafts never reach the build** (#29): `landing_content()` (anon) returns only this snapshot, or empty content if nothing was ever published (when the migration ran, an installation that had already published took its current content as the snapshot); the draft `app.landing_draft_content()` is not exposed to the API. Client logos are not part of the snapshot: when the published `show_client_logos` is on, every build reads the currently active firms that have a logo. A featured item carries its image bucket (`image_bucket`: custom image `landing`, library dish `dishes`). `unused_images()` treats images of the published snapshot as in use. Tests: `landing_snapshot.test.sql`.
@@ -390,7 +486,7 @@ Sonuç: yaklaşık 2,4 GB önbellekli + 0,3 GB önbelleksiz trafik; ikisi de kot
 
 Envanter `docs/kvkk/veri-envanteri.md`, kararlar ADR 0002 ve ADR 0004.
 
-- `app.purge_old_data()` her gece pg_cron ile çalışır: 90 günden eski giriş denemeleri, süresi dolmuş oturumlar ve `selection_retention_months` (varsayılan 24) aydan eski seçimler silinir.
-- `anonymize_employee(id)`: yalnızca catering admin. Ad, soyad ve son 4 hane silinir, seçimler kalır; günlük sayılar değişmez.
+- `app.purge_old_data()` runs nightly with pg_cron: it deletes login attempts older than 90 days, expired sessions, selections older than `selection_retention_months` (default 24) and removed-choice notices of past days (#151).
+- `anonymize_employee(id)`: catering admin only. First name, last name and last 4 digits are erased and the employee is deactivated. Final selections stay, so daily counts do not change; open ones are removed like on any deactivation (#151).
 - Only `anonymize_employee` writes `anonymized_at` (#152). API roles have no INSERT or UPDATE privilege on that column (employees uses per-column grants for `anon`/`authenticated`; a new client-writable column needs its own grant). The `employees_anonymized_guard` trigger (BEFORE INSERT and UPDATE, hint `anonymized_readonly`) rejects any other role that sets it, such as `service_role`, and keeps anonymized rows frozen for everyone. Only the owner roles (`postgres`, `supabase_admin`) may insert an anonymized row, which a backup restore needs; on an anonymized row their only allowed change is completing its erasure (`app.repair_anonymized_employees()`, run by the migration and safe after a restore). Clients cannot upsert employees (`id` is insertable, not updatable); bulk writes go through `import_employees`. In `database.types.ts` the columns clients cannot write are `never` for Insert/Update, edited by hand; `database.types.test.ts` fails `pnpm typecheck` if a regeneration drops them.
 - `public_settings()`: oturumsuz çağrılır, menü giriş ekranına aydınlatma metni bağlantısını (`kvkk_url`) verir. Metin anahtarı `menu.privacyNotice`.

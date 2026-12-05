@@ -98,6 +98,7 @@ export function buildWeek(selections: Map<string, Map<number, string>>) {
           category_id,
           dish_id,
         })),
+        removed_selections: [],
       };
     }),
   };

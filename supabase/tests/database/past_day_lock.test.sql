@@ -5,7 +5,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(20);
+select plan(24);
 
 update public.tenant_settings
 set default_workdays = '{1,2,3,4,5}', timezone = 'Europe/Istanbul', selection_retention_months = 24
@@ -67,19 +67,19 @@ set local role authenticated;
 -- Geçmiş gün değiştirilemez
 select throws_ok(
   $$insert into public.service_days (day, is_open) values ((select today - 1 from k), false)$$,
-  'P0001', 'Geçmiş günün servis durumu değiştirilemez', 'dün kapatılamaz');
+  'P0001', 'The service state of a past day cannot change', 'yesterday cannot be closed');
 select throws_ok(
   $$insert into public.service_days (day, is_open) values ((select mon - 2 from k), true)$$,
-  'P0001', 'Geçmiş günün servis durumu değiştirilemez', 'geçmiş Cumartesi açılamaz');
+  'P0001', 'The service state of a past day cannot change', 'a past Saturday cannot be opened');
 select throws_ok(
   $$update public.service_days set is_open = true where day = (select mon - 4 from k)$$,
-  'P0001', 'Geçmiş günün servis durumu değiştirilemez', 'geçmiş istisna tersine çevrilemez');
+  'P0001', 'The service state of a past day cannot change', 'a past exception cannot be reversed');
 select throws_ok(
   $$delete from public.service_days where day = (select mon - 4 from k)$$,
-  'P0001', 'Geçmiş günün servis durumu değiştirilemez', 'geçmiş istisna silinemez (varsayılana dönemez)');
+  'P0001', 'The service state of a past day cannot change', 'a past exception cannot be deleted (back to the default)');
 select throws_ok(
   $$update public.service_days set day = (select mon + 10 from k) where day = (select mon - 4 from k)$$,
-  'P0001', 'Geçmiş günün servis durumu değiştirilemez', 'geçmiş istisna geleceğe taşınamaz');
+  'P0001', 'The service state of a past day cannot change', 'a past exception cannot be moved to the future');
 
 do $$
 declare v text;
@@ -100,22 +100,49 @@ select lives_ok(
 set local app.bypass_past_day = 'on';
 select throws_ok(
   $$insert into public.service_days (day, is_open) values ((select today - 1 from k), false)$$,
-  'P0001', 'Geçmiş günün servis durumu değiştirilemez', 'atlatma ayarı yalnızca bakım rolünde geçerli');
+  'P0001', 'The service state of a past day cannot change', 'the bypass only works for the maintenance roles');
 reset app.bypass_past_day;
 
--- Bugün ve sonrası serbest
+-- Today before its first cutoff can still be closed and reset (#151; the locked side is in selection_basis.test.sql).
+-- Every cutoff, seed firms included, is moved to the end of the day through maintenance, which records no lock.
+reset role;
+set local app.bypass_past_day = 'on';
+update public.firms set cutoff_time = null where cutoff_time is not null;
+update public.tenant_settings set default_cutoff_time = '23:59:59.999999' where id;
+reset app.bypass_past_day;
+set local role authenticated;
 select lives_ok(
-  $$insert into public.service_days (day, is_open) values ((select today from k), false)$$,
-  'bugün kapatılabilir');
+  $$insert into public.service_days (day, is_open) values ((select today from k), false)
+    on conflict (day) do update set is_open = false$$,
+  'today can be closed before its first cutoff');
 select lives_ok(
   $$delete from public.service_days where day = (select today from k)$$,
-  'bugünün istisnası silinebilir');
+  'today can go back to the default before its first cutoff');
+
+-- A firm whose cutoff has passed locks today; deleting that firm (it has no selections) does not unlock it.
+insert into public.firms (id, name, slug, package_id, quota, cutoff_time) values
+  ('00000000-0000-0000-0000-00000000f0e1', 'Erken', 'test-erken', '00000000-0000-0000-0000-00000000a001', 10, '00:00:00');
+select throws_ok(
+  $$insert into public.service_days (day, is_open) values ((select today from k), false)$$,
+  'P0001', null, 'an early firm cutoff locks today');
+delete from public.firms where id = '00000000-0000-0000-0000-00000000f0e1';
+select throws_ok(
+  $$insert into public.service_days (day, is_open) values ((select today from k), false)$$,
+  'P0001', null, 'deleting that firm afterwards does not unlock today');
+
+-- Later days are free.
+select lives_ok(
+  $$insert into public.service_days (day, is_open) values ((select today + 1 from k), false)$$,
+  'tomorrow can be closed');
+select lives_ok(
+  $$delete from public.service_days where day = (select today + 1 from k)$$,
+  'tomorrow''s exception can be removed');
 select lives_ok(
   $$insert into public.service_days (day, is_open) values ((select mon + 20 from k), true)$$,
   'gelecek gün açılabilir');
 select throws_ok(
   $$update public.service_days set day = (select mon - 9 from k) where day = (select mon + 20 from k)$$,
-  'P0001', 'Geçmiş günün servis durumu değiştirilemez', 'gelecek gün geçmişe taşınamaz');
+  'P0001', 'The service state of a past day cannot change', 'a future day cannot be moved into the past');
 
 -- Varsayılan iş günleri: Çarşamba çıkıyor, Cumartesi giriyor
 update public.tenant_settings set default_workdays = '{1,2,4,5,6}' where id;
@@ -144,9 +171,9 @@ select results_eq(
 select ok(public.is_service_day((select mon + 12 from k)), 'gelecek Cumartesi yeni kurala göre açık');
 select ok(not public.is_service_day((select mon + 9 from k)), 'gelecek Çarşamba yeni kurala göre kapalı');
 select is(
-  public.is_service_day((select today from k)),
-  extract(isodow from (select today from k))::smallint = any ('{1,2,4,5,6}'::smallint[]),
-  'bugün yeni kurala uyar');
+  public.is_service_day((select today + 1 from k)),
+  extract(isodow from (select today + 1 from k))::smallint = any ('{1,2,4,5,6}'::smallint[]),
+  'tomorrow follows the new rule');
 
 select * from finish();
 rollback;

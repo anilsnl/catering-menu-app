@@ -119,6 +119,12 @@ describe("kaydetme hatası", () => {
     );
   });
 
+  it("a day whose first cutoff has passed (server lock, #151) has its own message", () => {
+    expect(saveErrorKey({ hint: "day_locked", code: "P0001", message: "x" })).toBe(
+      "admin.settings.calendar.lockedError",
+    );
+  });
+
   it("diğer hatalar genel mesaj", () => {
     expect(saveErrorKey({ hint: "menu_locked", code: "P0001" })).toBe("admin.settings.calendar.saveError");
     expect(saveErrorKey(new Error("ağ"))).toBe("admin.settings.calendar.saveError");

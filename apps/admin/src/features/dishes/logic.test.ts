@@ -122,6 +122,16 @@ describe("deactivation (#80)", () => {
     selections,
   });
 
+  it("counts only the choices of unlocked published days as deleted; a draft day keeps its choices", () => {
+    expect(
+      usageSummary([
+        row("2026-12-08", false, 2),
+        row("2026-12-09", false, 3, false),
+        row("2026-12-07", true, 5),
+      ]),
+    ).toEqual({ rows: 3, selections: 10, locked: 1, removable: 2, removableSelections: 2 });
+  });
+
   it("summarises upcoming usage; only unlocked days are removable", () => {
     expect(
       usageSummary([

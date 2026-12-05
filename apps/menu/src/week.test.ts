@@ -33,6 +33,7 @@ const day = (
     { category_id: 2, dish: dish(`${d}-b`) },
   ],
   selections,
+  removed_selections: [],
 });
 const week: Week = {
   ok: true,
