@@ -7,6 +7,7 @@ import {
   isoDow,
   monthOf,
   parseMonth,
+  saveErrorKey,
   toggleChange,
   type CalendarDay,
 } from "./calendar.ts";
@@ -108,5 +109,19 @@ describe("güne dokununca", () => {
     expect(closed[13]).toEqual({ day: "2026-12-14", is_open: false, source: "override", note: null });
     // Diğer günler aynı nesne kalır
     expect(closed[12]).toBe(DEC[12]);
+  });
+});
+
+describe("kaydetme hatası", () => {
+  it("geçmiş gün (sunucu kilidi, #100) ayrı mesaj", () => {
+    expect(saveErrorKey({ hint: "past_day", code: "P0001", message: "x" })).toBe(
+      "admin.settings.calendar.pastError",
+    );
+  });
+
+  it("diğer hatalar genel mesaj", () => {
+    expect(saveErrorKey({ hint: "menu_locked", code: "P0001" })).toBe("admin.settings.calendar.saveError");
+    expect(saveErrorKey(new Error("ağ"))).toBe("admin.settings.calendar.saveError");
+    expect(saveErrorKey(null)).toBe("admin.settings.calendar.saveError");
   });
 });

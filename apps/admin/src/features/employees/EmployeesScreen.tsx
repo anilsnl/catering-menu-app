@@ -1,4 +1,4 @@
-import { Button, GlassCard, GlassPanel, SearchField, SegmentedControl } from "@cma/ui";
+import { Button, GlassCard, GlassPanel, SearchField, SegmentedControl, useNarrow } from "@cma/ui";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import tenant from "virtual:tenant";
 import { PageHeader } from "../../layout/PageHeader.tsx";
@@ -29,7 +29,7 @@ import {
   type StatusFilter,
 } from "./logic.ts";
 import { QuotaCard } from "./QuotaCard.tsx";
-import { useNarrow } from "./useNarrow.ts";
+
 import { useText } from "./useText.ts";
 
 /** Yüklenen veri hangi firmanın: seçili firma değişince eski veri gösterilmez (yükleniyor). */
