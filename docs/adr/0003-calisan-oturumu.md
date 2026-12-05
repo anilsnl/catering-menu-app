@@ -30,7 +30,8 @@ Bunun bedeli:
 - **Oturum geçerliliği:** Her çağrıda süre, çalışanın ve firmanın aktifliği kontrol edilir. Pasife alma oturumu anında düşürür.
 - **QR:** Giriş `firms.qr_token` ister. QR yenilenince eski QR ile giriş yapılamaz.
 - **Deneme sınırı:** Her ikisi de `tenant_settings`'ten.
-  - (firma, soyad): son başarılı girişten sonraki hatalı denemeler pencere içinde `login_max_attempts`'e ulaşınca `login_lock_minutes` boyunca kilit.
+  - (firm, last name): when failures within the window reach `login_max_attempts`, the key is locked for `login_lock_minutes`.
+  - Amendment (#142): successful logins no longer reset the (firm, last name) count, because every employee with that last name shares the key. A long window also applies: 4 × `login_max_attempts` failures within 24 hours lock the key for up to 24 hours.
   - IP: firma ve soyaddan bağımsız, aynı pencerede 4 katı hata.
   - Kilitliyken deneme yazılmaz; böylece kilit sonsuza kadar uzatılamaz. Paralel istekler için advisory lock kullanılır.
 - **IP:** `cf-connecting-ip` (yoksa X-Forwarded-For'un ilki), `app.config`'teki tenant tuzuyla sha256. Düz IP saklanmaz.
