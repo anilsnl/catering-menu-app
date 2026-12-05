@@ -1,70 +1,104 @@
 # CLAUDE.md
 
-Catering firmaları için tenant başına kurulan menü seçim sistemi. Önce `README.md` ve `knowledge/wiki/index.md` dosyalarını oku.
+Menu-selection system for catering companies, deployed once per tenant. Read `README.md` and
+`knowledge/wiki/index.md` first.
 
-## Çalışma şekli
+## Working agreement
 
-- **Superpowers** bu projede açık (`.claude/settings.json`). Kod öncesi akış: `brainstorming` → `writing-plans` → `executing-plans` / subagent-driven development. Yeni davranış TDD ile yazılır. Planlar `docs/plans/YYYY-MM-DD-<konu>.md` altında commit'lenir.
-- **Issue odaklı.** Her iş bir GitHub issue'suna bağlıdır. Branch adı `<issue-no>-<kisa-ad>`, PR açıklaması `Closes #<no>` içerir. Bir issue'nun kabul kriterleri karşılanmadan "bitti" denmez.
-- **Küçük PR.** Bir PR tek issue'yu kapatır; şema değişikliği ile ön yüz değişikliği mümkünse ayrı PR'lardır.
+- **Language: English for everything code-related** (identifiers, comments, tests, SQL, commits, PRs, issues,
+  technical docs). Turkish only as product content: i18n dictionaries, tenant data, user-facing URL paths and
+  e2e assertions on Turkish UI text. Details and the CI check: `docs/quality-gates.md` › G1.
+- **Quality gates** (`docs/quality-gates.md`): automated checks, language, the engineering review panel and, for UI
+  changes, the UX review panel. Reviewer definitions are in `.claude/agents/`. A PR merges with no open blocker or
+  major finding.
+- **Superpowers** is enabled (`.claude/settings.json`). Before code: `brainstorming` → `writing-plans` →
+  `executing-plans` / subagent-driven development. New behaviour is written test-first (TDD). Plans are committed under
+  `docs/plans/YYYY-MM-DD-<topic>.md`.
+- **Issue-driven.** Every change is tied to a GitHub issue. Branch name `<issue-no>-<short-name>` (English), PR body
+  contains `Closes #<no>`. An issue is not "done" until its acceptance criteria are met.
+- **Small PRs.** One PR closes one issue; schema changes and UI changes go in separate PRs when possible.
 
-## Mimari kurallar (ayrıntı: docs/architecture.md, docs/adr/)
+## Architecture rules (details: docs/architecture.md, docs/adr/)
 
-- Tenant başına ayrı kurulum; tenant'a özel her şey `tenants/<slug>/tenant.json`. Kodda tenant adı, domain ya da renk sabitlenmez.
-- `apps/admin`, `apps/menu`: Vite + React + TS. `apps/landing`: Astro (statik). SSR yok (ADR 0001).
-- Yetki RLS ve Postgres fonksiyonlarıyla veritabanında uygulanır. Ön yüzde gizlemek yetki değildir.
-- Kapanış saati, kontenjan ve giriş deneme sınırı sunucuda kontrol edilir.
-- Secret'lar yalnızca GitHub Environment `tenant-<slug>` içinde. Repoya, `tenant.json`'a ya da istemci bundle'ına service role key girmez.
+- One deployment per tenant; everything tenant-specific lives in `tenants/<slug>/tenant.json`. Never hard-code a tenant
+  name, domain or colour.
+- `apps/admin`, `apps/menu`: Vite + React + TS. `apps/landing`: Astro (static). No SSR (ADR 0001).
+- Authorization is enforced in the database with RLS and Postgres functions. Hiding something in the UI is not
+  authorization.
+- Cutoff time, quota and login attempt limits are checked on the server.
+- Secrets live only in the GitHub Environment `tenant-<slug>`. The service role key never goes into the repo,
+  `tenant.json` or a client bundle.
+- Database errors carry a stable `hint` code; the UI maps it to a dictionary message. Messages raised in SQL are English.
 
-## Çok dil
+## Internationalisation
 
-- Varsayılan `tr`, ikinci dil `en`. Desteklenen diller `tenant.json › i18n.locales`.
-- Arayüzde sabit metin yazılmaz; her metin `packages/i18n` sözlüklerinden gelir (`tr.json` kaynak, `en.json` çeviri).
-- Ekrana özel metinler `packages/i18n/src/locales/features/<uygulama>-<özellik>.<dil>.json` dosyalarına yazılır (`admin-dishes.tr.json`, `menu-…`); ana sözlüğe birleşir, anahtar ezemez; böylece ekranlar paralel geliştirilir. Önek dosyanın hangi uygulamanın paketine gireceğini belirler: admin metinleri telefondaki menü paketine girmez.
-- Çevrilebilir içerik (yemek adı/açıklaması, paket adı, landing metinleri) `jsonb` `*_i18n` kolonlarında tutulur ve varsayılan dile düşer.
-- Tarih, saat ve sayılar `Intl` ile tenant'ın `timezone` değerine göre biçimlenir.
+- Default locale `tr`, second locale `en`. Supported locales: `tenant.json › i18n.locales`.
+- No hard-coded UI text; every string comes from the `packages/i18n` dictionaries (`tr.json` is the source,
+  `en.json` the translation).
+- Screen-specific strings go into `packages/i18n/src/locales/features/<app>-<feature>.<lang>.json`
+  (`admin-dishes.tr.json`, `menu-…`). They merge into the main dictionary and cannot override its keys, so screens can
+  be built in parallel. The prefix decides which app bundle includes the file: admin strings never ship in the menu
+  bundle on phones.
+- Translatable content (dish name/description, package name, landing copy) is stored in `jsonb` `*_i18n` columns and
+  falls back to the default locale.
+- Dates, times and numbers are formatted with `Intl` in the tenant's `timezone`.
 
-## Yeni admin ekranı
+## New admin screen
 
-`apps/admin/src/features/<navKey>/Page.tsx` (varsayılan dışa aktarım) eklenince `navigation.ts`'teki bölümün sayfası olur; `App.tsx`'e dokunulmaz. Ekrana özel bileşenler aynı klasörde; birden fazla ekranda gerekirse `packages/ui`'ya taşınır. Tarayıcı testleri `apps/admin/e2e/<navKey>.spec.ts`; Supabase taklidi testin kendi `page.route` kayıtlarıyla genişletilir (sonra kaydedilen önce eşleşir).
+Adding `apps/admin/src/features/<navKey>/Page.tsx` (default export) makes it the page for that section in
+`navigation.ts`; `App.tsx` is not touched. Screen-specific components live in the same folder; move them to
+`packages/ui` once more than one screen needs them. Browser tests go in `apps/admin/e2e/<navKey>.spec.ts`; extend the
+Supabase mock with the test's own `page.route` handlers (the handler registered last matches first). Keep a
+"screenshots" test per screen: the UX review panel works from it.
 
-## Tasarım
+## Design
 
-Liquid Glass, koyu mod (docs/design.md). Token'lar `packages/ui/src/tokens.css`. Yeni bileşen yazmadan önce `packages/ui`'ya bak. Kontrast en az 4.5:1, dokunma alanı en az 44 px.
+Liquid Glass, dark mode (`docs/design.md`). Tokens: `packages/ui/src/tokens.css`. Check `packages/ui` before writing a
+new component. Contrast at least 4.5:1, touch targets at least 44 px.
 
-## Komutlar
+## Commands
 
 Node 22, pnpm 9 (`corepack enable`).
 
-| Komut | Ne yapar |
+| Command | What it does |
 |---|---|
-| `pnpm i` | Bağımlılıklar |
-| `TENANT=aroma-yemek pnpm dev --filter @cma/admin` | Admin, http://localhost:5173 (`@cma/menu` → 5174, `@cma/landing` → 4321). `TENANT` zorunlu |
-| `TENANT=aroma-yemek pnpm build` | Üç uygulamanın build'i (Turbo); `TENANT` zorunlu |
-| `pnpm tenant:validate` | Tüm `tenants/*/tenant.json` doğrulaması (`--strict`: eksik marka dosyası da hata) |
-| `pnpm check:bundle` | `apps/*/dist` içinde secret izi taraması |
-| `pnpm check:budget` | İlk yük JS boyutu (gzip) uygulamanın bütçesinde mi (`package.json › cma.jsBudgetKb`) |
+| `pnpm i` | Install dependencies |
+| `TENANT=aroma-yemek pnpm dev --filter @cma/admin` | Admin at http://localhost:5173 (`@cma/menu` → 5174, `@cma/landing` → 4321). `TENANT` is required |
+| `TENANT=aroma-yemek pnpm build` | Build all three apps (Turbo); `TENANT` is required |
+| `pnpm tenant:validate` | Validate every `tenants/*/tenant.json` (`--strict`: missing brand files are errors too) |
+| `pnpm check:bundle` | Scan `apps/*/dist` for secrets |
+| `pnpm check:budget` | Initial-load JS size (gzip) within each app's budget (`package.json › cma.jsBudgetKb`) |
+| `pnpm check:language` | English-only gate for lines added since `origin/main` |
 | `pnpm lint` / `pnpm format` | ESLint / Prettier |
-| `pnpm typecheck` | Tüm paketlerde `tsc`, landing'de `astro check` |
-| `pnpm test` | Vitest (paket testleri, tenant şeması, çeviri anahtarları) |
-| `pnpm test:e2e` | Tarayıcı testleri: bileşenler ve uygulamalar (Playwright + axe, kurulu Chrome, Supabase taklit) |
-| `pnpm test:ui` | Yalnızca bileşen testleri |
-| `pnpm ui:preview` | Bileşen önizleme sayfası, http://localhost:6106 |
-| `npx supabase start` / `npx supabase db reset` | Yerel Supabase (Docker gerekir); ayar `supabase/config.jsonc` |
+| `pnpm typecheck` | `tsc` in every package, `astro check` in landing |
+| `pnpm test` | Vitest (package tests, tenant schema, translation keys) |
+| `pnpm test:e2e` | Browser tests for components and apps (Playwright + axe, installed Chrome, mocked Supabase) |
+| `pnpm test:ui` | Component tests only |
+| `pnpm ui:preview` | Component preview page at http://localhost:6106 |
+| `scripts/dev/ux-shots.sh` | Screenshots for the UX review panel (into `.ux-shots/`) |
+| `npx supabase start` / `npx supabase db reset` | Local Supabase (needs Docker); config in `supabase/config.jsonc` |
 
-Paketler kaynak olarak (`src/index.ts`) tüketilir, ayrı build adımı yoktur. TypeScript 5.9'da tutuluyor; TS 7'ye geçiş typescript-eslint ve astro check desteği netleşince.
+Packages are consumed as source (`src/index.ts`); there is no separate build step. TypeScript stays on 5.9; moving to
+TS 7 waits for typescript-eslint and `astro check` support.
 
-## LLM Wiki (proje bilgi tabanı)
+## LLM Wiki (project knowledge base)
 
-Karpathy'nin "LLM Wiki" deseni. Amaç: kararlar, müşteri istekleri ve alan bilgisi her oturumda baştan keşfedilmesin; bir kez işlenip güncel tutulsun.
+Karpathy's "LLM Wiki" pattern: decisions, customer requests and domain knowledge are processed once and kept current
+instead of being rediscovered every session.
 
-- `knowledge/raw/`: **Değişmez kaynaklar.** Müşteri istekleri, toplantı notları, teklif metni, dış dokümanlardan alıntılar. Dosya adı `YYYY-MM-DD-<konu>.md`. Düzenlenmez, yalnızca yenisi eklenir.
-- `knowledge/wiki/`: **LLM'in yazdığı ve bakımını yaptığı sayfalar.** `index.md` (tüm sayfaların bir satırlık özeti), `log.md` (yapılan her işlemin tarihli kaydı), `overview.md`, kavram ve varlık sayfaları, `open-questions.md`.
+- `knowledge/raw/`: **immutable sources.** Customer requests, meeting notes, the proposal, quotes from external
+  documents. File name `YYYY-MM-DD-<topic>.md`. Never edited, only added. Turkish originals are quoted verbatim with an
+  English summary.
+- `knowledge/wiki/`: **pages written and maintained by the LLM**, in English: `index.md` (one-line summary of every
+  page), `log.md` (dated log of every operation), `overview.md`, concept and entity pages, `open-questions.md`.
 
-İşlemler:
+Operations:
 
-1. **Ingest**: `raw/`'a yeni kaynak gelince oku, ilgili wiki sayfalarını güncelle ya da oluştur, çelişkileri `open-questions.md`'ye yaz, `index.md` ve `log.md`'yi güncelle.
-2. **Query**: Proje hakkındaki bir soruyu önce wiki'den cevapla, kaynağı sayfa olarak göster. Kalıcı değeri olan cevabı kullanıcıya sorarak yeni sayfa yap.
-3. **Lint**: Her milestone sonunda kopuk linkleri, eskimiş bilgileri (koddan farklı olanları) ve cevapsız soruları tara; düzelt ve `log.md`'ye yaz.
+1. **Ingest**: when a new source lands in `raw/`, read it, update or create the related wiki pages, record
+   contradictions in `open-questions.md`, update `index.md` and `log.md`.
+2. **Query**: answer project questions from the wiki first and cite the page. Turn answers with lasting value into new
+   pages after asking the owner.
+3. **Lint**: at the end of each milestone, look for broken links, stale facts (where the code differs) and unanswered
+   questions; fix them and record it in `log.md`.
 
-Kod değişikliği wiki'deki bir bilgiyi eskitiyorsa, aynı PR'da wiki de güncellenir.
+If a code change makes a wiki fact stale, update the wiki in the same PR.
