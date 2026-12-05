@@ -6,12 +6,14 @@ import type { FirmRow, PackageOption } from "./api.ts";
 import { CopyRow } from "./CopyRow.tsx";
 import { FirmAdmins } from "./FirmAdmins.tsx";
 import { FirmForm } from "./FirmForm.tsx";
+import { FirmLogo } from "./FirmLogo.tsx";
 import { firmLoginUrl, menuHost, type FirmValue } from "./logic.ts";
 import { QrCode } from "./qr/QrCode.tsx";
 import { useText } from "./useText.ts";
 
 /**
- * Firma detayı (#15): QR (PNG, A4 afiş), giriş adresi ve firma kodu, alanlar, yetkililer, QR'ı yenile.
+ * Firma detayı (#15): QR (PNG, A4 afiş), giriş adresi ve firma kodu, alanlar, logo (#23), yetkililer,
+ * QR'ı yenile.
  * Yeni firmada yalnızca alanlar; QR token ve kod kayıtta sunucuda üretilir.
  */
 export function FirmDetail({
@@ -28,6 +30,7 @@ export function FirmDetail({
   onRotate,
   onAddAdmin,
   onNotice,
+  onLogo,
 }: {
   firm: FirmRow | null;
   packages: readonly PackageOption[];
@@ -42,6 +45,8 @@ export function FirmDetail({
   onRotate: () => void;
   onAddAdmin: () => void;
   onNotice: (message: string) => void;
+  /** Logo seçildi ya da kaldırıldı (`set_firm_logo` başarılı). */
+  onLogo: (key: string | null) => void;
 }) {
   const { t } = useText();
   const form = (
@@ -110,6 +115,10 @@ export function FirmDetail({
         </h3>
         {form}
       </section>
+
+      {tenant.features.coBranding ? (
+        <FirmLogo firmId={firm.id} firmName={firm.name} logoPath={firm.logo_path} onChange={onLogo} />
+      ) : null}
 
       <FirmAdmins firmId={firm.id} admins={admins} onAdd={onAddAdmin} />
 

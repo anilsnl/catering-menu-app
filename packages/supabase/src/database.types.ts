@@ -950,6 +950,20 @@ export type Database = {
       remove_admin: { Args: { p_user_id: string }; Returns: undefined }
       revoke_firm_admin: { Args: { p_firm_id: string; p_user_id: string }; Returns: undefined }
       rotate_firm_qr: { Args: { p_firm_id: string }; Returns: Json }
+      search_employees: {
+        Args: { p_limit?: number; p_offset?: number; p_query: string }
+        Returns: {
+          anonymized_at: string
+          created_at: string
+          firm_id: string
+          firm_name: string
+          first_name: string
+          id: string
+          is_active: boolean
+          last_name: string
+          phone_last4: string
+        }[]
+      }
       selection_deadline: {
         Args: { p_day: string; p_firm_id: string }
         Returns: string
