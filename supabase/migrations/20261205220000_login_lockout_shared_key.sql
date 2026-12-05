@@ -6,6 +6,17 @@
 -- Now: failures are counted in the window regardless of successes, and a second, long window applies
 -- (4x the attempt limit within 24 hours locks the key for up to 24 hours). The trade-off documented in
 -- ADR 0003 stays: a lock affects every employee with that last name in the firm until it expires.
+--
+-- Also (review of #144, CWE-367): the matched employee row is locked FOR SHARE until the login commits.
+-- Without the lock, a login that read the old credentials could commit its session after an admin's change
+-- had already run the session revocation trigger (#144), so the session survived. Two-connection reproduction
+-- (an employee e with last name Kaya and last 4 1001 in firm test-aksoy, QR qr-aksoy; #144 applied):
+--   A: begin; select public.employee_login('test-aksoy', 'qr-aksoy', 'Kaya', '1001');   -- ok, session minted
+--   B: update public.employees set phone_last4 = '9999' where id = e;                  -- now waits for A
+--   A: commit;
+--   B: (returns) select count(*) from app.employee_sessions where employee_id = e;     -- 0 (was 1 without the lock)
+-- And the other order: B: begin; update ... phone_last4 = '9999'; A: employee_login(...) waits; B: commit;
+-- A: returns invalid_credentials (the row is re-checked against its new values).
 
 create or replace function public.employee_login(
   p_firm_slug text,
@@ -105,13 +116,21 @@ begin
 
   -- Match in one query: whether the last name or the 4 digits were wrong is not revealed. A conflict (more than
   -- one match) is also a failure; admins see it in public.employee_login_conflicts.
+  -- FOR SHARE holds the matched rows until this login commits, so a concurrent credential or status change
+  -- either waits for the new session (and its revocation trigger, #144, then deletes it) or commits first (and
+  -- the row is re-checked against its new values here). FOR SHARE cannot be applied to an aggregate, hence the
+  -- subquery.
   if v_firm.id is not null and v_firm.is_active and coalesce(p_last4, '') ~ '^[0-9]{4}$' then
-    select array_agg(e.id) into v_matches
-    from public.employees e
-    where e.firm_id = v_firm.id
-      and e.last_name_key = v_key
-      and e.phone_last4 = p_last4
-      and e.is_active;
+    select array_agg(m.id) into v_matches
+    from (
+      select e.id
+      from public.employees e
+      where e.firm_id = v_firm.id
+        and e.last_name_key = v_key
+        and e.phone_last4 = p_last4
+        and e.is_active
+      for share
+    ) m;
   end if;
 
   insert into public.login_attempts (firm_id, last_name_key, ip_hash, success)
