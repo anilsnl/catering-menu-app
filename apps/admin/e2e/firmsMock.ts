@@ -2,6 +2,7 @@
 // bu kayıtlar fixtures.ts'teki genel taklidin önüne geçer.
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { crc32, deflateSync } from "node:zlib";
 import { randomFirmCode } from "@cma/supabase/firm-code";
 import type { Page, Route } from "@playwright/test";
 import { PEOPLE, SUPABASE } from "./fixtures.ts";
@@ -127,11 +128,59 @@ const wantsObject = (route: Route) =>
 /** PostgREST `id=eq.<id>` süzgeci. */
 const eqId = (url: URL) => url.searchParams.get("id")?.replace(/^eq\./, "") ?? null;
 
+/** Storage'a yüklenen dosya (firma logosu, #23). */
+export type Upload = { path: string; contentType: string; cacheControl: string; body: Buffer };
+
+/**
+ * Bağımlılıksız RGBA PNG logo (`w × h`): solda daire, sağda yazıya benzer iki şerit. `ground` verilirse
+ * opak zemin (kendi zemini olan logo), yoksa saydam.
+ */
+export function logoPng(
+  ink: [number, number, number],
+  { w = 480, h = 160, ground }: { w?: number; h?: number; ground?: [number, number, number] } = {},
+) {
+  const chunk = (type: string, data: Buffer) => {
+    const body = Buffer.concat([Buffer.from(type), data]);
+    const out = Buffer.alloc(8 + data.length + 4);
+    out.writeUInt32BE(data.length, 0);
+    body.copy(out, 4);
+    out.writeUInt32BE(crc32(body), 8 + data.length);
+    return out;
+  };
+  const raw = Buffer.alloc((w * 4 + 1) * h);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const u = x / w;
+      const v = y / h;
+      const circle = (u - 0.17) ** 2 * (w / h) ** 2 + (v - 0.5) ** 2 < 0.37 ** 2;
+      const bar = u > 0.36 && u < 0.95 && ((v > 0.28 && v < 0.45) || (v > 0.57 && v < 0.72 && u < 0.75));
+      const c = circle || bar ? [...ink, 255] : ground ? [...ground, 255] : null;
+      if (c) raw.set(c, y * (w * 4 + 1) + 1 + x * 4);
+    }
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(w, 0);
+  ihdr.writeUInt32BE(h, 4);
+  ihdr.set([8, 6, 0, 0, 0], 8);
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk("IHDR", ihdr),
+    chunk("IDAT", deflateSync(raw)),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
+}
+
+/** PNG boyutu (IHDR). */
+export const pngSize = (b: Buffer) => ({ width: b.readUInt32BE(16), height: b.readUInt32BE(20) });
+
 export type FirmsMock = {
   firms: FirmRow[];
   writes: { method: string; body: Record<string, unknown>; id: string | null }[];
   rotations: string[];
   rpc: { fn: string; body: Record<string, unknown> }[];
+  /** Storage yüklemeleri (`firm-logos/...`); RLS taklidi reddettiklerini içermez. */
+  uploads: Upload[];
+  /** Storage yazmasını reddet (403), ör. bağlantı ya da yetki hatası. */
+  failUpload?: boolean;
   /** Sunucunun bildiği aktif çalışan sayısı (kontenjan tabanı); yarış senaryosu için değiştirilebilir. */
   serverActive: Record<string, number>;
 };
@@ -143,6 +192,7 @@ export async function mockFirms(page: Page, opts: { visibleTo?: string[] } = {})
     writes: [],
     rotations: [],
     rpc: [],
+    uploads: [],
     serverActive: { ...ACTIVE },
   };
   const visible = () =>
@@ -242,7 +292,44 @@ export async function mockFirms(page: Page, opts: { visibleTo?: string[] } = {})
       return route.fulfill({ json: { qr_token: firm.qr_token, short_code: firm.short_code } });
     }
     if (fn === "grant_admin") return route.fulfill({ json: { status: "invite_required" } });
+    if (fn === "set_firm_logo") {
+      // set_firm_logo taklidi: yetki (catering ya da kendi firması), anahtar firmanın klasöründe ve yüklü
+      const firm = visible().find((f) => f.id === body.p_firm_id);
+      if (!firm)
+        return route.fulfill({ status: 403, json: { code: "42501", message: "Bu firmanın logosunu…" } });
+      const key = body.p_key as string | null;
+      if (
+        key !== null &&
+        !mock.uploads.some((u) => u.path.startsWith(`${key}/`) && key.startsWith(`${firm.id}/`))
+      )
+        return route.fulfill({ status: 400, json: { code: "P0001", hint: "logo_not_found", message: "x" } });
+      firm.logo_path = key;
+      return route.fulfill({ status: 204, body: "" });
+    }
     return route.fulfill({ status: 404, json: { message: "yok" } });
+  });
+  // Storage: firma logosu yükleme (RLS taklidi: catering her firma, yetkili yalnızca kendi klasörü)
+  await page.route(`${SUPABASE}/storage/v1/object/firm-logos/**`, async (route) => {
+    const req = route.request();
+    const path = new URL(req.url()).pathname.replace("/storage/v1/object/firm-logos/", "");
+    const folder = path.split("/")[0] ?? "";
+    if (mock.failUpload || !visible().some((f) => f.id === folder))
+      return route.fulfill({ status: 403, json: { statusCode: "403", error: "Unauthorized" } });
+    mock.uploads.push({
+      path,
+      contentType: req.headers()["content-type"] ?? "",
+      cacheControl: req.headers()["cache-control"] ?? "",
+      body: req.postDataBuffer() ?? Buffer.alloc(0),
+    });
+    return route.fulfill({ json: { Key: `firm-logos/${path}`, Id: path } });
+  });
+  // Herkese açık adres: yüklenen dosya olduğu gibi döner (yoksa örnek logo)
+  await page.route(`${SUPABASE}/storage/v1/object/public/firm-logos/**`, (route) => {
+    const path = new URL(route.request().url()).pathname.replace("/storage/v1/object/public/firm-logos/", "");
+    const up = mock.uploads.find((u) => u.path === path);
+    return up
+      ? route.fulfill({ status: 200, contentType: up.contentType, body: up.body })
+      : route.fulfill({ status: 200, contentType: "image/png", body: logoPng([10, 132, 255]) });
   });
   await page.route(`${SUPABASE}/functions/v1/invite-user`, (route) =>
     route.fulfill({ status: 201, json: { user_id: "00000000-0000-0000-0000-0000000000d1" } }),

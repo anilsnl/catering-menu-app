@@ -191,6 +191,8 @@ export type PublicTenant = {
   /** Dosyası henüz eklenmemiş marka görselleri yer almaz (bkz. `missingBrandFiles`). */
   brand: { logo?: string; logoDark?: string; favicon?: string; ogImage?: string; accent: string };
   supabase: { url: string; anonKey: string };
+  /** Özellik anahtarları (gizli değil): ör. `coBranding` kapalıysa menüde firma rozeti çizilmez (#23). */
+  features: TenantConfig["features"];
 };
 
 /**
@@ -214,6 +216,7 @@ export function toPublicTenant(
     domains: { ...t.domains },
     brand,
     supabase: { url: t.supabase.url, anonKey: t.supabase.anonKey },
+    features: { ...t.features },
   };
 }
 

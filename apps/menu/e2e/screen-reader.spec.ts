@@ -1,6 +1,15 @@
 // Ekran okuyucu (VoiceOver, TalkBack) davranışı: duyurular, odak, erişilebilirlik ağacı ve %200+ yakınlaştırma (#65).
 import { hasHorizontalScroll } from "@cma/ui/e2e/axe";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { FIRM, QR, dishName, expect, signedIn, test } from "./fixtures.ts";
+
+/** Catering markasının adı (logonun alternatif metni) tenant.json'dan; kodda tenant adı sabitlenmez. */
+const BRAND = (
+  JSON.parse(
+    readFileSync(fileURLToPath(new URL("../../../tenants/aroma-yemek/tenant.json", import.meta.url)), "utf8"),
+  ) as { name: string }
+).name;
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("cma.locale", "tr"));
@@ -20,7 +29,11 @@ test("giriş formunun erişilebilirlik ağacı", async ({ page }) => {
   await page.goto(`/${FIRM.slug}?q=${QR}`);
   await expect(page.getByRole("main")).toMatchAriaSnapshot(`
     - main:
-      - img "Doğrulanmış firma"
+      - paragraph:
+        - img "${BRAND}"
+      - paragraph:
+        - text: ${FIRM.name} için
+        - img "Doğrulanmış firma"
       - heading "Bugün ne yemek istersin?" [level=1]
       - textbox "Soyad"
       - textbox "Telefonunun son 4 hanesi"
@@ -44,6 +57,9 @@ test.describe("oturum açık", () => {
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await expect(page.getByRole("main")).toMatchAriaSnapshot(`
       - main:
+        - paragraph:
+          - img "${BRAND}"
+        - paragraph: ${FIRM.name} için
         - heading "Bugün" [level=1]
         - 'button "Hesap: Ayşe"'
         - group "Hafta günleri":
