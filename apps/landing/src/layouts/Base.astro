@@ -1,16 +1,25 @@
 ---
 import "@cma/ui/tokens.css";
+import "../styles/landing.css";
 import tenant, { accentStyle } from "virtual:tenant";
+import { alternates, ogLocale, pathFor, serializeJsonLd } from "../lib/seo.ts";
 
 interface Props {
   lang: string;
   title: string;
+  description: string;
+  /** Mutlak adres (Open Graph görseli) */
+  image?: string | null;
+  jsonLd?: unknown;
 }
-const { lang, title } = Astro.props;
+const { lang, title, description, image, jsonLd } = Astro.props;
+const { defaultLocale, locales } = tenant.i18n;
 
-/** Dilin kök yolu: varsayılan dil `/`, diğerleri `/<dil>/`. */
-const pathFor = (l: string) => (l === tenant.i18n.defaultLocale ? "/" : `/${l}/`);
-const href = (path: string) => (Astro.site ? new URL(path, Astro.site).href : path);
+const site = Astro.site?.href ?? `https://${tenant.domains.root}/`;
+const canonical = new URL(pathFor(lang, defaultLocale), site).href;
+const alts = alternates(site, locales, defaultLocale);
+const abs = (path: string | undefined) => (path ? new URL(path, site).href : undefined);
+const ogImage = image ?? abs(tenant.brand.ogImage) ?? abs(tenant.brand.logo);
 ---
 
 <html lang={lang}>
@@ -18,15 +27,22 @@ const href = (path: string) => (Astro.site ? new URL(path, Astro.site).href : pa
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="dark" />
-    <title>{title} · {tenant.name}</title>
-    <link rel="canonical" href={href(pathFor(lang))} />
-    {
-      tenant.i18n.locales.length > 1 &&
-        tenant.i18n.locales.map((l) => <link rel="alternate" hreflang={l} href={href(pathFor(l))} />)
-    }
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    {alts.map((a) => <link rel="alternate" hreflang={a.hreflang} href={a.href} />)}
     {tenant.brand.favicon && <link rel="icon" href={tenant.brand.favicon} />}
-    {tenant.brand.ogImage && <meta property="og:image" content={tenant.brand.ogImage} />}
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content={tenant.name} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:locale" content={ogLocale(lang)} />
+    {locales.filter((l) => l !== lang).map((l) => <meta property="og:locale:alternate" content={ogLocale(l)} />)}
+    {ogImage && <meta property="og:image" content={ogImage} />}
+    <meta name="twitter:card" content={ogImage ? "summary_large_image" : "summary"} />
     <style is:inline set:html={accentStyle} />
+    {jsonLd ? <script is:inline type="application/ld+json" set:html={serializeJsonLd(jsonLd)} /> : null}
   </head>
   <body>
     <slot />

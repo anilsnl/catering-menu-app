@@ -1,0 +1,154 @@
+{
+  "published_at": "2026-12-05T10:05:00Z",
+  "settings": {
+    "slogan_i18n": {
+      "tr": "Kurumsal yemek hizmeti",
+      "en": "Corporate catering"
+    },
+    "whatsapp_phone": "+905321234567",
+    "whatsapp_message_i18n": {
+      "tr": "Merhaba, yemek hizmetiniz hakkında bilgi almak istiyorum.",
+      "en": "Hello, I would like information about your catering service."
+    },
+    "address": "Merkez Mah. Örnek Sk. No 1, Kağıthane / İstanbul",
+    "map_url": "https://maps.app.goo.gl/ornek",
+    "opening_hours_i18n": {
+      "tr": "Hafta içi 08.00–18.00",
+      "en": "Weekdays 08:00–18:00"
+    },
+    "show_client_logos": true
+  },
+  "slides": [
+    {
+      "image_path": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "title_i18n": {
+        "tr": "Her gün taze, her gün ev lezzeti",
+        "en": "Fresh every day, homemade every day"
+      },
+      "subtitle_i18n": {
+        "tr": "Firmanıza özel paketlerle kurumsal toplu yemek hizmeti.",
+        "en": "Corporate catering with packages tailored to your company."
+      }
+    },
+    {
+      "image_path": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "title_i18n": {
+        "tr": "Menünüzü çalışanlarınız seçsin",
+        "en": "Let your team choose the menu"
+      },
+      "subtitle_i18n": {
+        "tr": "QR ile giriş, günlük menüden her kategoriden bir seçim.",
+        "en": "QR login, one pick per category from the daily menu."
+      }
+    },
+    {
+      "image_path": "cccccccccccccccccccccccccccccccc-jpg",
+      "title_i18n": {
+        "tr": "Şefimizin haftalık seçkisi",
+        "en": "Our chef’s weekly selection"
+      },
+      "subtitle_i18n": {
+        "tr": "Mevsim ürünleriyle hazırlanan değişen menüler."
+      }
+    },
+    {
+      "image_path": "dddddddddddddddddddddddddddddddd",
+      "title_i18n": {
+        "tr": "Diyet ve vejetaryen seçenekler"
+      },
+      "subtitle_i18n": {
+        "tr": "Her pakette, her gün.",
+        "en": "In every package, every day."
+      }
+    }
+  ],
+  "featured": [
+    {
+      "image_path": "11111111111111111111111111111111",
+      "image_bucket": "dishes",
+      "title_i18n": {
+        "tr": "Hünkâr beğendi"
+      },
+      "subtitle_i18n": {
+        "tr": "Ana yemek",
+        "en": "Main course"
+      },
+      "tags": []
+    },
+    {
+      "image_path": "22222222222222222222222222222222",
+      "image_bucket": "dishes",
+      "title_i18n": {
+        "tr": "Fırında levrek",
+        "en": "Oven-baked sea bass"
+      },
+      "subtitle_i18n": {
+        "tr": "Ana yemek",
+        "en": "Main course"
+      },
+      "tags": []
+    },
+    {
+      "image_path": "33333333333333333333333333333333",
+      "image_bucket": "dishes",
+      "title_i18n": {
+        "tr": "Mercimek çorbası",
+        "en": "Red lentil soup"
+      },
+      "subtitle_i18n": {
+        "tr": "Çorba · vejetaryen",
+        "en": "Soup · vegetarian"
+      },
+      "tags": ["vegetarian"]
+    },
+    {
+      "image_path": "44444444444444444444444444444444-jpg",
+      "image_bucket": "landing",
+      "title_i18n": {
+        "tr": "Şef tabağı",
+        "en": "Chef’s plate"
+      },
+      "subtitle_i18n": {
+        "tr": "Tatlı",
+        "en": "Dessert"
+      },
+      "tags": []
+    }
+  ],
+  "contacts": [
+    {
+      "full_name": "Ayşe Yılmaz",
+      "title_i18n": {
+        "tr": "Genel Müdür",
+        "en": "General Manager"
+      },
+      "phone": "+905321112233",
+      "email": "ayse@ornek.com",
+      "show_whatsapp": true
+    },
+    {
+      "full_name": "Mehmet Demir",
+      "title_i18n": {
+        "tr": "Satış",
+        "en": "Sales"
+      },
+      "phone": "+902125550102",
+      "email": "mehmet@ornek.com",
+      "show_whatsapp": false
+    }
+  ],
+  "clients": [
+    {
+      "name": "Aksoy Lojistik",
+      "logo_path": "00000000-0000-0000-0000-00000000f001/55555555555555555555555555555555"
+    },
+    {
+      "name": "Nova Yazılım",
+      "logo_path": "00000000-0000-0000-0000-00000000f002/66666666666666666666666666666666-png"
+    },
+    {
+      "name": "Kuzey Mimarlık",
+      "logo_path": "00000000-0000-0000-0000-00000000f003/77777777777777777777777777777777"
+    }
+  ]
+}

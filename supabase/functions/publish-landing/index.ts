@@ -1,4 +1,5 @@
-// #28 Landing'i yayınla: landing build'ini tetikler, başarılıysa yayın zamanını yazar. Yalnızca catering admin.
+// #28 Landing'i yayınla: landing build'ini tetikler, başarılıysa yayın kopyasını ve zamanını yazar (#29).
+// Yalnızca catering admin.
 // Tetikleme yolu (#30, open-questions 15): GitHub workflow_dispatch → deploy-tenant (yalnızca landing);
 // Cloudflare deploy hook'u tanımlıysa o. Token ve hook URL'si yalnızca function secret'ı; istemciye gitmez.
 //
@@ -77,10 +78,14 @@ Deno.serve(async (req) => {
     return json(origin, 502, { error: 'deploy_hook_failed' });
   }
 
+  // Yayın kopyası (#29): build `landing_content()` ile yalnızca bu kopyayı okur. Build'in o adıma
+  // gelmesi tetiklemeden sonra en az birkaç on saniye sürdüğü için kopya ondan önce yazılmış olur.
   const { data: publishedAt, error: markError } = await admin.rpc('mark_landing_published');
   if (markError) {
-    // Build başladı ama zaman yazılamadı: kullanıcıya başarı, loga hata.
-    console.error('publish-landing: yayın zamanı yazılamadı', markError.message);
+    // Build başladı ama kopya yazılamadı: build önceki yayını yeniden basar (zararsız). Kullanıcı
+    // tekrar dener; yayın zamanı yazılmadığı için 60 sn beklemesi gerekmez.
+    console.error('publish-landing: yayın kopyası yazılamadı', markError.message);
+    return json(origin, 500, { error: 'publish_failed' });
   }
   return json(origin, 202, { ok: true, published_at: publishedAt ?? new Date().toISOString() });
 });
