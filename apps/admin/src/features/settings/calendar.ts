@@ -107,3 +107,9 @@ export function applyToggle(
     return { ...d, is_open: change.is_open, source: "override" };
   });
 }
+
+/** Gün kaydedilemedi: sunucu geçmiş günü reddettiyse (#100) ayrı mesaj, değilse genel mesaj. */
+export function saveErrorKey(error: unknown): string {
+  const hint = (error as { hint?: string | null } | null)?.hint;
+  return hint === "past_day" ? "admin.settings.calendar.pastError" : "admin.settings.calendar.saveError";
+}
