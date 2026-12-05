@@ -1,11 +1,12 @@
 -- #144 Employee sessions are revoked when credentials or status change, when the firm is deactivated and when an
--- admin signs the employee out; credential changes are audited without storing their values.
+-- admin signs the employee out. Credential changes, sign-outs and anonymization are audited without storing
+-- personal data, and anonymization removes the employee's earlier audit entries.
 -- Run with `npx supabase test db` (CI: #9).
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(35);
+select plan(44);
 
 -- SQLSTATE and hint of calls that are expected to fail, by case.
 create temp table h (name text primary key, state text, hint text);
@@ -22,10 +23,12 @@ insert into public.packages (id, name_i18n) values ('00000000-0000-0000-0000-000
 insert into public.firms (id, name, slug, package_id, quota) values
   ('00000000-0000-0000-0000-00000000f001', 'Aksoy Lojistik', 'test-aksoy', '00000000-0000-0000-0000-00000000a001', 20),
   ('00000000-0000-0000-0000-00000000f002', 'Bereket Tekstil', 'test-bereket', '00000000-0000-0000-0000-00000000a001', 20),
-  ('00000000-0000-0000-0000-00000000f003', 'Ceylan Gida', 'test-ceylan', '00000000-0000-0000-0000-00000000a001', 20);
--- The firm admin manages f001 only; f002 is another firm.
+  ('00000000-0000-0000-0000-00000000f003', 'Ceylan Gida', 'test-ceylan', '00000000-0000-0000-0000-00000000a001', 20),
+  ('00000000-0000-0000-0000-00000000f004', 'Deniz Gida', 'test-deniz', '00000000-0000-0000-0000-00000000a001', 20);
+-- The firm admin manages f001 and f004; f002 is another firm.
 insert into public.firm_admins (user_id, firm_id) values
-  ('00000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-00000000f001');
+  ('00000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-00000000f001'),
+  ('00000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-00000000f004');
 insert into public.employees (id, firm_id, first_name, last_name, phone_last4) values
   ('00000000-0000-0000-0000-00000000e001', '00000000-0000-0000-0000-00000000f001', 'Mehmet', 'Kaya', '1001'),
   ('00000000-0000-0000-0000-00000000e002', '00000000-0000-0000-0000-00000000f001', 'Ayse', 'Demir', '1002'),
@@ -35,14 +38,19 @@ insert into public.employees (id, firm_id, first_name, last_name, phone_last4) v
   ('00000000-0000-0000-0000-00000000e006', '00000000-0000-0000-0000-00000000f001', 'Kerem', 'Ozturk', '1006'),
   ('00000000-0000-0000-0000-00000000e007', '00000000-0000-0000-0000-00000000f002', 'Selin', 'Arslan', '1007'),
   ('00000000-0000-0000-0000-00000000e008', '00000000-0000-0000-0000-00000000f003', 'Burak', 'Koc', '1008'),
-  ('00000000-0000-0000-0000-00000000e009', '00000000-0000-0000-0000-00000000f001', 'Deniz', 'Sahin', '1009');
+  ('00000000-0000-0000-0000-00000000e009', '00000000-0000-0000-0000-00000000f001', 'Deniz', 'Sahin', '1009'),
+  ('00000000-0000-0000-0000-00000000e010', '00000000-0000-0000-0000-00000000f001', 'Ece', 'Kurt', '1010'),
+  ('00000000-0000-0000-0000-00000000e011', '00000000-0000-0000-0000-00000000f001', 'Onur', 'Polat', '1011');
 
 -- One session per employee (two for e009). Only the token's sha256 is stored, as employee_login does.
 create temp table tok (employee_id uuid, token text);
 grant select on tok to public;
 insert into tok
 select ('00000000-0000-0000-0000-00000000e00' || g)::uuid, repeat(g::text, 64) from generate_series(1, 9) g;
-insert into tok values ('00000000-0000-0000-0000-00000000e009', repeat('a', 64));
+insert into tok values
+  ('00000000-0000-0000-0000-00000000e009', repeat('a', 64)),
+  ('00000000-0000-0000-0000-00000000e010', repeat('b', 64)),
+  ('00000000-0000-0000-0000-00000000e011', repeat('c', 64));
 insert into app.employee_sessions (token_hash, employee_id, firm_id, expires_at)
 select sha256(convert_to(t.token, 'UTF8')), t.employee_id, e.firm_id, now() + interval '1 day'
 from tok t join public.employees e on e.id = t.employee_id;
@@ -62,7 +70,7 @@ select throws_ok($$select public.sign_out_employee('00000000-0000-0000-0000-0000
 reset role;
 
 -- ---------------------------------------------------------------------------
--- Firm admin, own firm: credential and status changes through the employees table
+-- Firm admin, own firms: credential and status changes through the employees table
 -- ---------------------------------------------------------------------------
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000b1","role":"authenticated"}';
@@ -83,6 +91,10 @@ update public.employees set is_active = true where id = '00000000-0000-0000-0000
 update public.employees set first_name = 'Zehra' where id = '00000000-0000-0000-0000-00000000e005';
 select is((select count(*)::int from sess where employee_id = '00000000-0000-0000-0000-00000000e005'), 1,
   'changing only the first name keeps the sessions');
+
+update public.employees set firm_id = '00000000-0000-0000-0000-00000000f004' where id = '00000000-0000-0000-0000-00000000e010';
+select is((select count(*)::int from sess where employee_id = '00000000-0000-0000-0000-00000000e010'), 0,
+  'a firm admin moving an employee between two of their own firms deletes the sessions');
 
 -- Another firm's employee is invisible under RLS: the update touches no row and no session.
 update public.employees set last_name = 'Aslan' where id = '00000000-0000-0000-0000-00000000e007';
@@ -188,6 +200,29 @@ select is((select count(*)::int from sess where employee_id = '00000000-0000-000
 reset role;
 
 -- ---------------------------------------------------------------------------
+-- service_role: no user, so no admin scope; on this path the actor comes from app.actor
+-- ---------------------------------------------------------------------------
+set local role service_role;
+set local request.jwt.claims = '{}';
+set local app.actor = '00000000-0000-0000-0000-0000000000a1';
+do $$
+declare s text; v text;
+begin
+  perform public.sign_out_employee('00000000-0000-0000-0000-00000000e011');
+exception when others then
+  get stacked diagnostics s = returned_sqlstate, v = pg_exception_hint;
+  insert into h values ('service_role', s, v);
+end;
+$$;
+select results_eq($$select state, hint from h where name = 'service_role'$$,
+  $$values ('42501'::text, 'forbidden'::text)$$, 'the service role cannot call sign_out_employee');
+update public.employees set last_name = 'Polatkan' where id = '00000000-0000-0000-0000-00000000e011';
+select is((select count(*)::int from sess where employee_id = '00000000-0000-0000-0000-00000000e011'), 0,
+  'a service role change of the last name deletes the sessions');
+set local app.actor = '';
+reset role;
+
+-- ---------------------------------------------------------------------------
 -- Audit: who changed which credential and when; the values are never stored
 -- ---------------------------------------------------------------------------
 select results_eq(
@@ -206,14 +241,37 @@ select results_eq(
   $$values ('00000000-0000-0000-0000-0000000000a1'::uuid,
             '{"firm_id": {"old": "00000000-0000-0000-0000-00000000f001", "new": "00000000-0000-0000-0000-00000000f002"}}'::jsonb)$$,
   'a firm change is recorded with the old and new firm');
+select results_eq(
+  $$select actor, changes from public.settings_audit
+    where table_name = 'employees' and row_key = '00000000-0000-0000-0000-00000000e010'$$,
+  $$values ('00000000-0000-0000-0000-0000000000b1'::uuid,
+            '{"firm_id": {"old": "00000000-0000-0000-0000-00000000f001", "new": "00000000-0000-0000-0000-00000000f004"}}'::jsonb)$$,
+  'a firm admin''s move between their own firms is recorded with the firm admin as actor');
+select results_eq(
+  $$select actor, changes from public.settings_audit
+    where table_name = 'employees' and row_key = '00000000-0000-0000-0000-00000000e011'$$,
+  $$values ('00000000-0000-0000-0000-0000000000a1'::uuid, '{"last_name": {}}'::jsonb)$$,
+  'on the service role path the actor is app.actor (app.current_actor(), not auth.uid())');
 select is_empty(
   $$select 1 from public.settings_audit where table_name = 'employees'
     and row_key in ('00000000-0000-0000-0000-00000000e003', '00000000-0000-0000-0000-00000000e005')$$,
   'status and first name changes are not credential changes and are not audited');
+
+-- Sign-outs: one entry per call that ended sessions (the no-op call and the forbidden calls leave none).
+select results_eq(
+  $$select actor, action, changes from public.settings_audit
+    where table_name = 'employees' and row_key = '00000000-0000-0000-0000-00000000e009'$$,
+  $$values ('00000000-0000-0000-0000-0000000000b1'::uuid, 'update'::text, '{"sessions": {"old": 2, "new": 0}}'::jsonb)$$,
+  'a firm admin''s sign-out is recorded with the actor and the number of sessions ended');
+select results_eq(
+  $$select actor, changes from public.settings_audit
+    where table_name = 'employees' and row_key = '00000000-0000-0000-0000-00000000e007'$$,
+  $$values ('00000000-0000-0000-0000-0000000000a1'::uuid, '{"sessions": {"old": 1, "new": 0}}'::jsonb)$$,
+  'the catering admin''s sign-out is recorded; the update blocked by RLS left no entry');
 select is_empty(
   $$select 1 from public.settings_audit where table_name = 'employees'
-    and row_key = '00000000-0000-0000-0000-00000000e007'$$,
-  'an update blocked by RLS leaves no audit entry');
+    and row_key = '00000000-0000-0000-0000-00000000e006'$$,
+  'a forbidden sign-out leaves no audit entry');
 
 -- ---------------------------------------------------------------------------
 -- Maintenance (postgres, no user): the same rules apply; the actor is empty
@@ -228,19 +286,38 @@ select results_eq(
   $$values (null::uuid, '{"phone_last4": {}}'::jsonb)$$,
   'a maintenance change is audited with an empty actor');
 
--- Anonymization (which also changes the last name and last 4) still deletes the sessions and is audited.
+-- ---------------------------------------------------------------------------
+-- Anonymization (KVKK): sessions deleted, earlier audit entries removed, one anonymization entry kept
+-- ---------------------------------------------------------------------------
+-- e002 signed in again with the new last 4 digits; its audit history holds the earlier change.
+insert into app.employee_sessions (token_hash, employee_id, firm_id, expires_at)
+values (sha256(convert_to(repeat('d', 64), 'UTF8')), '00000000-0000-0000-0000-00000000e002',
+        '00000000-0000-0000-0000-00000000f001', now() + interval '1 day');
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
-select lives_ok($$select public.anonymize_employee('00000000-0000-0000-0000-00000000e005')$$,
-  'the catering admin can still anonymize an employee');
+select lives_ok($$select public.anonymize_employee('00000000-0000-0000-0000-00000000e002')$$,
+  'the catering admin anonymizes an employee');
 reset role;
-select is((select count(*)::int from sess where employee_id = '00000000-0000-0000-0000-00000000e005'), 0,
+select is((select count(*)::int from sess where employee_id = '00000000-0000-0000-0000-00000000e002'), 0,
   'anonymization deletes the sessions');
 select results_eq(
-  $$select actor, changes from public.settings_audit
-    where table_name = 'employees' and row_key = '00000000-0000-0000-0000-00000000e005'$$,
-  $$values ('00000000-0000-0000-0000-0000000000a1'::uuid, '{"last_name": {}, "phone_last4": {}}'::jsonb)$$,
-  'anonymization is audited without the erased values');
+  $$select actor, action, changes - 'anonymized_at' = '{}'::jsonb,
+           changes #> '{anonymized_at,old}' = 'null'::jsonb, changes #> '{anonymized_at,new}' is not null
+    from public.settings_audit
+    where table_name = 'employees' and row_key = '00000000-0000-0000-0000-00000000e002'$$,
+  $$values ('00000000-0000-0000-0000-0000000000a1'::uuid, 'update'::text, true, true, true)$$,
+  'only one distinct anonymization entry (who, when) remains; the earlier credential entry is removed');
+select is((select count(*)::int from public.settings_audit
+           where table_name = 'employees' and row_key = '00000000-0000-0000-0000-00000000e001'), 1,
+  'other employees'' audit entries are kept');
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
+select public.anonymize_employee('00000000-0000-0000-0000-00000000e002');
+reset role;
+select is((select count(*)::int from public.settings_audit
+           where table_name = 'employees' and row_key = '00000000-0000-0000-0000-00000000e002'), 1,
+  'anonymizing again is a no-op and keeps the anonymization entry');
 
 select * from finish();
 rollback;

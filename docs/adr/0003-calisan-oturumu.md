@@ -28,7 +28,7 @@ Bunun bedeli:
 
 - **Token:** 32 bayt rastgele değer, hex. İstemci saklar; veritabanında yalnızca sha256 özeti tutulur (`app.employee_sessions`). Süre 14 saat; "bu cihazda hatırla" ile 30 gün.
 - **Oturum geçerliliği:** Her çağrıda süre, çalışanın ve firmanın aktifliği kontrol edilir. Pasife alma oturumu anında düşürür.
-  - Amendment (#144): revocation is permanent. Deactivating an employee, changing their `last_name`, `phone_last4` or `firm_id`, or deactivating their firm deletes the session rows, so reactivation does not revive old tokens. Admins can end every session of an employee with `sign_out_employee(id)` (employees RLS scope). Credential changes are recorded in `settings_audit` without their values.
+  - Amendment (#144): revocation is permanent. Deactivating an employee, changing their `last_name`, `phone_last4` or `firm_id`, or deactivating their firm deletes the session rows, so reactivation does not revive old tokens. Admins can end every session of an employee with `sign_out_employee(id)` (employees RLS scope). Credential changes and sign-outs are recorded in `settings_audit` without the credential values. `employee_login` locks the matched employee row until it commits (#142), so a login in flight cannot slip a session past a revocation.
 - **QR:** Giriş `firms.qr_token` ister. QR yenilenince eski QR ile giriş yapılamaz.
 - **Deneme sınırı:** Her ikisi de `tenant_settings`'ten.
   - (firma, soyad): son başarılı girişten sonraki hatalı denemeler pencere içinde `login_max_attempts`'e ulaşınca `login_lock_minutes` boyunca kilit.

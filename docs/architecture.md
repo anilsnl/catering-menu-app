@@ -289,9 +289,13 @@ Ayrıntı ve gerekçe: ADR 0003 (özel JWT yerine veritabanı RPC'leri).
 
 Session revocation (#144):
 
-- An employee's sessions are deleted when the employee is deactivated or their `last_name`, `phone_last4` or `firm_id` changes (trigger `employees_revoke_sessions`), and a firm's sessions when the firm is deactivated (`firms_revoke_sessions`). The rows are gone, so reactivation does not revive old tokens.
+- An employee's sessions are deleted when the employee is deactivated or their `last_name`, `phone_last4` or `firm_id` changes (trigger `employees_revoke_sessions`), and a firm's sessions when the firm is deactivated (`firms_revoke_sessions`). The rows are gone, so reactivation does not revive old tokens. `employee_login` holds the matched employee row `FOR SHARE` until it commits (#142), so a change made while a login is in flight either waits for it and then revokes the new session, or commits first and the login fails.
 - `sign_out_employee(id)` deletes every session of one employee and returns how many. Scope as the employees RLS policy: catering admin any employee, firm admin employees of their own firms. Errors: 42501 `forbidden` (no admin role), `not_found` (no such employee in the caller's scope; another firm's employee is not distinguished from a missing one). The admin "Sign out" action is a separate UI change.
-- Credential changes are recorded in `settings_audit` (`table_name` = `employees`, `row_key` = employee id, actor as in admin management): `firm_id` with old and new value, `last_name` and `phone_last4` as `{}` (changed, value withheld), because the audit is kept indefinitely and holds no employee personal data.
+- `settings_audit` entries per employee (`table_name` = `employees`, `row_key` = employee id, `action` = `update`, actor from `app.current_actor()` as in admin management), written by trigger `employees_audit` and by `sign_out_employee`:
+  - credential change: `firm_id` with old and new value; `last_name` and `phone_last4` as `{}` (changed, value withheld: the old values are credentials, and the audit holds no names or digits);
+  - admin sign-out that ended sessions: `{"sessions": {"old": <count>, "new": 0}}`;
+  - anonymization: `{"anonymized_at": {"old": null, "new": <time>}}`.
+- Retention (KVKK): the entries link an employee id to firms and dates, so `anonymize_employee` deletes them and only the anonymization entry (who, when) remains. Until the UI change, the Settings change log shows these entries in its generic form.
 
 Soyad + 4 hane tahmin edilebilir bir anahtar. Bu yüzden firma, soyad ve IP başına deneme sınırı ile geçici kilit zorunludur.
 
