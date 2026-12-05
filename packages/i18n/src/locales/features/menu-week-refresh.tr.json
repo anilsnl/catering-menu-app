@@ -1,0 +1,8 @@
+{
+  "menu": {
+    "weekRefresh": {
+      "checking": "Bağlantı koptu. Seçimin kontrol ediliyor…",
+      "unconfirmed": "Bağlantı kurulamadı; seçimin kaydedilip kaydedilmediği doğrulanamadı. Bağlantın gelince yeniden seç."
+    }
+  }
+}
