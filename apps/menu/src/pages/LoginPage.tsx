@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { loadMenu } from "../menu/load.ts";
 import { employeeLogin, firmLoginInfo, sessions, type FirmLoginInfo } from "../api.ts";
-import { FirmBadge } from "../components/FirmBadge.tsx";
+import { FirmBadge } from "../components/Brand.tsx";
 import { MenuLayout } from "../components/MenuLayout.tsx";
 import { installMoment } from "../pwa/state.ts";
 import { formatCountdown, takeQrFromUrl } from "../session.ts";
@@ -197,7 +197,7 @@ function FirmLogin({ slug }: { slug: string }) {
 
   return (
     <MenuLayout title={t("menu.title")}>
-      <FirmBadge firm={info.firm} />
+      <FirmBadge firm={info.firm} verified />
       <GlassCard className="menu-card" padding="lg">
         <h1 ref={titleRef} className="menu-title" tabIndex={-1}>
           {t("menu.title")}

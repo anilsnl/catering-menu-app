@@ -213,6 +213,7 @@ export default function FirmsPage() {
         }}
         onAddAdmin={() => setDialog("addAdmin")}
         onNotice={setPanelNotice}
+        onLogo={(key) => firm && updateFirm({ ...firm, logo_path: key })}
       />
     ) : null;
   const eyebrow = firm ? (packageName.get(firm.package_id) ?? "") : t("admin.firms.newEyebrow");
