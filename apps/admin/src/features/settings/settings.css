@@ -1,0 +1,372 @@
+/* Ayarlar (#19). Tasarım: tuval "AdminAyarlar". Renk ve ölçüler yalnızca @cma/ui token'larından. */
+
+.set-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  align-items: start;
+  gap: var(--space-5);
+}
+.set-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-width: 0;
+}
+.set-card--audit {
+  grid-column: 1 / -1;
+}
+.set-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-5);
+}
+
+.set-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.set-card-title {
+  margin: 0;
+  font: var(--text-title);
+}
+.set-card-intro {
+  margin-top: 2px;
+  font: var(--text-subhead);
+}
+.set-subtitle {
+  margin: 0;
+  padding: 0;
+  font: var(--text-headline);
+}
+
+/* Ay seçici: ‹ Aralık 2026 › */
+.set-month {
+  display: inline-flex;
+  align-items: center;
+  border: var(--glass-border);
+  border-radius: var(--radius-pill);
+  background: var(--fill);
+}
+.set-month__label {
+  min-width: 8.5em;
+  padding: 0 var(--space-1);
+  font: var(--text-body-strong);
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* Durum ve hata satırları: boşken yer kaplamaz, canlı bölge ağaçta kalır */
+.set-status,
+.set-error {
+  margin: 0;
+  font: var(--text-subhead);
+}
+.set-status {
+  color: var(--tone-success);
+}
+.set-error {
+  color: var(--tone-danger);
+}
+.set-status:empty,
+.set-error:empty {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.set-inline-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--tone-danger);
+}
+.set-inline-error p {
+  margin: 0;
+}
+
+/* ---------- Takvim ---------- */
+.set-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.set-grid__dow {
+  color: var(--label-secondary);
+  font: var(--text-caption);
+  text-align: center;
+}
+.set-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  min-height: 64px;
+  padding: var(--space-1) 2px;
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-sm);
+  background: var(--fill-subtle);
+  color: var(--label);
+  font: inherit;
+  cursor: pointer;
+  transition:
+    background var(--transition),
+    border-color var(--transition);
+}
+.set-day--open {
+  background: var(--tone-success-soft);
+}
+.set-day--differs {
+  border: 2px solid var(--tone-warning);
+}
+.set-day:not(:disabled):hover {
+  border-color: var(--label-secondary);
+}
+.set-day--differs:not(:disabled):hover {
+  border-color: var(--tone-warning);
+}
+.set-day:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+.set-day[aria-busy="true"] {
+  cursor: progress;
+}
+.set-day:disabled {
+  color: var(--label-disabled);
+  cursor: default;
+}
+.set-day__num {
+  font: var(--text-headline);
+  font-variant-numeric: tabular-nums;
+}
+.set-day--today .set-day__num {
+  color: var(--accent-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.set-day__tag {
+  max-width: 100%;
+  min-height: 1.35em;
+  overflow: hidden;
+  color: var(--label-secondary);
+  font: var(--text-caption);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.set-day--open .set-day__tag {
+  color: var(--tone-success);
+}
+.set-day:disabled .set-day__tag {
+  color: var(--label-disabled);
+}
+
+.set-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  color: var(--label-secondary);
+  font: var(--text-subhead);
+  list-style: none;
+}
+.set-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.set-legend__swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 4px;
+}
+.set-legend__swatch--open {
+  background: var(--tone-success-soft);
+  box-shadow: inset 0 0 0 1px var(--tone-success);
+}
+.set-legend__swatch--closed {
+  background: var(--fill-strong);
+}
+.set-legend__swatch--differs {
+  border: 2px solid var(--tone-warning);
+}
+
+/* İstisnalar: not ve varsayılana dönüş */
+.set-overrides {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--separator);
+}
+.set-ovr-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.set-ovr {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--fill-subtle);
+}
+.set-ovr__head {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.set-ovr__date {
+  font: var(--text-body-strong);
+}
+.set-ovr__note {
+  display: flex;
+  flex: 1 1 280px;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.set-ovr__note .cma-field {
+  flex: 1 1 180px;
+}
+
+/* ---------- Formlar ---------- */
+.set-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.set-workdays {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.set-workdays__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+/* Tasarımdaki gibi: seçili gün açık zemin, seçili olmayan gri kapsül */
+.set-workdays__chips .cma-chip {
+  min-width: 52px;
+  justify-content: center;
+  background: var(--fill);
+}
+.set-workdays__chips .cma-chip[aria-pressed="true"] {
+  background: var(--label);
+  box-shadow: none;
+  color: var(--bg);
+}
+.set-fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-4) 0 0;
+  border: 0;
+  border-top: 1px solid var(--separator);
+}
+.set-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: var(--space-3);
+}
+.set-note {
+  font: var(--text-subhead);
+}
+.set-save {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+/* ---------- Değişiklik kaydı ---------- */
+.set-log {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.set-log__item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--separator);
+}
+.set-log__item:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.set-log__summary {
+  margin: 0;
+  font: var(--text-body-strong);
+  overflow-wrap: anywhere;
+}
+.set-log__by {
+  font: var(--text-subhead);
+}
+.set-log__fields {
+  margin: var(--space-1) 0 0;
+  padding: 0;
+  font: var(--text-subhead);
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+.set-log__label {
+  color: var(--label-secondary);
+}
+.set-log__old {
+  color: var(--label-secondary);
+  text-decoration: line-through;
+}
+.set-log__new {
+  font-weight: 600;
+}
+.set-log__more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+}
+
+@media (max-width: 1100px) {
+  .set-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 720px) {
+  .set-card {
+    padding: var(--space-4) var(--space-3);
+  }
+  .set-card--calendar {
+    padding-inline: var(--space-2);
+  }
+  .set-grid {
+    gap: var(--space-1);
+  }
+  .set-day {
+    min-height: 56px;
+  }
+}

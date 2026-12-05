@@ -163,6 +163,13 @@ QR okutamayan cihazlar için afişin altında elle yazılan kısa kod (`7Q4-X9M`
 - **Mutfak dökümü:** sayfa 1 üretim özeti (yemek × firma, ara toplamlar, alerjenler yemek adının altında, "hazır" kutuları); sayfa 2+ paketleme listesi. Tablolar akışlı; firma satırı ve sütun başlıkları `thead`'de, sayfa bölününce tekrar basılır. Siyah-beyaz yazıcıya göre: renge anlam yok.
 - **Kutu etiketleri:** `features/selections/labels.ts › LABEL_TEMPLATE` (2×10, 105×29,7 mm, 3,5 mm güvenli alan); sayfalar açıkça çizilir, sayfa sayısı kesin. Başlangıç konumundan önceki hücreler boş; firma ayırıcı yeni satırın solundan başlar. Ad "SOYAD Ad", sığmazsa adlar baş harfe, sonra küçük punto, son çare "…". Yemek adları ve etiket tarihi tenant'ın varsayılan dilinde; alerjen yok. Sonraki basımın başlangıcı bu tarayıcıda saklanır (`localStorage`); basım geçmişi tutulmuyor (açık soru 26). Şablonun ayarlardan değiştirilmesi #19.
 
+## Ayarlar ekranı (#19)
+
+- `/ayarlar?ay=YYYY-MM`, yalnızca catering yöneticisi. Ekran `apps/admin/src/features/settings/`.
+- **Servis takvimi** `service_calendar(ay)`'dan. Güne dokununca istek hemen gider (iyimser, hata olursa geri alınır): yeni durum varsayılan iş günüyle aynıysa `service_days` satırı silinir, değilse `upsert`. Böylece varsayılan iş günleri sonradan değişince eski satırlar günü sabitlemez. Varsayılandan farklı gün turuncu çerçeveli; not ve "varsayılana döndür" takvimin altındaki istisnalar listesinde. Geçmiş günler arayüzde değiştirilemez (mutabakatta teslim edilmiş gün listeden düşmesin; sunucu kuralı değil, open-questions #26).
+- **Varsayılanlar** (iş günleri, kapanış saati, hatalı giriş sınırı, kilit süresi) ve **KVKK** (aydınlatma metni bağlantısı yalnızca `https://`, seçim saklama süresi): `tenant_settings`'e yalnızca değişen kolonlar yazılır. Kapanış saati ve servis günü kuralları her çağrıda okunur (`selection_deadline`, `is_service_day`); menü uygulamasının geri sayımı ve sunucu kontrolü yeni değeri hemen kullanır (`settings_rules.test.sql`).
+- **Değişiklik kaydı** `settings_audit`, sayfa başı 20 (`id < son`). Kişi adları `admin_users()`'tan, kaldırılmış kişinin adı kaydın kendi `profiles` satırından; yapan boşsa "Sistem". `profiles` ve `firm_admins` satırları cümleye çevrilir ("Serap Aksoy, Nova Yazılım firmasına yetkili olarak eklendi"), firma ve paket adları `firms` / `packages`'tan. Çeviri: `features/settings/audit.ts`.
+
 ## Güvenlik başlıkları
 
 Vite SPA'larının build'i Cloudflare Pages için `_headers` ve `_redirects` yazar (`@cma/config/headers`, `tenantPlugin`):
