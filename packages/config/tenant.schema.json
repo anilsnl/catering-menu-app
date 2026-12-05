@@ -118,6 +118,35 @@
         "accent": {
           "type": "string",
           "pattern": "^#[0-9A-Fa-f]{6}$"
+        },
+        "appIcons": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "PWA icons (square PNG, paths relative to tenants/<slug>/): manifest and iOS home screen. Sizes are checked at build time. Without them the app cannot be installed; tenant:validate --strict fails.",
+          "required": [
+            "any192",
+            "any512",
+            "maskable512",
+            "appleTouch"
+          ],
+          "properties": {
+            "any192": {
+              "type": "string",
+              "description": "192×192, purpose any"
+            },
+            "any512": {
+              "type": "string",
+              "description": "512×512, purpose any"
+            },
+            "maskable512": {
+              "type": "string",
+              "description": "512×512, purpose maskable: full-bleed square background, content inside the central 80% circle"
+            },
+            "appleTouch": {
+              "type": "string",
+              "description": "180×180, no transparency (iOS renders transparent pixels black)"
+            }
+          }
         }
       }
     },

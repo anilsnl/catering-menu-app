@@ -69,7 +69,8 @@ Supabase mock with the test's own `page.route` handlers (the handler registered 
 
 ## Design
 
-Liquid Glass, dark mode (`docs/design.md`). Tokens: `packages/ui/src/tokens.css`. Check `packages/ui` before writing a
+The Claude Design canvas is the visual source of truth (`docs/design.md` › Design canvas): every UI change updates its
+artboards in the same issue. Liquid Glass, dark mode (`docs/design.md`). Tokens: `packages/ui/src/tokens.css`. Check `packages/ui` before writing a
 new component. Contrast at least 4.5:1, touch targets at least 44 px.
 
 ## Commands

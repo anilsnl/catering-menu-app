@@ -6,9 +6,11 @@ import { loadMenu } from "../menu/load.ts";
 import { employeeLogin, firmLoginInfo, sessions, type FirmLoginInfo } from "../api.ts";
 import { FirmBadge } from "../components/Brand.tsx";
 import { MenuLayout } from "../components/MenuLayout.tsx";
+import { installMoment } from "../pwa/state.ts";
 import { formatCountdown, takeQrFromUrl } from "../session.ts";
+import { FirmCodeForm } from "./FirmCodeForm.tsx";
 
-/** Adresteki QR token'ı cihazda saklar ve adresten siler; yoksa önceden saklananı kullanır. */
+/** Stores the QR token from the address on the device and removes it from the address; else the stored one. */
 function resolveQr(slug: string): string | null {
   const { qr, rest } = takeQrFromUrl(window.location.search);
   if (qr) {
@@ -18,7 +20,7 @@ function resolveQr(slug: string): string | null {
   return qr ?? sessions.qr(slug);
 }
 
-/** Yalnızca https bağlantı gösterilir (yöneticinin girdiği adres `javascript:` olamaz). */
+/** Only https links are shown (an address entered by an admin cannot be `javascript:`). */
 const safeUrl = (url: string | null | undefined) => {
   try {
     return url && new URL(url).protocol === "https:" ? url : undefined;
@@ -30,11 +32,19 @@ const safeUrl = (url: string | null | undefined) => {
 type FirmState = { key: string; result: FirmLoginInfo | "error" };
 type LoginError = "invalid" | "network" | null;
 
+/** One sign-in page per firm: another firm in the address starts over with that firm's token. */
 export function LoginPage() {
+  const slug = (useParams().firmSlug ?? "").toLowerCase();
+  return <FirmLogin key={slug} slug={slug} />;
+}
+
+function FirmLogin({ slug }: { slug: string }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const slug = (useParams().firmSlug ?? "").toLowerCase();
-  const [qr] = useState(() => resolveQr(slug));
+  const [qr, setQr] = useState(() => resolveQr(slug));
+  /** The firm code was accepted on this page: focus moves to the sign-in heading once it renders. */
+  const focusTitle = useRef(false);
+  const titleRef = useRef<HTMLHeadingElement>(null);
   const [attempt, setAttempt] = useState(0);
   const [firm, setFirm] = useState<FirmState | null>(null);
 
@@ -44,13 +54,14 @@ export function LoginPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<LoginError>(null);
   const [lockedUntil, setLockedUntil] = useState<number | null>(null);
-  /** Kilidin başladığı andaki süre (saniye): ekran okuyucuya bir kez okunur. */
+  /** Lock duration (seconds) when the lock started: read out to screen readers once. */
   const [lockedFor, setLockedFor] = useState<number | null>(null);
   const [now, setNow] = useState(() => Date.now());
 
   const firmKey = `${slug}|${qr}|${attempt}`;
-  const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
+    // No token on this device (first launch of an iOS home screen app, cleared storage): nothing to check
+    if (!qr) return;
     const ctrl = new AbortController();
     firmLoginInfo(slug, qr, ctrl.signal)
       .then((result) => setFirm({ key: firmKey, result }))
@@ -58,13 +69,13 @@ export function LoginPage() {
     return () => ctrl.abort();
   }, [slug, qr, firmKey]);
 
-  // Menü ekranı parçası giriş yazılırken arka planda iner
+  // The menu screen chunk downloads in the background while the user types
   useEffect(() => {
     const id = window.setTimeout(() => void loadMenu(), 1500);
     return () => window.clearTimeout(id);
   }, []);
 
-  // Kilit geri sayımı: saniyede bir
+  // Lock countdown: once per second
   useEffect(() => {
     if (!lockedUntil) return;
     const id = window.setInterval(() => setNow(Date.now()), 1000);
@@ -73,13 +84,23 @@ export function LoginPage() {
 
   const info = firm?.key === firmKey ? firm.result : null;
   const resolved = info !== null;
-  // "Retry" replaces the error card with the loading state and then the form (or the error again): move focus to
-  // the heading of the view that appears instead of leaving it on <body> (WCAG 2.4.3).
+  // A new lookup (firm code entered here, or "retry" after a failure) replaces the view: once it is shown, move
+  // focus to its heading instead of leaving it on <body> (WCAG 2.4.3).
   useEffect(() => {
-    if (attempt > 0 && resolved) heading.current?.focus();
-  }, [attempt, resolved]);
+    if (!resolved || !focusTitle.current) return;
+    focusTitle.current = false;
+    titleRef.current?.focus();
+  }, [resolved]);
 
   if (sessions.load(slug)) return <Navigate to={`/${slug}/menu`} replace />;
+
+  /** Firm code entered on this page: the token is stored on the device and never enters the address. */
+  function onFirmFound(foundSlug: string, token: string) {
+    sessions.saveQr(foundSlug, token);
+    if (foundSlug !== slug) return void navigate(`/${encodeURIComponent(foundSlug)}`);
+    focusTitle.current = true;
+    setQr(token);
+  }
 
   const remaining = lockedUntil ? Math.max(0, (lockedUntil - now) / 1000) : 0;
   const locked = remaining > 0;
@@ -97,6 +118,7 @@ export function LoginPage() {
           { token: r.token, expiresAt: r.expires_at, firstName: r.employee.first_name, firm: r.firm },
           remember,
         );
+        installMoment();
         navigate(`/${slug}/menu`, { replace: true });
         return;
       }
@@ -108,11 +130,23 @@ export function LoginPage() {
         setError("invalid");
       }
     } catch {
-      // Ağ ya da sunucu hatası (RpcError): bilgiler yanlış değil, bağlantı sorunu
+      // Network or server error (RpcError): the details are not wrong, the connection is
       setError("network");
     } finally {
       setBusy(false);
     }
+  }
+
+  if (!qr) {
+    return (
+      <MenuLayout title={t("menu.pwa.verify.title")}>
+        <GlassCard className="menu-card" padding="lg">
+          <h1 className="menu-title">{t("menu.pwa.verify.title")}</h1>
+          <p className="secondary">{t("menu.pwa.verify.body")}</p>
+          <FirmCodeForm intro={false} onFound={onFirmFound} />
+        </GlassCard>
+      </MenuLayout>
+    );
   }
 
   if (info === null) {
@@ -135,25 +169,34 @@ export function LoginPage() {
     return (
       <MenuLayout title={title}>
         <GlassCard className="menu-card" padding="lg">
-          <h1 ref={heading} tabIndex={-1} className="menu-title">
+          <h1 ref={titleRef} className="menu-title" tabIndex={-1}>
             {title}
           </h1>
           {info === "error" ? (
-            <Button onClick={() => setAttempt((a) => a + 1)}>{t("common.retry")}</Button>
+            <Button
+              onClick={() => {
+                focusTitle.current = true;
+                setAttempt((a) => a + 1);
+              }}
+            >
+              {t("common.retry")}
+            </Button>
           ) : (
             <p className="secondary">
               {info.error === "inactive" ? t("menu.firm.inactiveBody") : t("menu.firm.invalidBody")}
             </p>
           )}
+          {/* The QR was renewed or mistyped: the code on the poster recovers in place (also in the installed app) */}
+          {info !== "error" && info.error === "invalid" ? <FirmCodeForm onFound={onFirmFound} /> : null}
         </GlassCard>
       </MenuLayout>
     );
   }
 
-  const ready = lastName.trim().length >= 2 && digits.length === 4 && !locked && !busy;
+  const canSubmit = lastName.trim().length >= 2 && digits.length === 4 && !locked && !busy;
   const kvkk = safeUrl(info.kvkk_url);
-  // Kilitte ekran okuyucuya bir kez, kilidin başındaki süreyle duyurulur; görünen sayaç saniyede
-  // bir güncellenir ama canlı bölgede değildir (her saniye okunmasın).
+  // While locked, screen readers hear the message once with the initial duration; the visible countdown
+  // updates every second but is not in a live region (so it is not read out every second).
   const lockMessage = (seconds: number) => t("menu.login.locked", { time: formatCountdown(seconds) });
   const message = locked
     ? null
@@ -167,7 +210,7 @@ export function LoginPage() {
     <MenuLayout title={t("menu.title")}>
       <FirmBadge firm={info.firm} verified />
       <GlassCard className="menu-card" padding="lg">
-        <h1 ref={heading} tabIndex={-1} className="menu-title">
+        <h1 ref={titleRef} className="menu-title" tabIndex={-1}>
           {t("menu.title")}
         </h1>
         <form className="menu-form" onSubmit={(e) => void submit(e)} noValidate>
@@ -200,7 +243,7 @@ export function LoginPage() {
               {message}
             </p>
           ) : null}
-          <Button type="submit" variant="primary" size="lg" block disabled={!ready}>
+          <Button type="submit" variant="primary" size="lg" block disabled={!canSubmit}>
             {t("menu.login.submit")}
           </Button>
         </form>

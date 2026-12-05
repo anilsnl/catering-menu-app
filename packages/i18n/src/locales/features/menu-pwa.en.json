@@ -1,0 +1,45 @@
+{
+  "menu": {
+    "pwa": {
+      "card": {
+        "title": "Use it like an app",
+        "body": "Add the menu to your home screen; it opens straight to the {{firm}} sign-in.",
+        "bodyNoFirm": "Add the menu to your home screen; it opens straight to your company's sign-in.",
+        "install": "Install",
+        "later": "Not now"
+      },
+      "ios": {
+        "title": "Add to Home Screen",
+        "intro": "On iPhone, in two steps:",
+        "step1": "In Safari, tap the Share icon.",
+        "step1Hint": "On iOS 26, first tap the ••• button next to the address bar, then Share.",
+        "step2": "Choose “Add to Home Screen”, then tap “Add”.",
+        "step2Hint": "If you don't see it, scroll down the list.",
+        "addToHome": "Add to Home Screen",
+        "done": "Done"
+      },
+      "webview": {
+        "title": "Open in your browser",
+        "androidBody": "This page opened inside another app. To add it to your home screen, open it in Chrome.",
+        "openChrome": "Open in Chrome",
+        "iosBody": "This page opened inside another app. To add it to your home screen, choose “Open in Safari” from the ••• menu, or copy the link and paste it into Safari.",
+        "copy": "Copy link",
+        "copied": "Link copied. Open Safari and paste it into the address bar.",
+        "copyFailed": "The link couldn't be copied."
+      },
+      "offline": {
+        "title": "No connection",
+        "body": "This screen closes on its own when you're back online. Selections aren't saved while offline.",
+        "retry": "Try again"
+      },
+      "update": {
+        "ready": "A new version of the app is ready.",
+        "reload": "Reload"
+      },
+      "verify": {
+        "title": "Verify your company",
+        "body": "This is the first time you're opening the menu on this device. Type the 6-character code printed under your company's QR poster once."
+      }
+    }
+  }
+}
