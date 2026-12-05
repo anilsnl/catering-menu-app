@@ -153,9 +153,11 @@ select is(
 select throws_like(
   $$update public.firms set short_code = 'AAAAAA' where id = '00000000-0000-0000-0000-00000000f003'$$,
   '%doğrudan değiştirilemez%', 'kod QR yenilenmeden doğrudan değiştirilemez');
+-- A rotation is audited as {"qr_token": {}} (#144); the token value itself is never stored.
 select is(
-  (select count(*) from public.settings_audit where table_name = 'firms' and changes ? 'qr_token'), 0::bigint,
-  'QR token değeri değişiklik kaydına girmez');
+  (select count(*) from public.settings_audit
+   where table_name = 'firms' and changes ? 'qr_token' and changes -> 'qr_token' <> '{}'::jsonb), 0::bigint,
+  'the QR token value never enters the audit');
 
 reset role;
 select ok(has_function_privilege('anon', 'public.firm_code_login(text)', 'execute'), 'anon koddan adresi çözebilir');
