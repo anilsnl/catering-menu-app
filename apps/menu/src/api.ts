@@ -53,8 +53,8 @@ export const employeeLogin = (args: {
 export const employeeLogout = (token: string) => rpc<{ ok: boolean }>("employee_logout", { p_token: token });
 
 /** The published week of the firm's package and the employee's selections. The server rounds the day to its Monday. */
-export const employeeWeek = (token: string, day: string) =>
-  rpc<EmployeeWeekResult>("employee_week", { p_token: token, p_week_start: day });
+export const employeeWeek = (token: string, day: string, signal?: AbortSignal) =>
+  rpc<EmployeeWeekResult>("employee_week", { p_token: token, p_week_start: day }, { signal });
 
 /** Make, change or remove (`dishId` null) a selection. Cutoff, service day, week and menu are checked on the server. */
 export const employeeSelect = (token: string, day: string, categoryId: number, dishId: string | null) =>

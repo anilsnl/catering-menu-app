@@ -175,7 +175,7 @@ for (const [name, reject, message] of [
     await expect(choose).toBeFocused();
     await expect(choose).toBeEnabled();
     // Nothing is written behind the modal, where it would be inert and covered.
-    await expect(page.locator(".menu-live")).toBeEmpty();
+    await expect(page.locator(".menu-live[role=alert]")).toBeEmpty();
     expect(axeSummary(await axe(page))).toEqual([]);
   });
 }
@@ -205,7 +205,7 @@ for (const [hint, message, focused, gone] of [
     await sheet.getByRole("button", { name: "Bunu seç" }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
     // The sheet cannot stay, so its message is announced on the page and focus lands somewhere meaningful.
-    await expect(page.locator(".menu-live")).toHaveText(message);
+    await expect(page.locator(".menu-live[role=alert]")).toHaveText(message);
     await expect(page.getByRole("heading", { name: focused, exact: true })).toBeFocused();
     await expect(page).not.toHaveURL(/yemek=/);
     expect(axeSummary(await axe(page))).toEqual([]);

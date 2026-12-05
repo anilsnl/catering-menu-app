@@ -195,6 +195,11 @@
   color: var(--tone-danger);
   font: var(--text-subhead);
 }
+.menu-live--neutral {
+  margin: 0;
+  background: var(--tone-neutral-soft);
+  color: var(--tone-neutral);
+}
 
 .menu-category {
   display: flex;
@@ -402,6 +407,9 @@
   color: var(--label-secondary);
   font: var(--text-subhead);
   text-align: center;
+}
+.menu-detail__note:empty {
+  margin: 0;
 }
 .menu-detail__others-title {
   margin: 0 0 var(--space-2);

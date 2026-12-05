@@ -16,9 +16,10 @@ import { CateringBrand, FirmBadge } from "../components/Brand.tsx";
 import { AccountSheet } from "./AccountSheet.tsx";
 import { DishCard, dishImage } from "./DishCard.tsx";
 import { DishDetail } from "./DishDetail.tsx";
+import { selectErrorKey } from "./selectError.ts";
 import { useNow } from "./useNow.ts";
 import { useText } from "./useText.ts";
-import { useWeek, type SelectError } from "./WeekProvider.tsx";
+import { useWeek } from "./WeekProvider.tsx";
 
 function ClockIcon() {
   return (
@@ -46,18 +47,19 @@ function OnMount({ run }: { run: () => void }) {
 
 /** Günlük seçim ekranı (#21) ve yemek detayı (#22, `?yemek=`). */
 export function MenuPage() {
-  const { state, session, select, reload } = useWeek();
+  const { state, session, error, checking, select, reload } = useWeek();
   const { t, text, fmt, weekdayShort, weekdayLong } = useText();
   const now = useNow();
   const navigate = useNavigate();
   const location = useLocation();
   const [params, setParams] = useSearchParams();
   const [accountOpen, setAccountOpen] = useState(false);
-  /** Last failed choice made on the page itself; the dish sheet shows its own errors. */
-  const [error, setError] = useState<SelectError | null>(null);
-  /** Last failed choice made in the dish sheet, in case the reload that follows removes the sheet's dish. */
-  const sheetFailure = useRef<{ dishId: string; categoryId: number; error: SelectError } | null>(null);
-  /** Element to focus once `?yemek=` is gone (the sheet's opener no longer exists). */
+  /**
+   * The dish whose sheet made the last choice. While that sheet is open, the choice's error and "checking" status are
+   * shown inside it, because the page behind the modal is inert (#119); once it closes they show on the page.
+   */
+  const [sheetChoice, setSheetChoice] = useState<{ dishId: string; categoryId: number } | null>(null);
+  /** Element to focus once `?yemek=` is gone and the sheet's opener no longer exists. */
   const focusAfterDetail = useRef<string | null>(null);
   const today = tenantToday(now, tenant.timezone);
 
@@ -169,22 +171,13 @@ export function MenuPage() {
     if ((location.state as { detail?: boolean } | null)?.detail) navigate(-1);
     else setParams({ gun: day.day }, { replace: true });
   };
-  const chooseInDetail = async (categoryId: number, id: string) => {
-    const result = await select(day.day, categoryId, id);
-    sheetFailure.current =
-      result.saved || !result.error ? null : { dishId: id, categoryId, error: result.error };
-    return result;
-  };
-  // `?yemek=` names a dish that is not (or no longer) on this day: a stale link, or the reload after a rejected
-  // choice removed it while its sheet was open. Drop the parameter. In the second case the sheet and its message are
-  // gone, so show the message on the page and focus the dish's category (or the page heading).
+  const resultInSheet = detailId !== null && detailCategory !== undefined && sheetChoice?.dishId === detailId;
+  // `?yemek=` names a dish that is not (or no longer) on this day: a stale link, or the refetch after a rejected
+  // choice removed it while its sheet was open. Drop the parameter. In the second case the sheet's opener is gone
+  // too: the error now shows on the page, so focus the dish's category (or the page heading) instead of <body>.
   const detailGone = () => {
-    const failure = sheetFailure.current?.dishId === detailId ? sheetFailure.current : null;
-    sheetFailure.current = null;
-    if (failure) {
-      setError(failure.error);
-      focusAfterDetail.current = `kategori-${failure.categoryId}`;
-    }
+    if (sheetChoice?.dishId === detailId && error)
+      focusAfterDetail.current = `kategori-${sheetChoice.categoryId}`;
     closeDetail();
   };
 
@@ -208,9 +201,13 @@ export function MenuPage() {
         )}
       </div>
 
+      {/* Always mounted; empty while an open dish sheet shows the result of its own choice. */}
       <div className="menu-live" role="alert">
-        {error ? t(`menu.errors.${error}`) : null}
+        {error && !resultInSheet ? t(selectErrorKey(error)) : null}
       </div>
+      <p className="menu-live menu-live--neutral" role="status">
+        {checking && !resultInSheet ? t("menu.weekRefresh.checking") : null}
+      </p>
 
       {day.items.length === 0 ? (
         <GlassCard className="menu-card" padding="lg">
@@ -244,10 +241,8 @@ export function MenuPage() {
                     selected={chosen === dish.id}
                     disabled={!open}
                     onSelect={() => {
-                      setError(null);
-                      void select(day.day, c.id, dish.id).then((r) =>
-                        setError(r.saved ? null : (r.error ?? null)),
-                      );
+                      setSheetChoice(null);
+                      void select(day.day, c.id, dish.id);
                     }}
                     detailHref={`?gun=${day.day}&yemek=${dish.id}`}
                   />
@@ -297,7 +292,12 @@ export function MenuPage() {
           dishId={detailId}
           now={now}
           onShow={(id) => setParams({ gun: day.day, yemek: id }, { replace: true, state: location.state })}
-          onChoose={(id) => chooseInDetail(detailCategory.id, id)}
+          onChoose={(id) => {
+            setSheetChoice({ dishId: id, categoryId: detailCategory.id });
+            return select(day.day, detailCategory.id, id);
+          }}
+          error={resultInSheet ? error : null}
+          checking={resultInSheet && checking}
           onClose={closeDetail}
         />
       ) : detailId ? (
