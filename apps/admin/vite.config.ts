@@ -4,7 +4,7 @@ import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
 // TENANT=<slug> zorunlu: tenants/<slug>/tenant.json → virtual:tenant, başlık, favicon, --accent
-// PWA (#24): tabletlere kurulabilir; service worker yalnızca kabuk ve ilk yük (diğer parçalar istendikçe)
+// PWA (#24): installable on tablets; the service worker precaches the shell and initial load (other chunks on use)
 export default defineConfig({
   plugins: [
     tenantPlugin({

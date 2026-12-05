@@ -109,19 +109,19 @@ describe("tenantPlugin", () => {
 });
 
 describe("tenantPlugin({ pwa })", () => {
-  const pwa = { precache: "all" as const, dynamicManifest: true, description: () => "Açıklama" };
+  const pwa = { precache: "all" as const, dynamicManifest: true, description: () => "Description" };
   const HTML =
     '<html><head><script type="module" crossorigin src="/assets/index-A1.js"></script></head></html>';
-  /** generateBundle'ı (post) çalıştırır; çıkan dosyalar ad → içerik. */
+  /** Runs generateBundle (post); returns emitted files as name → content. */
   function emit(p: Plugin, bundle: Record<string, unknown>) {
     const out: Record<string, string> = {};
     const h = p.generateBundle as { handler: Hook; order?: string };
-    expect(h.order).toBe("post"); // index.html (vite:build-html) bundle'a girdikten sonra
+    expect(h.order).toBe("post"); // after index.html (vite:build-html) is in the bundle
     h.handler.call(
       {
         ...ctx,
         emitFile: (f: { fileName: string; source: string | Uint8Array }) =>
-          (out[f.fileName] = typeof f.source === "string" ? f.source : `<${f.source.length} bayt>`),
+          (out[f.fileName] = typeof f.source === "string" ? f.source : `<${f.source.length} bytes>`),
       },
       {},
       bundle,
@@ -134,7 +134,7 @@ describe("tenantPlugin({ pwa })", () => {
     "assets/menu-B2.js": { type: "chunk", fileName: "assets/menu-B2.js", code: "console.log(2)" },
   });
 
-  it("index.html'e manifest, tema rengi ve iOS etiketlerini ekler", () => {
+  it("adds the manifest, theme color and iOS tags to index.html", () => {
     const p = tenantPlugin({ env, repoRoot, pwa });
     call(p, "config", {}, build);
     const out = call(p, "transformIndexHtml", "<html><head></head></html>") as { tags: Tags };
@@ -145,13 +145,13 @@ describe("tenantPlugin({ pwa })", () => {
     expect(find("name", "apple-mobile-web-app-title")?.content).toBe("Aroma Yemek");
   });
 
-  it("manifest.webmanifest (tenant adı, ikonlar) ve sw.js (sürüm + dosya listesi) yazar", () => {
+  it("emits manifest.webmanifest (tenant name, icons) and sw.js (version + file list)", () => {
     const p = tenantPlugin({ env, repoRoot, pwa });
     call(p, "config", {}, build);
     const out = emit(p, bundle());
     const manifest = JSON.parse(out["manifest.webmanifest"]!);
     expect(manifest).toMatchObject({ name: "Aroma Yemek", start_url: "/", display: "standalone" });
-    expect(manifest.description).toBe("Açıklama");
+    expect(manifest.description).toBe("Description");
     expect(manifest.icons.map((i: { sizes: string; purpose: string }) => `${i.sizes} ${i.purpose}`)).toEqual([
       "192x192 any",
       "512x512 any",
@@ -174,7 +174,7 @@ describe("tenantPlugin({ pwa })", () => {
     expect(out["_headers"]).toContain("/sw.js\n  Cache-Control: no-cache");
   });
 
-  it("içerik değişince sw.js sürümü değişir", () => {
+  it("changes the sw.js version when content changes", () => {
     const p = tenantPlugin({ env, repoRoot, pwa });
     call(p, "config", {}, build);
     const version = (b: Record<string, unknown>) => /VERSION = "(\w+)"/.exec(emit(p, b)["sw.js"]!)![1];
@@ -193,7 +193,7 @@ describe("tenantPlugin({ pwa })", () => {
     expect(manifest.icons).toHaveLength(3);
   });
 
-  it("yanlış boyutlu ikonla build durur", () => {
+  it("fails the build on an icon of the wrong size", () => {
     const root = fixture(true);
     const icons = loadTenant("aroma-yemek", repoRoot).brand.appIcons!;
     for (const rel of Object.values(icons)) {
@@ -204,7 +204,7 @@ describe("tenantPlugin({ pwa })", () => {
     expect(() => call(p, "config", {}, build)).toThrow(/any192.*192×192/s);
   });
 
-  it("pwa seçeneği yoksa manifest ve service worker yazmaz, CSP'de blob: yok", () => {
+  it("emits no manifest or service worker without the pwa option, and no blob: in the CSP", () => {
     const p = tenantPlugin({ env, repoRoot: fixture(false) });
     call(p, "config", {}, build);
     const out = emit(p, bundle());

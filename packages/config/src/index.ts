@@ -59,8 +59,8 @@ export const tenantSchema = z
         ogImage: tenantFile.optional(),
         accent: z.string().regex(/^#[0-9A-Fa-f]{6}$/),
         /**
-         * PWA ikonları (PNG, kare): manifest ve iOS ana ekranı (#24). Boyutlar build'de denetlenir.
-         * Yoksa uygulama kurulamaz; `tenant:validate --strict` hata verir.
+         * PWA icons (square PNG): manifest and iOS home screen (#24). Sizes are checked at build time.
+         * Without them the app cannot be installed; `tenant:validate --strict` fails.
          */
         appIcons: z
           .object({

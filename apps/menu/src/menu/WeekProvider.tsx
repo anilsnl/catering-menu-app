@@ -76,7 +76,7 @@ export function WeekProvider({
         try {
           const r = await employeeSelect(session.token, day, categoryId, dishId);
           if (r.ok) {
-            installMoment(); // PWA (#24): ilk başarılı seçim kurulum önerisinin anı
+            installMoment(); // PWA (#24): the first successful selection is a moment to offer installing
             return true;
           }
           if (r.error === "session_invalid") {

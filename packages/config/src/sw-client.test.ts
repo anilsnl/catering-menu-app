@@ -1,4 +1,4 @@
-// Service worker kaydı ve güncelleme akışı (sw-client): taklit navigator.serviceWorker, document ve caches.
+// Service worker registration and update flow (sw-client) with fake navigator.serviceWorker, document and caches.
 import { describe, expect, it, vi } from "vitest";
 import { registerServiceWorker, reloadOnStaleChunk } from "./sw-client.ts";
 
@@ -21,9 +21,9 @@ function setup({ controlled = true, cached = [] as string[] } = {}) {
     querySelector: () => unknown;
   };
   doc.visibilityState = "visible";
-  doc.querySelector = () => ({ src: "https://menu.ornek.com/assets/index-ESKI.js" });
+  doc.querySelector = () => ({ src: "https://menu.example.com/assets/index-OLD.js" });
   const caches = { match: vi.fn(async (url: string) => (cached.includes(url) ? {} : undefined)) };
-  // takeOver'daki denetleyici `state` taşımaz: hemen etkin sayılır
+  // The controller set in takeOver has no `state`: it counts as activated at once
   const reload = vi.fn();
   let now = 0;
   const onStale = vi.fn();
@@ -38,7 +38,7 @@ function setup({ controlled = true, cached = [] as string[] } = {}) {
     onStale,
     env,
     advance: (ms: number) => (now += ms),
-    /** Yeni service worker sayfayı devraldı. */
+    /** A new service worker took over the page. */
     takeOver: async () => {
       container.controller = {};
       container.dispatchEvent(new Event("controllerchange"));
@@ -54,14 +54,14 @@ function setup({ controlled = true, cached = [] as string[] } = {}) {
 }
 
 describe("registerServiceWorker", () => {
-  it("/sw.js'i kök kapsamla ve HTTP önbelleğini atlayarak kaydeder", async () => {
+  it("registers /sw.js with the root scope, bypassing the HTTP cache", async () => {
     const s = setup();
     registerServiceWorker({ onStale: s.onStale, env: s.env });
     await tick();
     expect(s.register).toHaveBeenCalledWith("/sw.js", { scope: "/", updateViaCache: "none" });
   });
 
-  it("ilk kurulumda (önceden denetleyen yoktu) yenileme önermez", async () => {
+  it("offers no reload on first install (no previous controller)", async () => {
     const s = setup({ controlled: false });
     registerServiceWorker({ onStale: s.onStale, env: s.env });
     await s.takeOver();
@@ -69,14 +69,14 @@ describe("registerServiceWorker", () => {
     expect(s.reload).not.toHaveBeenCalled();
   });
 
-  it("yeni sürüm devraldığında sayfanın giriş betiği yeni önbellekteyse sayfa güncel: bir şey yapmaz", async () => {
-    const s = setup({ cached: ["https://menu.ornek.com/assets/index-ESKI.js"] });
+  it("does nothing when the new version caches the page's entry script (the page is current)", async () => {
+    const s = setup({ cached: ["https://menu.example.com/assets/index-OLD.js"] });
     registerServiceWorker({ onStale: s.onStale, env: s.env });
     await s.takeOver();
     expect(s.onStale).not.toHaveBeenCalled();
   });
 
-  it("sayfa eskiyse yenilemeyi önerir; önerinin düğmesi sayfayı yeniler", async () => {
+  it("offers a reload for a stale page; the offer's action reloads", async () => {
     const s = setup();
     registerServiceWorker({ onStale: s.onStale, env: s.env });
     await s.takeOver();
@@ -86,8 +86,8 @@ describe("registerServiceWorker", () => {
     expect(s.reload).toHaveBeenCalledTimes(1);
   });
 
-  it("eski önbellekler silinmeden (activate bitmeden) karar vermez: devralma anında eski kopya hâlâ duruyor", async () => {
-    const cached = ["https://menu.ornek.com/assets/index-ESKI.js"];
+  it("waits for activate to delete old caches before deciding: the old copy still exists at takeover", async () => {
+    const cached = ["https://menu.example.com/assets/index-OLD.js"];
     const s = setup({ cached });
     registerServiceWorker({ onStale: s.onStale, env: s.env });
     const worker = Object.assign(new EventTarget(), { state: "activating" });
@@ -95,7 +95,7 @@ describe("registerServiceWorker", () => {
     s.container.dispatchEvent(new Event("controllerchange"));
     await tick();
     expect(s.onStale).not.toHaveBeenCalled();
-    cached.length = 0; // activate: eski sürümün önbelleği silindi
+    cached.length = 0; // activate: the old version's cache is deleted
     worker.state = "activated";
     worker.dispatchEvent(new Event("statechange"));
     await tick();
@@ -103,7 +103,7 @@ describe("registerServiceWorker", () => {
     expect(s.onStale).toHaveBeenCalledTimes(1);
   });
 
-  it("reloadWhenHidden: eski sayfa arka plana geçince kendiliğinden yenilenir", async () => {
+  it("reloadWhenHidden: a stale page reloads by itself when it goes to the background", async () => {
     const s = setup();
     registerServiceWorker({ onStale: s.onStale, reloadWhenHidden: true, env: s.env });
     await tick();
@@ -113,7 +113,7 @@ describe("registerServiceWorker", () => {
     expect(s.reload).toHaveBeenCalledTimes(1);
   });
 
-  it("reloadWhenHidden: sayfa zaten arka plandayken eskirse hemen yenilenir", async () => {
+  it("reloadWhenHidden: a page that goes stale while hidden reloads at once", async () => {
     const s = setup();
     registerServiceWorker({ onStale: s.onStale, reloadWhenHidden: true, env: s.env });
     await tick();
@@ -123,7 +123,7 @@ describe("registerServiceWorker", () => {
     expect(s.onStale).not.toHaveBeenCalled();
   });
 
-  it("reloadWhenHidden kapalıysa (admin: kaydedilmemiş form olabilir) arka planda yenilemez", async () => {
+  it("without reloadWhenHidden (admin: a form may be unsaved) never reloads in the background", async () => {
     const s = setup();
     registerServiceWorker({ onStale: s.onStale, env: s.env });
     await tick();
@@ -132,7 +132,7 @@ describe("registerServiceWorker", () => {
     expect(s.reload).not.toHaveBeenCalled();
   });
 
-  it("uygulama öne gelince en çok aralık başına bir kez güncelleme denetler", async () => {
+  it("checks for updates at most once per interval when the app comes to the foreground", async () => {
     const s = setup();
     registerServiceWorker({ onStale: s.onStale, checkEveryMs: 1000, env: s.env });
     await tick();
@@ -147,10 +147,10 @@ describe("registerServiceWorker", () => {
     expect(s.registration.update).toHaveBeenCalledTimes(1);
   });
 
-  it("service worker yoksa ya da kayıt reddedilirse sessizce çalışmaya devam eder", async () => {
+  it("keeps working silently without service worker support or when registration is rejected", async () => {
     expect(() => registerServiceWorker({ onStale: vi.fn(), env: { container: undefined } })).not.toThrow();
     const s = setup();
-    s.container.register = vi.fn(async () => Promise.reject(new Error("engellendi")));
+    s.container.register = vi.fn(async () => Promise.reject(new Error("blocked")));
     registerServiceWorker({ onStale: s.onStale, env: s.env });
     await tick();
     expect(s.onStale).not.toHaveBeenCalled();
@@ -158,7 +158,7 @@ describe("registerServiceWorker", () => {
 });
 
 describe("reloadOnStaleChunk", () => {
-  it("yeni sürümden sonra eski parça yüklenemezse bir kez yeniler; döngüye girmez", () => {
+  it("reloads once when an old chunk fails to load after a release; never loops", () => {
     const win = new EventTarget();
     const store = new Map<string, string>();
     const storage = {
@@ -176,7 +176,7 @@ describe("reloadOnStaleChunk", () => {
     expect(fire()).toBe(true);
     expect(reload).toHaveBeenCalledTimes(1);
     now += 1000;
-    expect(fire()).toBe(false); // hemen ardından yine: hata olduğu gibi kalır
+    expect(fire()).toBe(false); // again right after: the error is left as is
     expect(reload).toHaveBeenCalledTimes(1);
     now += 60_000;
     fire();

@@ -1,5 +1,5 @@
-// Uygulamanın üstündeki PWA katmanı (#24): firma manifesti, çevrimdışı ekranı, güncelleme bildirimi ve
-// "Yükle" kartı. Kart ve iOS rehberi tembel yüklenir (menü ilk yük bütçesi).
+// PWA layer above the app (#24): per-firm manifest, offline screen, update notice and install card. The card
+// and the iOS guide are lazy-loaded (menu initial load budget).
 import { useTranslation } from "@cma/i18n/react";
 import { Button } from "@cma/ui";
 import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -26,9 +26,9 @@ export function PwaLayer() {
   const { pathname } = useLocation();
   const online = useOnline();
   const { prompt, moment, reload } = usePwaState();
-  /** Kart bu oturumda kapatıldı (bir kez önerilir). */
+  /** The card was closed in this page load (offered once). */
   const [closed, setClosed] = useState(false);
-  /** "Şimdi değil" süresi sayfa açılışına göre denetlenir (14 gün; oturum içindeki fark önemsiz). */
+  /** The "Not now" snooze is checked against page load time (14 days; drift within a page load is irrelevant). */
   const [openedAt] = useState(() => Date.now());
 
   useEffect(() => syncManifest(pathname), [pathname]);
@@ -74,8 +74,8 @@ function UpdateToast({ onReload }: { onReload: () => void }) {
 }
 
 /**
- * "Bağlantı yok": yerel modal `<dialog>`; altındaki uygulama `inert` olur, çevrimdışı seçim yapılamaz.
- * Bağlantı gelince kendiliğinden kapanır; Esc ile kapatılamaz.
+ * "No connection": a native modal `<dialog>`; the app beneath is inert, so nothing can be selected offline.
+ * Closes by itself when the connection returns; Esc does not close it.
  */
 function OfflineDialog({ open }: { open: boolean }) {
   const { t } = useTranslation();
@@ -94,7 +94,7 @@ function OfflineDialog({ open }: { open: boolean }) {
       aria-describedby="pwa-offline-body"
       onCancel={(e) => e.preventDefault()}
       onClose={() => {
-        // Tarayıcı Esc'i ikinci kez engellemeyebilir: hâlâ çevrimdışıysa yeniden aç
+        // Browsers may not block a second Esc: reopen while still offline
         if (!navigator.onLine) ref.current?.showModal();
       }}
     >

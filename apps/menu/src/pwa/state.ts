@@ -1,19 +1,19 @@
-// Kurulum ve güncelleme durumu (PWA, #24): ilk yükte küçük bir depo. Ekran parçaları tembel yüklenir.
+// Install and update state (PWA, #24): a small store in the initial load. The UI pieces are lazy-loaded.
 import { useSyncExternalStore } from "react";
 import { markInstalled } from "./policy.ts";
 
-/** Chromium'un `beforeinstallprompt` olayı (standart dışı; tipler DOM kitaplığında yok). */
+/** Chromium's `beforeinstallprompt` event (non-standard; not in the DOM typings). */
 export type InstallPromptEvent = Event & {
   prompt(): Promise<void>;
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 };
 
 export type PwaState = {
-  /** Yakalanan kurulum olayı: "Yükle" sistem penceresini açar. */
+  /** The captured install event: "Install" opens the system prompt with it. */
   prompt: InstallPromptEvent | null;
-  /** Başarılı giriş ya da oturumdaki ilk başarılı seçim oldu (öneri anı). */
+  /** A successful sign-in or the first successful selection happened (the moment to offer installing). */
   moment: boolean;
-  /** Açık sayfa yeni sürümden eski: düğme sayfayı yeniler. */
+  /** The open page is older than the new version: the button reloads it. */
   reload: (() => void) | null;
 };
 
@@ -30,7 +30,7 @@ const subscribe = (l: () => void) => {
 
 export const usePwaState = () => useSyncExternalStore(subscribe, () => state);
 
-/** İlk yükte: Chromium'un kendi kurulum çubuğu yerine uygulamanın kartı (öneri anında) gösterilir. */
+/** On first load: the app's own card (at the right moment) replaces Chromium's install bar. */
 export function captureInstallEvents(win: Window = window) {
   win.addEventListener("beforeinstallprompt", (e) => {
     e.preventDefault();
@@ -42,12 +42,12 @@ export function captureInstallEvents(win: Window = window) {
   });
 }
 
-/** Başarılı giriş ya da ilk başarılı seçim: kurulum önerisinin anı. */
+/** A successful sign-in or first successful selection: the moment to offer installing. */
 export function installMoment() {
   if (!state.moment) set({ moment: true });
 }
 
-/** Sistem penceresi kullanıldı: aynı olay ikinci kez açılamaz. */
+/** The system prompt was used: the same event cannot prompt twice. */
 export const clearPrompt = () => set({ prompt: null });
 
 export const setStale = (reload: () => void) => set({ reload });

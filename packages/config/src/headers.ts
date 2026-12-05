@@ -7,9 +7,9 @@ export type HeaderOptions = {
   supabaseUrl: string;
   /** `index.html`'e gömülen `<style>` içerikleri (ör. vurgu rengi); hash ile izinlenir. */
   inlineStyles?: readonly string[];
-  /** Menü: firma sayfasının manifesti çalışma zamanında `blob:` adresiyle verilir (#24). */
+  /** Menu: a firm page's manifest is created at runtime and linked through a `blob:` URL (#24). */
   manifestBlob?: boolean;
-  /** Her istekte yeniden doğrulanacak yollar (service worker, manifest). */
+  /** Paths revalidated on every request (service worker, manifest). */
   noCache?: readonly string[];
 };
 

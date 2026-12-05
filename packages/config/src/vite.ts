@@ -42,16 +42,16 @@ const MIME: Record<string, string> = {
   ".ico": "image/x-icon",
 };
 
-/** Kurulabilir uygulama (PWA, #24): manifest, service worker, index.html etiketleri. */
+/** Installable app (PWA, #24): manifest, service worker, index.html tags. */
 export type PwaOptions = {
-  /** Manifest adı; varsayılan tenant adı. */
+  /** Manifest name; defaults to the tenant name. */
   name?: (t: PublicTenant) => string;
-  /** Ana ekrandaki kısa ad; varsayılan tenant adı. */
+  /** Short name on the home screen; defaults to the tenant name. */
   shortName?: (t: PublicTenant) => string;
   description?: (t: PublicTenant) => string;
-  /** Kurulumda önbelleğe yazılanlar: `all` bütün derleme (menü), `initial` kabuk + ilk yük (admin). */
+  /** Precached on install: `all` is the whole build (menu), `initial` the shell and initial load (admin). */
   precache: PrecacheMode;
-  /** Firma manifesti çalışma zamanında `blob:` adresiyle verilir (menü); CSP `manifest-src`'ye `blob:` eklenir. */
+  /** Firm pages link a runtime manifest through a `blob:` URL (menu); adds `blob:` to CSP `manifest-src`. */
   dynamicManifest?: boolean;
 };
 
@@ -62,7 +62,7 @@ export type TenantPluginOptions = {
   repoRoot?: string;
   /** Marka dosyalarını Vite çıktısına yaz ve `index.html`'i düzenle (Vite SPA'ları). Astro bunu kendi yapar. */
   spa?: boolean;
-  /** Kurulabilir uygulama: `manifest.webmanifest`, `sw.js`, `virtual:pwa` (yalnızca SPA). */
+  /** Installable app: `manifest.webmanifest`, `sw.js`, `virtual:pwa` (SPA only). */
   pwa?: PwaOptions;
 };
 
@@ -71,7 +71,7 @@ export type TenantPluginOptions = {
  * - `virtual:tenant`: yalnızca public alanlar (`toPublicTenant`).
  * - Dev'de `/tenant/...` adresinden marka dosyalarını sunar; build'de çıktıya kopyalar.
  * - Çıktıda secret izi bulursa build'i durdurur.
- * - `pwa`: manifest, service worker ve `virtual:pwa` (docs/architecture.md › PWA).
+ * - `pwa`: manifest, service worker and `virtual:pwa` (docs/architecture.md › PWA).
  */
 export function tenantPlugin(options: TenantPluginOptions = {}): Plugin {
   const spa = options.spa ?? true;
@@ -98,7 +98,7 @@ export function tenantPlugin(options: TenantPluginOptions = {}): Plugin {
       pub = toPublicTenant(tenant, has);
       if (pwa) {
         const errors = appIconErrors(tenant, repoRoot);
-        if (errors.length) throw new Error(`[tenant] PWA ikonları geçersiz:\n  - ${errors.join("\n  - ")}`);
+        if (errors.length) throw new Error(`[tenant] invalid PWA icons:\n  - ${errors.join("\n  - ")}`);
         const { any192, any512, maskable512, appleTouch } = tenant.brand.appIcons ?? {};
         const url = (rel: string | undefined) => (rel && has(rel) ? brandUrl(rel) : undefined);
         manifest = appManifest({
@@ -119,7 +119,9 @@ export function tenantPlugin(options: TenantPluginOptions = {}): Plugin {
         config.logger.warn(`[tenant] marka dosyası yok, atlanıyor: ${file}`);
       }
       if (pwa && !tenant.brand.appIcons) {
-        config.logger.warn("[tenant] brand.appIcons yok: manifestte ikon olmayacak, uygulama kurulamaz");
+        config.logger.warn(
+          "[tenant] brand.appIcons missing: the manifest has no icons, the app cannot be installed",
+        );
       }
     },
 
@@ -130,7 +132,7 @@ export function tenantPlugin(options: TenantPluginOptions = {}): Plugin {
 
     load(id) {
       if (id === RESOLVED_PWA_ID) {
-        if (!manifest) throw new Error("[tenant] virtual:pwa için tenantPlugin({ pwa }) gerekir");
+        if (!manifest) throw new Error("[tenant] virtual:pwa requires tenantPlugin({ pwa })");
         return `export const manifest = ${JSON.stringify(manifest)};\n`;
       }
       if (id !== RESOLVED_ID) return undefined;
@@ -178,12 +180,12 @@ export function tenantPlugin(options: TenantPluginOptions = {}): Plugin {
       : undefined,
 
     // Astro'da sunucu (prerender) chunk'ları da buradan geçer; Astro çıktısı astro:build:done'da taranır.
-    // `post`: index.html (vite:build-html) bundle'a girdikten sonra; service worker listesi ona göre.
+    // `post`: after index.html (vite:build-html) is in the bundle; the service worker's file list depends on it.
     generateBundle: {
       order: "post",
       handler(_options, bundle) {
         if (!spa) return;
-        /** Bu kancada yazılan dosyalar (bundle'a hemen yansımayabilir; liste ve sürüm için). */
+        /** Files emitted in this hook (not necessarily in `bundle` yet); used for the file list and version. */
         const emitted: Record<string, string | Uint8Array> = {};
         const emit = (fileName: string, source: string | Uint8Array) => {
           emitted[fileName] = source;
@@ -197,9 +199,9 @@ export function tenantPlugin(options: TenantPluginOptions = {}): Plugin {
         for (const [fileName, out] of Object.entries(bundle)) {
           const text = out.type === "chunk" ? out.code : typeof out.source === "string" ? out.source : "";
           const secrets = findSecrets(text);
-          if (secrets.length) this.error(`[tenant] ${fileName} secret izi içeriyor: ${secrets.join(", ")}`);
+          if (secrets.length) this.error(`[tenant] ${fileName} contains a secret: ${secrets.join(", ")}`);
         }
-        // Cloudflare Pages: güvenlik başlıkları (CSP inline vurgu stilini hash ile izinler) ve SPA yönlendirmesi
+        // Cloudflare Pages: security headers (the CSP allows the inline accent style by hash) and the SPA fallback
         emit(
           "_headers",
           headersFile({

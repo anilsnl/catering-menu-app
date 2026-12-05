@@ -1,4 +1,4 @@
-// İlk yükte çalışır (App.tsx içe aktarır): kurulum olayını yakalar, service worker'ı kaydeder (#24).
+// Runs on first load (imported by App.tsx): captures the install event and registers the service worker (#24).
 import { registerServiceWorker, reloadOnStaleChunk } from "@cma/config/sw-client";
 import { captureInstallEvents, setStale } from "./state.ts";
 
@@ -6,11 +6,11 @@ captureInstallEvents();
 
 if (import.meta.env.PROD) {
   reloadOnStaleChunk();
-  // Sayfanın kendi dosyaları önce insin; önbelleğe yazma sonra
+  // Let the page load its own files first; precaching comes after
   const register = () =>
     registerServiceWorker({
       onStale: setStale,
-      // Menüde kaydedilmemiş iş yok (seçim anında sunucuya gider): arka plana geçince kendiliğinden yenilenir
+      // The menu has no unsaved work (a selection is sent at once): reload by itself when in the background
       reloadWhenHidden: true,
     });
   if (document.readyState === "complete") register();

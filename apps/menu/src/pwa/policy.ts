@@ -1,14 +1,14 @@
-// "Yükle" önerisinin kuralı (PWA, #24): ne zaman, hangi biçimde. Saf; ilk yükte küçük kalır.
+// When and how to offer installing (PWA, #24). Pure; stays small in the initial load.
 import type { InstallPlatform } from "./platform.ts";
 
-/** "Şimdi değil" sonrası öneri bu kadar gün gösterilmez. */
+/** Days the offer stays hidden after "Not now". */
 export const INSTALL_SNOOZE_DAYS = 14;
 const SNOOZE_KEY = "cma.install.snoozeUntil";
 const DONE_KEY = "cma.install.done";
 
 type Store = Pick<Storage, "getItem" | "setItem">;
 
-/** Kartın biçimi: sistem penceresi, iOS rehberi ya da uygulama içi tarayıcıdan çıkış. */
+/** The card's kind: system prompt, iOS guide or a way out of an in-app browser. */
 export type InstallOffer = "prompt" | "ios" | "ios-webview" | "android-webview";
 
 export function installOffer({
@@ -19,11 +19,11 @@ export function installOffer({
   storage,
   now,
 }: {
-  /** Başarılı giriş ya da oturumdaki ilk başarılı seçim oldu. */
+  /** A successful sign-in or the first successful selection happened. */
   moment: boolean;
   standalone: boolean;
   platform: InstallPlatform;
-  /** `beforeinstallprompt` yakalandı. */
+  /** `beforeinstallprompt` was captured. */
   canPrompt: boolean;
   storage: Store;
   now: number;
@@ -35,12 +35,12 @@ export function installOffer({
   return canPrompt ? "prompt" : null;
 }
 
-/** "Şimdi değil" ya da sistem penceresinde vazgeçildi. */
+/** "Not now" was chosen or the system prompt was dismissed. */
 export function snooze(storage: Store, now: number): void {
   storage.setItem(SNOOZE_KEY, String(now + INSTALL_SNOOZE_DAYS * 86_400_000));
 }
 
-/** Kuruldu (`appinstalled` ya da sistem penceresinde kabul): bir daha önerilmez. */
+/** Installed (`appinstalled` or accepted in the system prompt): never offered again. */
 export function markInstalled(storage: Store): void {
   storage.setItem(DONE_KEY, "1");
 }

@@ -1,4 +1,4 @@
-/* PWA katmanı (#24): çevrimdışı ekranı, güncelleme bildirimi, kartın yeri. Token'lar @cma/ui'dan. */
+/* PWA layer (#24): offline screen, update notice, install card position. Tokens from @cma/ui. */
 
 .pwa-offline {
   width: 100%;
@@ -8,7 +8,7 @@
   margin: 0;
   padding: 0;
   border: 0;
-  outline: 0; /* odak içteki düğmede; tam ekran yüzeyin kenarında halka çizilmez */
+  outline: 0; /* focus sits on the inner button; no ring around the full-screen surface */
   background: var(--bg-glow), var(--bg);
   color: var(--label);
 }
@@ -56,7 +56,7 @@
   font: var(--text-subhead);
 }
 
-/* Kurulum kartının yeri: altta, seçim çubuğunun (FloatingBar) üstünde */
+/* Install card position: bottom, above the selection bar (FloatingBar) */
 .pwa-dock {
   position: fixed;
   right: var(--space-4);

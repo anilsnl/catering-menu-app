@@ -1,5 +1,5 @@
-// Admin PWA (#24): tabletlere kurulabilir. Manifest + kurulabilirlik, service worker (yalnızca kendi derleme
-// dosyaları; Supabase ve kişisel veri önbelleğe girmez) ve güncelleme bildirimi.
+// Admin PWA (#24): installable on tablets. Manifest and installability, service worker (own build files only;
+// Supabase responses and personal data never reach the cache) and the update notice.
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -11,7 +11,7 @@ import { SUPABASE, expect, signInAs, test } from "./fixtures.ts";
 
 const ORIGIN = `http://127.0.0.1:${process.env.E2E_PORT ?? 5180}`;
 const DIST = fileURLToPath(new URL("../dist/", import.meta.url));
-/** Kodda tenant adı yazılmaz (tenant-literals.test.ts): tenant.json'dan. */
+/** The tenant name is never hard-coded (tenant-literals.test.ts): read it from tenant.json. */
 const TENANT_NAME = (
   JSON.parse(
     readFileSync(fileURLToPath(new URL("../../../tenants/aroma-yemek/tenant.json", import.meta.url)), "utf8"),
@@ -23,7 +23,7 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("cma.locale", "tr"));
 });
 
-test("manifest: tenant adı ve ikonlarıyla kurulabilir; Chrome hata vermez, beforeinstallprompt gelir", async ({
+test("manifest: installable with the tenant name and icons; Chrome reports no errors and fires beforeinstallprompt", async ({
   page,
 }) => {
   await page.goto("/giris");
@@ -48,7 +48,7 @@ test("manifest: tenant adı ve ikonlarıyla kurulabilir; Chrome hata vermez, bef
     "/tenant/assets/apple-touch-icon.png",
   );
 
-  // Kurulabilirlik (Lighthouse yerine): Playwright bağlamları gizli mod, ölçüt için kalıcı profil
+  // Installability (instead of Lighthouse): Playwright contexts are incognito, so use a persistent profile
   const ctx = await chromium.launchPersistentContext(mkdtempSync(join(tmpdir(), "cma-admin-pwa-")), {
     channel: "chrome",
     headless: true,
@@ -85,7 +85,7 @@ test("manifest: tenant adı ve ikonlarıyla kurulabilir; Chrome hata vermez, bef
 test.describe("service worker", () => {
   test.use({ serviceWorkers: "allow" });
 
-  /** SW'nin kendi istekleri page.route'a uğramaz: kabuk (HTML) yanıtlarına CSP bağlam düzeyinde eklenir. */
+  /** Requests made by the service worker bypass page.route: add the CSP to shell (HTML) responses per context. */
   async function cspForWorker(context: BrowserContext) {
     await context.route(`${ORIGIN}/**`, async (route) => {
       const { pathname } = new URL(route.request().url());
@@ -96,7 +96,7 @@ test.describe("service worker", () => {
   }
   const controlled = (page: Page) => page.waitForFunction(() => navigator.serviceWorker.controller !== null);
 
-  test("yalnızca kendi derleme dosyaları önbellekte; Supabase istekleri ve oturum önbelleğe girmez", async ({
+  test("caches only its own build files; Supabase requests and the session never reach the cache", async ({
     page,
     context,
   }) => {
@@ -130,15 +130,16 @@ test.describe("service worker", () => {
     });
     expect(entries.length).toBeGreaterThan(3);
     expect(entries.filter((e) => new URL(e.url).origin !== ORIGIN).map((e) => e.url)).toEqual([]);
-    // Tembel ekran parçası istendiğinde önbelleğe yazılır (ilk yükte yoktu)
+    // A lazy screen chunk is cached when requested (it was not part of the initial load)
     expect(entries.some((e) => /\/assets\/.+\.js$/.test(e.url) && !e.body.startsWith("<!doctype"))).toBe(
       true,
     );
+    expect(entries.filter((e) => new URL(e.url).search !== "").map((e) => e.url)).toEqual([]);
     for (const secret of ["yenile-00000000", "imza", "admin@test.local"])
       expect(entries.filter((e) => e.body.includes(secret)).map((e) => e.url)).toEqual([]);
   });
 
-  test("güncelleme: yeni sürüm gelince bildirim; arka planda kendiliğinden yenilenmez, 'Yenile' ile geçer", async ({
+  test("update: a notice for the new version; never reloads in the background, moves on with Reload", async ({
     page,
     context,
   }, info) => {
@@ -148,24 +149,25 @@ test.describe("service worker", () => {
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await controlled(page);
 
-    // Yeni sürüm: giriş betiğinin adı değişti. Tarayıcının service worker betiği isteği taklit edilemediği için
-    // yeni sürüm dist'e ayrı adla yazılır ve aynı kapsama kaydedilir (kur → etkinleş → devral).
+    // A new version: the entry script got a new name. The browser's own service worker script request cannot be
+    // intercepted, so the new version is written to dist under a separate name and registered for the same
+    // scope (install → activate → claim).
     const tag = `${info.project.name}${Date.now()}`;
     const entry = /src="(\/assets\/index-[^"]+\.js)"/.exec(
       readFileSync(join(DIST, "index.html"), "utf8"),
     )![1]!;
-    const nextEntry = `/assets/index-yeni-${tag}.js`;
-    const nextSw = `/sw-yeni-${tag}.js`;
+    const nextEntry = `/assets/index-next-${tag}.js`;
+    const nextSw = `/sw-next-${tag}.js`;
     writeFileSync(join(DIST, nextEntry.slice(1)), readFileSync(join(DIST, entry.slice(1))));
     writeFileSync(
       join(DIST, nextSw.slice(1)),
       readFileSync(join(DIST, "sw.js"), "utf8")
-        .replace(/const VERSION = "\w+"/, `const VERSION = "yeni${tag}"`)
+        .replace(/const VERSION = "\w+"/, `const VERSION = "next${tag}"`)
         .replace(entry, nextEntry),
     );
     try {
       await page.evaluate(() => {
-        (window as unknown as { __eskiSayfa: boolean }).__eskiSayfa = true;
+        (window as unknown as { __oldPage: boolean }).__oldPage = true;
       });
       await page.evaluate(
         (url) => navigator.serviceWorker.register(url, { scope: "/" }).then(() => undefined),
@@ -173,16 +175,14 @@ test.describe("service worker", () => {
       );
       const toast = page.getByRole("status").filter({ hasText: "Panelin yeni sürümü hazır." });
       await expect(toast).toBeVisible();
-      expect(await page.evaluate(() => caches.keys())).toEqual([`cma-yeni${tag}`]);
+      expect(await page.evaluate(() => caches.keys())).toEqual([`cma-next${tag}`]);
       expect(axeSummary(await axe(page))).toEqual([]);
-      // Kendiliğinden yenilenmedi: açık formdaki değişiklik kaybolmaz
-      expect(await page.evaluate(() => (window as unknown as { __eskiSayfa?: boolean }).__eskiSayfa)).toBe(
-        true,
-      );
+      // Not reloaded by itself: changes in an open form are not lost
+      expect(await page.evaluate(() => (window as unknown as { __oldPage?: boolean }).__oldPage)).toBe(true);
       await toast.getByRole("button", { name: "Yenile" }).click();
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
       expect(
-        await page.evaluate(() => (window as unknown as { __eskiSayfa?: boolean }).__eskiSayfa),
+        await page.evaluate(() => (window as unknown as { __oldPage?: boolean }).__oldPage),
       ).toBeUndefined();
     } finally {
       rmSync(join(DIST, nextEntry.slice(1)), { force: true });

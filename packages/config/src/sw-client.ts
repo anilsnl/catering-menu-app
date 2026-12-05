@@ -1,7 +1,7 @@
-// Service worker kaydı ve güncelleme akışı (PWA, #24). Tarayıcı modülü; admin ve menü kullanır.
-// Yeni sürüm kurulunca hemen etkinleşir (sw.js). Açık sayfanın kodu yeni sürümden eskiyse (giriş betiği
-// yeni önbellekte yoksa) kullanıcıya yenileme önerilir; böylece kurulu uygulama eski kabukta takılmaz.
-// Gerekçe: docs/architecture.md › PWA
+// Service worker registration and update flow (PWA, #24). Browser module used by admin and menu.
+// A new version activates as soon as it is installed (sw.js). If the open page's code is older than the new
+// version (its entry script is not in the new cache), the user is offered a reload, so an installed app never
+// stays stuck on an old shell. Rationale: docs/architecture.md › PWA.
 
 type Container = Pick<ServiceWorkerContainer, "addEventListener"> & {
   controller: unknown;
@@ -20,21 +20,21 @@ export type SwClientEnv = {
 };
 
 export type SwClientOptions = {
-  /** Varsayılan `/sw.js`. */
+  /** Defaults to `/sw.js`. */
   url?: string;
-  /** Açık sayfa yeni sürümden eski: kullanıcıya göster; `reload` sayfayı yeniler. */
+  /** The open page is older than the new version: tell the user; `reload` reloads the page. */
   onStale: (reload: () => void) => void;
-  /** Eski sayfa arka plana geçince kendiliğinden yenilensin (menü). Admin'de kapalı: kaydedilmemiş form olabilir. */
+  /** Reload a stale page by itself when it goes to the background (menu). Off in admin: a form may be unsaved. */
   reloadWhenHidden?: boolean;
-  /** Uygulama öne gelince güncelleme denetimi aralığı. Varsayılan 30 dakika. */
+  /** Minimum interval between update checks when the app comes to the foreground. Defaults to 30 minutes. */
   checkEveryMs?: number;
-  /** Testler için. */
+  /** For tests. */
   env?: SwClientEnv;
 };
 
 type Worker = { state?: string; addEventListener?: (type: "statechange", fn: () => void) => void };
 
-/** Service worker `activated` durumuna geçince (activate kancası, önbellek temizliği bitince). */
+/** Resolves once the worker is `activated` (its activate handler, including cache cleanup, has finished). */
 function whenActivated(worker: unknown): Promise<void> {
   const w = worker as Worker | null;
   if (!w?.addEventListener || !w.state || w.state === "activated") return Promise.resolve();
@@ -45,7 +45,7 @@ function whenActivated(worker: unknown): Promise<void> {
   });
 }
 
-/** Sayfanın giriş betiği (index.html'deki modül). */
+/** The page's entry script (the module in index.html). */
 function entryScript(doc: Doc): string | undefined {
   const el = doc.querySelector('script[type="module"][src]') as { src?: string } | null;
   return el?.src || undefined;
@@ -66,7 +66,7 @@ export function registerServiceWorker(options: SwClientOptions): void {
   let stale = false;
   const every = options.checkEveryMs ?? 30 * 60_000;
 
-  /** Yeni sürümün önbelleğinde bu sayfanın giriş betiği yoksa sayfa eskidir. */
+  /** The page is stale if its entry script is not in the new version's cache. */
   const isStale = async () => {
     const entry = entryScript(doc);
     if (!entry || !env.caches) return false;
@@ -80,9 +80,9 @@ export function registerServiceWorker(options: SwClientOptions): void {
   container.addEventListener("controllerchange", () => {
     const previous = controller;
     controller = container.controller;
-    // İlk kurulum (clients.claim): sayfa zaten bu sürümle açıldı
+    // First install (clients.claim): the page already runs this version
     if (!previous) return;
-    // skipWaiting'de sayfa, yeni sürümün `activate`'i (eski önbelleklerin silinmesi) bitmeden devredilir
+    // With skipWaiting the page is handed over before the new version's `activate` (old cache deletion) ends
     void whenActivated(controller)
       .then(isStale)
       .then((old) => {
@@ -102,20 +102,20 @@ export function registerServiceWorker(options: SwClientOptions): void {
           if (stale && options.reloadWhenHidden) reload();
           return;
         }
-        // Kurulu uygulama arka plandan dönünce sayfa yeniden yüklenmez; güncellemeyi biz denetleriz
+        // An installed app returning from the background does not reload the page; check for updates ourselves
         if (now() - lastCheck < every) return;
         lastCheck = now();
         registration.update().catch(() => undefined);
       });
     })
     .catch(() => {
-      // Desteklenmiyor, gizli mod ya da engellendi: uygulama service worker olmadan çalışır
+      // Unsupported, private mode or blocked: the app works without a service worker
     });
 }
 
 /**
- * Yeni sürüm yayınlanınca açık sayfanın istediği eski parça artık sunulmaz (Pages eksik dosyaya
- * index.html döner). Vite bunu `vite:preloadError` ile bildirir: sayfa bir kez yenilenir, döngüye girmez.
+ * After a release, an old chunk requested by an open page is no longer served (Pages answers a missing file
+ * with index.html). Vite reports this as `vite:preloadError`: reload once, never in a loop.
  */
 export function reloadOnStaleChunk(
   env: {

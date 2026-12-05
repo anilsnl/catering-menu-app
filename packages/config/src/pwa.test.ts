@@ -18,23 +18,23 @@ import { appManifest } from "./manifest.ts";
 const repoRoot = fileURLToPath(new URL("../../../", import.meta.url));
 const assets = join(repoRoot, "tenants/aroma-yemek/assets");
 
-describe("PWA ikonları", () => {
-  it("PNG boyutunu başlıktan okur; PNG değilse null", () => {
+describe("PWA icons", () => {
+  it("reads the PNG size from the header; null for non-PNG data", () => {
     expect(pngSize(readFileSync(join(assets, "app-icon-192.png")))).toEqual({ width: 192, height: 192 });
     expect(pngSize(readFileSync(join(assets, "app-icon.svg")))).toBeNull();
   });
 
-  it("tenant ikonları beklenen boyutlarda", () => {
+  it("the tenant's icons have the expected sizes", () => {
     expect(APP_ICON_SIZES).toEqual({ any192: 192, any512: 512, maskable512: 512, appleTouch: 180 });
     expect(appIconErrors(loadTenant("aroma-yemek", repoRoot), repoRoot)).toEqual([]);
   });
 
-  it("ikon tanımlı değilse boyut hatası yok (kurulamaz uyarısı build'de ve tenant:validate'te)", () => {
+  it("reports no size errors without icons (the not-installable warning comes from the build and tenant:validate)", () => {
     const t = loadTenant("aroma-yemek", repoRoot);
     expect(appIconErrors({ ...t, brand: { ...t.brand, appIcons: undefined } }, repoRoot)).toEqual([]);
   });
 
-  it("yanlış boyutlu ya da PNG olmayan ikonu yoluyla bildirir", () => {
+  it("reports an icon of the wrong size or format with its path", () => {
     const root = mkdtempSync(join(tmpdir(), "cma-pwa-"));
     cpSync(join(repoRoot, "tenants/aroma-yemek"), join(root, "tenants/aroma-yemek"), { recursive: true });
     const t = loadTenant("aroma-yemek", root);
@@ -77,8 +77,8 @@ const manifest = appManifest({
   icons: { any192: "/tenant/assets/app-icon-192.png" },
 });
 
-describe("önbellek listesi", () => {
-  it("all: kabuk (/) ve bütün derleme dosyaları; index.html, Pages dosyaları, sw.js ve kaynak haritası hariç", () => {
+describe("precacheUrls", () => {
+  it("all: the shell (/) and every build file, except index.html, Pages files, sw.js and source maps", () => {
     expect(precacheUrls({ files: FILES, html: HTML, manifest, mode: "all" })).toEqual([
       "/",
       "/assets/index-A1.js",
@@ -92,7 +92,7 @@ describe("önbellek listesi", () => {
     ]);
   });
 
-  it("initial: kabuk, index.html'in istediği dosyalar ve manifest ikonları; tembel parçalar istendikçe", () => {
+  it("initial: the shell, files referenced by index.html and manifest icons; lazy chunks are cached on use", () => {
     expect(precacheUrls({ files: FILES, html: HTML, manifest, mode: "initial" })).toEqual([
       "/",
       "/assets/index-A1.js",
@@ -105,9 +105,9 @@ describe("önbellek listesi", () => {
   });
 });
 
-describe("sürüm", () => {
+describe("swVersion", () => {
   const files = { "index.html": "<html>", "assets/a.js": "a", "tenant/x.png": new Uint8Array([1, 2]) };
-  it("içerikten türer: aynı içerik aynı sürüm, herhangi bir dosya değişince yeni sürüm", () => {
+  it("derives from content: same content, same version; any file change, new version", () => {
     const v = swVersion(files);
     expect(v).toMatch(/^[0-9a-f]{12}$/);
     expect(swVersion({ ...files })).toBe(v);
@@ -116,8 +116,8 @@ describe("sürüm", () => {
   });
 });
 
-describe("service worker kaynağı", () => {
-  it("sürümü ve listeyi başa yazar; bağımlılık ve import yok, geçerli JavaScript", () => {
+describe("serviceWorkerSource", () => {
+  it("prepends version and list; no dependencies or imports, valid JavaScript", () => {
     const src = serviceWorkerSource({ version: "abc", precache: ["/", "/a.js"] });
     expect(src).toContain('const VERSION = "abc";');
     expect(src).toContain('const PRECACHE = ["/","/a.js"];');
@@ -127,8 +127,8 @@ describe("service worker kaynağı", () => {
   });
 });
 
-describe("index.html etiketleri", () => {
-  it("manifest, tema rengi, iOS ikonu, başlık ve durum çubuğu", () => {
+describe("pwaHeadTags", () => {
+  it("manifest, theme color, iOS icon, title and status bar", () => {
     const tags = pwaHeadTags({ manifest, appleTouchIcon: "/tenant/assets/apple-touch-icon.png" });
     const attrs = tags.map((t) => t.attrs);
     expect(attrs).toEqual([

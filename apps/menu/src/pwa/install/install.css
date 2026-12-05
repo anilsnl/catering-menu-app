@@ -1,4 +1,4 @@
-/* "Yükle" kartı ve iOS rehberi (#24). Tembel parçayla birlikte iner. Token'lar @cma/ui'dan. */
+/* Install card and iOS guide (#24). Ships with the lazy chunk. Tokens from @cma/ui. */
 
 .pwa-card {
   display: flex;
@@ -73,7 +73,7 @@
   font: var(--text-subhead);
 }
 
-/* Çizimler: iPhone arayüzünün sade bir taslağı (dekoratif, aria-hidden) */
+/* Illustrations: a plain sketch of the iPhone UI (decorative, aria-hidden) */
 .pwa-mock {
   display: flex;
   gap: var(--space-2);

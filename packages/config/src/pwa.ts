@@ -1,5 +1,5 @@
-// PWA build yardımcıları (#24): ikon denetimi, önbellek listesi, sürüm, service worker kaynağı ve
-// index.html etiketleri. Vite eklentisi (`tenantPlugin({ pwa })`) kullanır. Gerekçe: docs/architecture.md › PWA
+// PWA build helpers (#24): icon checks, precache list, version, service worker source and index.html tags.
+// Used by the Vite plugin (`tenantPlugin({ pwa })`). Rationale: docs/architecture.md › PWA.
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -7,12 +7,12 @@ import type { TenantConfig } from "./index.ts";
 import { APP_BACKGROUND, type WebManifest } from "./manifest.ts";
 import { initialScripts } from "./budget.ts";
 
-/** `brand.appIcons` beklenen kare boyutları (px). */
+/** Expected square sizes (px) of `brand.appIcons`. */
 export const APP_ICON_SIZES = { any192: 192, any512: 512, maskable512: 512, appleTouch: 180 } as const;
 
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
-/** PNG başlığından (IHDR) genişlik ve yükseklik; PNG değilse null. */
+/** Width and height from the PNG header (IHDR); null if the data is not a PNG. */
 export function pngSize(data: Uint8Array): { width: number; height: number } | null {
   const buf = Buffer.from(data.buffer, data.byteOffset, data.byteLength);
   if (buf.length < 24 || !buf.subarray(0, 8).equals(PNG_SIGNATURE)) return null;
@@ -20,7 +20,7 @@ export function pngSize(data: Uint8Array): { width: number; height: number } | n
   return { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) };
 }
 
-/** Var olan ama yanlış boyutlu ya da PNG olmayan PWA ikonları (eksik dosya `missingBrandFiles`'ta). */
+/** PWA icons that exist but are not PNG or have the wrong size (missing files: `missingBrandFiles`). */
 export function appIconErrors(t: TenantConfig, repoRoot: string): string[] {
   const icons = t.brand.appIcons;
   if (!icons) return [];
@@ -30,23 +30,23 @@ export function appIconErrors(t: TenantConfig, repoRoot: string): string[] {
     if (!existsSync(file)) return [];
     const where = `tenants/${t.slug}/${rel} (brand.appIcons.${key})`;
     const got = pngSize(readFileSync(file));
-    if (!got) return [`${where}: PNG olmalı`];
+    if (!got) return [`${where}: must be a PNG`];
     return got.width === size && got.height === size
       ? []
-      : [`${where}: ${size}×${size} olmalı, dosya ${got.width}×${got.height}`];
+      : [`${where}: must be ${size}×${size}, the file is ${got.width}×${got.height}`];
   });
 }
 
 export type PrecacheMode = "all" | "initial";
 
-/** Service worker'a, kurulumda önbelleğe yazılacak adresler. Kabuk (`index.html`) `/` adresiyle tutulur. */
+/** URLs the service worker precaches on install. The shell (`index.html`) is stored under `/`. */
 export function precacheUrls({
   files,
   html,
   manifest,
   mode,
 }: {
-  /** Çıktı dosyaları (dist'e göre). */
+  /** Output files (relative to dist). */
   files: readonly string[];
   html: string;
   manifest: WebManifest;
@@ -64,7 +64,7 @@ export function precacheUrls({
   return ["/", ...all.filter((u) => referenced.has(u)).sort()];
 }
 
-/** İçerikten türeyen sürüm: herhangi bir çıktı dosyası değişince service worker da değişir. */
+/** Content-derived version: when any output file changes, the service worker changes too. */
 export function swVersion(files: Record<string, string | Uint8Array>): string {
   const h = createHash("sha256");
   for (const name of Object.keys(files).sort()) {
@@ -75,7 +75,7 @@ export function swVersion(files: Record<string, string | Uint8Array>): string {
 
 const SW_TEMPLATE = new URL("./sw.js", import.meta.url);
 
-/** `dist/sw.js`: sürüm ve dosya listesi + elle yazılmış şablon (`sw.js`). */
+/** `dist/sw.js`: version and file list followed by the hand-written template (`sw.js`). */
 export function serviceWorkerSource({ version, precache }: { version: string; precache: string[] }): string {
   return (
     `const VERSION = ${JSON.stringify(version)};\n` +
@@ -84,7 +84,7 @@ export function serviceWorkerSource({ version, precache }: { version: string; pr
   );
 }
 
-/** `index.html` `<head>` etiketleri: manifest, tema rengi, iOS ana ekran ikonu, adı ve durum çubuğu. */
+/** `index.html` `<head>` tags: manifest, theme color, iOS home screen icon, title and status bar. */
 export function pwaHeadTags({
   manifest,
   appleTouchIcon,
@@ -102,7 +102,7 @@ export function pwaHeadTags({
     tag("meta", { name: "theme-color", content: APP_BACKGROUND }),
     ...(appleTouchIcon ? [tag("link", { rel: "apple-touch-icon", href: appleTouchIcon })] : []),
     tag("meta", { name: "apple-mobile-web-app-title", content: manifest.short_name }),
-    // Koyu arayüz: siyah çubuk, beyaz yazı; içerik çubuğun altından başlar
+    // Dark UI: black bar with white text; content starts below the bar
     tag("meta", { name: "apple-mobile-web-app-status-bar-style", content: "black" }),
   ];
 }

@@ -3,7 +3,7 @@ import { Button } from "@cma/ui";
 import { useStaleReload } from "./update.ts";
 import "./pwa.css";
 
-/** Yeni sürüm hazır: kullanıcı kaydettikten sonra "Yenile" ile geçer (#24). */
+/** A new version is ready: the user saves their work, then reloads (#24). */
 export function UpdateToast() {
   const { t } = useTranslation();
   const reload = useStaleReload();

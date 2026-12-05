@@ -234,7 +234,7 @@ test.describe("service worker", () => {
       return out;
     });
 
-  test("the shell opens offline: 'Bağlantı yok' screen blocks selection and closes when back online", async ({
+  test("the shell opens offline: the offline screen blocks selection and closes when back online", async ({
     page,
     context,
     mock,
@@ -310,7 +310,7 @@ test.describe("service worker", () => {
       ).toEqual([]);
   });
 
-  test("update: the new version activates, old caches are deleted, the open page moves on with 'Yenile'", async ({
+  test("update: the new version activates, old caches are deleted, the open page moves on with Reload", async ({
     page,
     context,
   }, info) => {
@@ -365,7 +365,7 @@ test.describe("service worker", () => {
 });
 
 test.describe("install", () => {
-  test("Chromium: card after sign-in; 'Yükle' opens the system prompt with one tap", async ({
+  test("Chromium: card after sign-in; Install opens the system prompt with one tap", async ({
     page,
   }, info) => {
     await fakeInstallPrompt(page, "accepted");
@@ -415,7 +415,7 @@ test.describe("install", () => {
     await expect(installCard(page)).toBeVisible();
   });
 
-  test("'Şimdi değil' closes the card and hides it for 14 days", async ({ page }) => {
+  test("Not now closes the card and hides it for 14 days", async ({ page }) => {
     await fakeInstallPrompt(page);
     await page.goto(`/${FIRM.slug}?q=${QR}`);
     await login(page, { remember: true });
@@ -445,7 +445,7 @@ test.describe("install", () => {
   test.describe("iOS Safari", () => {
     test.use({ userAgent: UA.iphoneSafari });
 
-    test("'Yükle' opens the Share → Add to Home Screen guide", async ({ page }, info) => {
+    test("Install opens the Share → Add to Home Screen guide", async ({ page }, info) => {
       await page.goto(`/${FIRM.slug}?q=${QR}`);
       await login(page);
       const install = installCard(page).getByRole("button", { name: "Yükle" });
@@ -470,7 +470,7 @@ test.describe("install", () => {
   test.describe("in-app browser (Android)", () => {
     test.use({ userAgent: UA.androidInstagram });
 
-    test("'Chrome'da aç' is an intent link to the firm's page, without the QR token", async ({ page }) => {
+    test("Open in Chrome is an intent link to the firm's page, without the QR token", async ({ page }) => {
       await page.goto(`/${FIRM.slug}?q=${QR}`);
       await login(page);
       const card = page.getByRole("region", { name: "Tarayıcıda aç" });
@@ -489,7 +489,7 @@ test.describe("install", () => {
   test.describe("in-app browser (iOS)", () => {
     test.use({ userAgent: UA.iphoneInstagram });
 
-    test("explains 'Safari'de aç' and copies the firm's link, without the QR token", async ({
+    test("explains Open in Safari and copies the firm's link, without the QR token", async ({
       page,
       context,
     }, info) => {
@@ -508,7 +508,7 @@ test.describe("install", () => {
 });
 
 test.describe("installed app", () => {
-  test("launching from the home screen opens the firm's sign-in; 'beni hatırla' keeps the session", async ({
+  test("launching from the home screen opens the firm's sign-in; remember me keeps the session", async ({
     page,
   }) => {
     await standalone(page);
@@ -525,7 +525,7 @@ test.describe("installed app", () => {
     await relaunch();
     await expect(page.getByText(FIRM.name)).toBeVisible();
 
-    // "Beni hatırla" off: signing in is required again after a relaunch
+    // Remember me off: signing in is required again after a relaunch
     await login(page);
     await relaunch();
     await expect(page.getByLabel("Soyad")).toBeVisible();

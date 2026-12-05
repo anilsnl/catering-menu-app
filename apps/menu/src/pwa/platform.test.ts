@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { firmSlugFromPath, installPlatform, intentUrl, isStandalone } from "./platform.ts";
 import { INSTALL_SNOOZE_DAYS, installOffer, snooze } from "./policy.ts";
 
-/** Gerçek cihazlardan alınmış biçimde kullanıcı ajanları. */
-export const UA = {
+/** User agents in the format real devices send. */
+const UA = {
   iphoneSafari:
     "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1",
   iphoneChrome:
@@ -24,47 +24,47 @@ export const UA = {
     "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Safari/537.36",
 };
 
-describe("kurulum platformu", () => {
-  it("iOS Safari ve iOS'taki diğer tarayıcılar (16.4+ Paylaş menüsünden ekler): rehber", () => {
+describe("installPlatform and helpers", () => {
+  it("iOS Safari and other iOS browsers (16.4+ add from the Share menu): guide", () => {
     expect(installPlatform(UA.iphoneSafari)).toBe("ios");
     expect(installPlatform(UA.iphoneChrome)).toBe("ios");
     expect(installPlatform(UA.ipadDesktop, 5)).toBe("ios");
   });
 
-  it("dokunmatik olmayan Mac iOS değildir", () => {
+  it("a Mac without touch is not iOS", () => {
     expect(installPlatform(UA.ipadDesktop, 0)).toBe("other");
   });
 
-  it("uygulama içi tarayıcı (Instagram, Facebook, WKWebView, Android WebView): tarayıcıda aç", () => {
+  it("in-app browsers (Instagram, Facebook, WKWebView, Android WebView): open in the browser", () => {
     expect(installPlatform(UA.iphoneInstagram)).toBe("ios-webview");
     expect(installPlatform(UA.iphoneFacebook)).toBe("ios-webview");
     expect(installPlatform(UA.androidInstagram)).toBe("android-webview");
     expect(installPlatform(UA.androidFacebook)).toBe("android-webview");
   });
 
-  it("Chrome (Android, masaüstü): beforeinstallprompt'a bağlı", () => {
+  it("Chrome (Android, desktop): depends on beforeinstallprompt", () => {
     expect(installPlatform(UA.androidChrome)).toBe("other");
     expect(installPlatform(UA.desktopChrome)).toBe("other");
   });
 
-  it("kurulu uygulama: display-mode standalone ya da iOS navigator.standalone", () => {
+  it("installed app: display-mode standalone or iOS navigator.standalone", () => {
     const media = (match: string) => (q: string) => ({ matches: q.includes(match) });
     expect(isStandalone({ matchMedia: media("standalone"), navigator: {} })).toBe(true);
-    expect(isStandalone({ matchMedia: media("hiçbiri"), navigator: { standalone: true } })).toBe(true);
-    expect(isStandalone({ matchMedia: media("hiçbiri"), navigator: {} })).toBe(false);
+    expect(isStandalone({ matchMedia: media("none"), navigator: { standalone: true } })).toBe(true);
+    expect(isStandalone({ matchMedia: media("none"), navigator: {} })).toBe(false);
   });
 
-  it("Chrome'da aç: Android intent adresi, Chrome yoksa aynı adrese düşer", () => {
-    const url = intentUrl("https://menu.ornek.com/aksoy?q=t0k");
+  it("intentUrl: an Android intent URL that falls back to the same URL without Chrome", () => {
+    const url = intentUrl("https://menu.example.com/aksoy");
     expect(url).toBe(
-      "intent://menu.ornek.com/aksoy?q=t0k#Intent;scheme=https;package=com.android.chrome;" +
-        "S.browser_fallback_url=https%3A%2F%2Fmenu.ornek.com%2Faksoy%3Fq%3Dt0k;end",
+      "intent://menu.example.com/aksoy#Intent;scheme=https;package=com.android.chrome;" +
+        "S.browser_fallback_url=https%3A%2F%2Fmenu.example.com%2Faksoy;end",
     );
   });
 });
 
-describe("firma adresi", () => {
-  it("ilk yol parçası firma; kök ve /k/ kodu firma değil", () => {
+describe("firmSlugFromPath", () => {
+  it("the first path segment is the firm; the root and /k/ codes are not", () => {
     expect(firmSlugFromPath("/aksoy")).toBe("aksoy");
     expect(firmSlugFromPath("/Aksoy/menu/onay")).toBe("aksoy");
     expect(firmSlugFromPath("/")).toBeNull();
@@ -72,7 +72,7 @@ describe("firma adresi", () => {
   });
 });
 
-describe("öneri kuralı", () => {
+describe("installOffer", () => {
   const now = Date.parse("2026-12-05T10:00:00Z");
   const base = {
     moment: true,
@@ -86,21 +86,21 @@ describe("öneri kuralı", () => {
     return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) };
   };
 
-  it("an gelmeden (giriş ya da ilk seçim) önerilmez", () => {
+  it("is not offered before the moment (sign-in or first selection)", () => {
     expect(installOffer({ ...base, moment: false, storage: store() })).toBeNull();
   });
 
-  it("kurulu uygulamada (standalone) hiç önerilmez", () => {
+  it("is never offered in the installed app (standalone)", () => {
     expect(installOffer({ ...base, standalone: true, storage: store() })).toBeNull();
     expect(installOffer({ ...base, platform: "ios", standalone: true, storage: store() })).toBeNull();
   });
 
-  it("Chromium'da yalnızca sistem penceresi açılabiliyorsa (beforeinstallprompt) önerilir", () => {
+  it("on Chromium, is offered only when the system prompt is available (beforeinstallprompt)", () => {
     expect(installOffer({ ...base, storage: store() })).toBe("prompt");
     expect(installOffer({ ...base, canPrompt: false, storage: store() })).toBeNull();
   });
 
-  it("iOS'ta rehber, uygulama içi tarayıcıda yönlendirme", () => {
+  it("offers the guide on iOS and the hand-off in in-app browsers", () => {
     expect(installOffer({ ...base, platform: "ios", canPrompt: false, storage: store() })).toBe("ios");
     expect(installOffer({ ...base, platform: "ios-webview", canPrompt: false, storage: store() })).toBe(
       "ios-webview",
@@ -110,7 +110,7 @@ describe("öneri kuralı", () => {
     );
   });
 
-  it(`"Şimdi değil": ${INSTALL_SNOOZE_DAYS} gün gösterilmez, sonra yeniden`, () => {
+  it(`"Not now" hides it for ${INSTALL_SNOOZE_DAYS} days, then offers again`, () => {
     const s = store();
     snooze(s, now);
     expect(installOffer({ ...base, storage: s, now: now + 86_400_000 })).toBeNull();
@@ -119,7 +119,7 @@ describe("öneri kuralı", () => {
     );
   });
 
-  it("kurulduysa (appinstalled) bir daha önerilmez", () => {
+  it("is never offered again once installed (appinstalled)", () => {
     const s = store();
     s.setItem("cma.install.done", "1");
     expect(installOffer({ ...base, storage: s })).toBeNull();

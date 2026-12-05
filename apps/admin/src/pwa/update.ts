@@ -1,5 +1,5 @@
-// Admin PWA (#24): service worker kaydı ve güncelleme bildirimi. Tabletlere kurulabilir; kişisel veri ve
-// Supabase istekleri önbelleğe girmez (sw.js yalnızca aynı kökenli derleme dosyalarını tutar).
+// Admin PWA (#24): service worker registration and update notice. Installable on tablets; personal data and
+// Supabase requests never reach the cache (sw.js keeps same-origin build files only).
 import { registerServiceWorker, reloadOnStaleChunk } from "@cma/config/sw-client";
 import { useSyncExternalStore } from "react";
 
@@ -10,7 +10,7 @@ const subscribe = (l: () => void) => {
   return () => void listeners.delete(l);
 };
 
-/** Açık sayfa yeni sürümden eskiyse sayfayı yenileyen işlev; değilse null. */
+/** Reloads the page if it is older than the new version; null otherwise. */
 export const useStaleReload = () => useSyncExternalStore(subscribe, () => reload);
 
 export function startServiceWorker() {
@@ -22,7 +22,7 @@ export function startServiceWorker() {
         reload = r;
         for (const l of listeners) l();
       },
-      // Arka planda kendiliğinden yenilenmez: açık formda kaydedilmemiş değişiklik olabilir
+      // Never reloads in the background: an open form may have unsaved changes
       reloadWhenHidden: false,
     });
   if (document.readyState === "complete") register();

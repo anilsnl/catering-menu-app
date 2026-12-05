@@ -23,10 +23,12 @@ for (const slug of targets) {
     const missing = missingBrandFiles(tenant, repoRoot);
     for (const file of missing)
       console[strict ? "error" : "warn"](`${strict ? "✗" : "!"} ${slug}: marka dosyası yok: ${file}`);
-    // PWA ikonu yanlış boyutta: build de durur (#24). Hiç yoksa uygulama kurulamaz: --strict'te hata
+    // A PWA icon of the wrong size also fails the build (#24). No icons: the app is not installable, an error with --strict
     const icons = appIconErrors(tenant, repoRoot);
     if (!tenant.brand.appIcons) {
-      console[strict ? "error" : "warn"](`${strict ? "✗" : "!"} ${slug}: brand.appIcons yok (PWA kurulamaz)`);
+      console[strict ? "error" : "warn"](
+        `${strict ? "✗" : "!"} ${slug}: brand.appIcons missing (the app cannot be installed)`,
+      );
       if (strict) failed = true;
     }
     for (const e of icons) console.error(`✗ ${slug}: ${e}`);

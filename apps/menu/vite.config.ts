@@ -4,7 +4,7 @@ import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
 // TENANT=<slug> zorunlu: tenants/<slug>/tenant.json → virtual:tenant, başlık, favicon, --accent
-// PWA (#24): manifest + service worker (bütün derleme önbellekte); firma manifesti çalışma zamanında (blob:)
+// PWA (#24): manifest + service worker (whole build precached); the per-firm manifest is created at runtime (blob:)
 export default defineConfig({
   plugins: [
     tenantPlugin({

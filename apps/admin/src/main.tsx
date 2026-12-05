@@ -11,7 +11,7 @@ import { i18n } from "./i18n";
 import { UpdateToast } from "./pwa/UpdateToast";
 import { startServiceWorker } from "./pwa/update";
 
-// PWA (#24): tabletlere kurulabilir; yeni sürüm gelince bildirim
+// PWA (#24): installable on tablets; a notice when a new version is ready
 startServiceWorker();
 
 const root = document.getElementById("root");

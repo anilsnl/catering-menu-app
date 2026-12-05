@@ -1,11 +1,11 @@
-// iOS "Ana ekrana ekle" rehberi (#24): Safari'de programla kurulum yok. İki adım; çizimler bu projenin
-// SVG/CSS'i (Apple görseli kopyalanmaz), etiketler sözlükten.
+// iOS "Add to Home Screen" guide (#24): Safari has no programmatic install. Two steps; the illustrations are
+// this project's own SVG/CSS (no Apple artwork is copied), labels come from the dictionary.
 import { useTranslation } from "@cma/i18n/react";
 import { Button, GlassPanel } from "@cma/ui";
 
 const icon = { width: 24, height: 24, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor" } as const;
 
-/** Paylaş: açık kutudan yukarı çıkan ok. */
+/** Share: an arrow rising out of an open box. */
 function ShareGlyph() {
   return (
     <svg {...icon} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -15,7 +15,7 @@ function ShareGlyph() {
   );
 }
 
-/** Ana ekrana ekle: artı işaretli yuvarlak kare. */
+/** Add to Home Screen: a rounded square with a plus. */
 function AddGlyph() {
   return (
     <svg {...icon} strokeWidth="1.8" strokeLinecap="round">
@@ -61,7 +61,7 @@ export function IosGuide({ open, onClose }: { open: boolean; onClose: () => void
       <p className="secondary">{t("menu.pwa.ios.intro")}</p>
       <ol className="pwa-steps">
         <li className="pwa-step">
-          {/* Safari'nin alt çubuğu: Paylaş vurgulu; iOS 26'da ••• menüsü */}
+          {/* Safari's bottom bar: Share highlighted; the ••• menu on iOS 26 */}
           <div className="pwa-mock pwa-mock--bar" aria-hidden="true">
             <span className="pwa-mock__icon">
               <Chevron back />
@@ -78,7 +78,7 @@ export function IosGuide({ open, onClose }: { open: boolean; onClose: () => void
           <p className="secondary pwa-step__hint">{t("menu.pwa.ios.step1Hint")}</p>
         </li>
         <li className="pwa-step">
-          {/* Paylaş sayfası: "Ana Ekrana Ekle" satırı vurgulu */}
+          {/* Share sheet: the "Add to Home Screen" row highlighted */}
           <div className="pwa-mock pwa-mock--sheet" aria-hidden="true">
             <span className="pwa-mock__row">
               <span className="pwa-mock__line" />
